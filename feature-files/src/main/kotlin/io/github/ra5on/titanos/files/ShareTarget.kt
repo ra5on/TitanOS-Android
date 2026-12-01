@@ -44,6 +44,7 @@ import io.github.ra5on.titanos.ui.theme.TitanType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 
 /** Eine geteilte Datei: Name und Größe aus dem Dokument. */
@@ -59,7 +60,15 @@ data class Target(val root: String, val rootName: String, val path: String, val 
  * in den eigenen Speicher kopiert (die Leseerlaubnis des Teilens endet mit
  * der Activity) und dann als Aufträge hochgeladen.
  */
-class ShareModel(private val context: Context, private val api: TitanApi, val items: List<Incoming>) {
+class ShareModel(
+    private val context: Context,
+    private val api: TitanApi,
+    val items: List<Incoming>,
+    /** Reiht eine kopierte Datei als Upload ein (Tests: ohne WorkManager). */
+    private val enqueue: (t: Target, item: Incoming, copy: File, conflict: String) -> Unit = { t, item, copy, conflict ->
+        TransferQueue.enqueueUpload(context, t.root, t.path, t.place, item.name, copy.length(), Uri.fromFile(copy), conflict = conflict, ownCopy = true)
+    },
+) {
     private val prefs = context.getSharedPreferences("share", Context.MODE_PRIVATE)
 
     var target by mutableStateOf(
@@ -79,6 +88,9 @@ class ShareModel(private val context: Context, private val api: TitanApi, val it
         private set
 
     val totalBytes: Long get() = items.sumOf { maxOf(it.size, 0) }
+
+    /** Schon eingereihte Dateien: ein zweites Tippen nach einem Fehler lädt nur den Rest (F5, App 1.04). */
+    private val queued = HashSet<Uri>()
 
     suspend fun loadRoots() {
         roots = runCatching { api.roots().filter { it.kind == "share" || it.kind.isEmpty() } }.getOrElse { error = "offline"; emptyList() }
@@ -104,18 +116,24 @@ class ShareModel(private val context: Context, private val api: TitanApi, val it
         prefs.edit().putString("root", t.root).putString("rootName", t.rootName).putString("path", t.path).apply()
     }
 
-    /** Kopieren und als Aufträge einreihen; liefert die Zahl der Dateien. */
+    /**
+     * Kopieren und als Aufträge einreihen; liefert die Zahl der Dateien, 0
+     * bei einem Fehler. Was schon eingereiht ist, bleibt es und wird beim
+     * nächsten Versuch übersprungen.
+     */
     suspend fun upload(): Int {
         val t = target ?: return 0
+        if (busy) return 0
         busy = true
+        error = null
+        val conflict = if (replace) "replace" else "rename"
         return try {
             withContext(Dispatchers.IO) {
                 for (item in items) {
+                    if (synchronized(queued) { item.uri in queued }) continue
                     val copy = Outbox.copy(context, item.uri, item.name)
-                    TransferQueue.enqueueUpload(
-                        context, t.root, t.path, t.place, item.name, copy.length(), Uri.fromFile(copy),
-                        conflict = if (replace) "replace" else "rename", ownCopy = true,
-                    )
+                    enqueue(t, item, copy, conflict)
+                    synchronized(queued) { queued += item.uri }
                 }
             }
             items.size
