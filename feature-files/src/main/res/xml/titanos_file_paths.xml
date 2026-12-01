@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nach außen gegeben werden nur geteilte Dateien im Cache und Offline-Kopien (lesend). -->
+<!-- Nach außen gegeben werden nur geteilte Dateien im Cache und Offline-Kopien (lesend).
+     Der Anbieter ist nicht exportiert: eine Datei erreicht eine andere App nur über eine
+     ausdrückliche Leseerlaubnis für genau ihre Adresse (FilesModel). -->
 <paths>
     <cache-path name="shared" path="shared/" />
     <!-- Offline-Dateien, nur lesend geöffnet. -->
     <files-path name="offline" path="offline/" />
+    <!-- Offline-Dateien weiterer NAS liegen unter nas-<Kennung>/offline/ (TitanApp.offlineFor).
+         Ein Muster für die Kennung kennt FileProvider nicht, daher der Ordner der App als Wurzel. -->
+    <files-path name="nas" path="." />
 </paths>
