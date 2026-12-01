@@ -86,6 +86,7 @@ fun PimLiveSync(stream: NasConnection) {
         // Änderungen in Kontakte/Kalender des Handys (andere Apps) gleich hochladen, solange TitanOS offen ist;
         // im Hintergrund stößt Android den Abgleich an bzw. der Zeitplan.
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val dirty = DirtyCheck()
         val observers = mutableListOf<android.database.ContentObserver>()
         if (p.uploadOnChange && io.github.ra5on.titanos.pim.sync.PimAccount.current(context) != null) {
             for ((uri, authority) in listOf(
@@ -100,7 +101,10 @@ fun PimLiveSync(stream: NasConnection) {
                         pending = true
                         handler.postDelayed({
                             pending = false
-                            if (hasDirty(context, authority)) io.github.ra5on.titanos.pim.sync.PimSync.requestNow(context, manual = false, only = authority)
+                            // Die Abfrage an Kontakte/Kalender des Handys nicht im UI-Thread (große Adressbücher).
+                            scope.launch {
+                                if (dirty.check(context, authority)) io.github.ra5on.titanos.pim.sync.PimSync.requestNow(context, manual = false, only = authority)
+                            }
                         }, 3000)
                     }
                 }
@@ -112,6 +116,15 @@ fun PimLiveSync(stream: NasConnection) {
             observers.forEach { runCatching { context.contentResolver.unregisterContentObserver(it) } }
         }
     }
+}
+
+/** Fragt [query] (ab Werk [hasDirty]) außerhalb des UI-Threads, auf [io] (F13, App 1.04). */
+internal class DirtyCheck(
+    private val io: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
+    private val query: (android.content.Context, String) -> Boolean = ::hasDirty,
+) {
+    suspend fun check(context: android.content.Context, authority: String): Boolean =
+        kotlinx.coroutines.withContext(io) { query(context, authority) }
 }
 
 /** Gibt es im Konto Zeilen, die am Handy geändert und noch nicht hochgeladen sind? */

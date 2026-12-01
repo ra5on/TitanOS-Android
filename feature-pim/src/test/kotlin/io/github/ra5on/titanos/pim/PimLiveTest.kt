@@ -36,3 +36,19 @@ class PimLiveTest {
         }
     }
 }
+
+/** F13 (App 1.04): die Abfrage „gibt es Ungespeichertes“ läuft nicht im UI-Thread. */
+@RunWith(RobolectricTestRunner::class)
+class DirtyCheckOffMainTest {
+    @Test
+    fun queryRunsOffTheMainThread() = runBlocking {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        // Der Test selbst läuft im Hauptthread von Robolectric.
+        assertEquals(android.os.Looper.getMainLooper(), android.os.Looper.myLooper())
+        var onMain: Boolean? = null
+        val got = DirtyCheck(query = { _, _ -> onMain = android.os.Looper.myLooper() == android.os.Looper.getMainLooper(); true })
+            .check(context, android.provider.ContactsContract.AUTHORITY)
+        assertEquals(true, got)
+        assertEquals(false, onMain)
+    }
+}
