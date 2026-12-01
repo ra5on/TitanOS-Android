@@ -207,7 +207,11 @@ fun SettingRow(
         ),
     ) {
         val titleStyle = TitanType.rowTitle.copy(fontSize = TitanType.body.fontSize)
-        val widestWord = io.github.ra5on.titanos.ui.rememberWidestWord(listOf(title), titleStyle)
+        val widestWord = maxOf(
+            io.github.ra5on.titanos.ui.rememberWidestWord(listOf(title), titleStyle),
+            // 1.04: auch das längste Wort der Erklärung (lange Namen wie OLLAMA_NUM_PARALLEL bei großer Schrift).
+            io.github.ra5on.titanos.ui.rememberWidestWord(listOfNotNull(desc), TitanType.rowSub),
+        )
         val density = androidx.compose.ui.platform.LocalDensity.current
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val full = maxWidth
@@ -216,7 +220,8 @@ fun SettingRow(
             // Schrift, Bindestrich-Wörter wie „Zwei-Faktor-Anmeldung“), stehen
             // Symbol und Pfeil in einer eigenen Zeile darüber: ganze Wörter.
             val trailing = expandable || onClick != null
-            val beside = (if (icon != null || leading != null) 36.dp else 0.dp) + (if (trailing) 34.dp else 0.dp) +
+            // Kachel 30 dp und 14 dp Abstand (1.04, iOS-Look).
+            val beside = (if (icon != null || leading != null) 44.dp else 0.dp) + (if (trailing) 34.dp else 0.dp) +
                 (if (wide && (summary != null || control != null)) full * 0.5f else 0.dp)
             val tight = (icon != null || leading != null || trailing) && with(density) { widestWord.toDp() } > full - 24.dp - beside
             Row(
