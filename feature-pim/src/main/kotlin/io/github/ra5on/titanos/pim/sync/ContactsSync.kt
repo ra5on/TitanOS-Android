@@ -58,11 +58,19 @@ class ContactsSync(
         // Scheitert das, bricht der Lauf ab und die Zeilen bleiben (nichts geht verloren).
         val firstWritable = (wanted + remote).firstOrNull { !it.readOnly }?.id
         for (col in remote.filter { it !in wanted && !it.readOnly }) upload(col, counts, isDefault = col.id == firstWritable && wanted.none { !it.readOnly })
-        // Kontakte ausgeschalteter oder entfernter Adressbücher gehen vom Handy.
+        // Kontakte ausgeschalteter oder entfernter Adressbücher gehen vom Handy. Nie aber einer, der noch
+        // nicht am NAS ist (ohne beschreibbares Adressbuch ließ er sich nicht hochladen): der bleibt und
+        // geht beim nächsten Mal ins erste beschreibbare Adressbuch.
         val keep = wanted.map { it.id }
-        val sel = if (keep.isEmpty()) null else "${RawContacts.SYNC4} NOT IN (${keep.joinToString(",") { "?" }}) OR ${RawContacts.SYNC4} IS NULL AND ${RawContacts.SOURCE_ID} IS NOT NULL"
-        provider.delete(raws, sel, keep.toTypedArray().takeIf { it.isNotEmpty() })
-        provider.delete(groups, sel, keep.toTypedArray().takeIf { it.isNotEmpty() })
+        val args = keep.toTypedArray().takeIf { it.isNotEmpty() }
+        val elsewhere = if (keep.isEmpty()) "1" else "(${RawContacts.SYNC4} NOT IN (${keep.joinToString(",") { "?" }}) OR ${RawContacts.SYNC4} IS NULL)"
+        val onNas = "(${RawContacts.SOURCE_ID} IS NOT NULL OR ${RawContacts.DELETED}=1)"
+        val notYet = ContentValues().apply { putNull(RawContacts.SYNC4) }
+        val pendingSel = "$elsewhere AND ${RawContacts.SYNC4} IS NOT NULL AND ${RawContacts.SOURCE_ID} IS NULL AND ${RawContacts.DELETED}=0"
+        provider.update(raws, notYet, pendingSel, args)
+        provider.update(groups, notYet, pendingSel, args)
+        provider.delete(raws, "$elsewhere AND $onNas", args)
+        provider.delete(groups, "$elsewhere AND $onNas", args)
         val states = mutableListOf<CollectionState>()
         // Neue Kontakte vom Handy gehen ins erste Adressbuch.
         val first = wanted.firstOrNull { !it.readOnly }?.id

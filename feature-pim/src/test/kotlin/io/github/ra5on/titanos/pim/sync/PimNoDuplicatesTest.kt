@@ -84,6 +84,25 @@ class PimNoDuplicatesTest {
         assertEquals(1, liveRaws(p).size)
     }
 
+    @Test
+    fun phoneOnlyContactsStayWhenTheyCannotBeUploaded() {
+        // Abgleich der Kontakte aus, und das NAS hat kein beschreibbares Adressbuch: nichts lässt sich hochladen.
+        val (p, client) = world(ContactsContract.AUTHORITY)
+        val nas = nas("contacts", "geteilt", readOnly = true)
+        newPhoneContact(p, "Max Beispiel")
+        val sync = ContactsSync(account, PimSyncApi(nas.connection), client, SyncPrefs(contacts = false))
+        sync.run(SyncCounts())
+        assertEquals("nie hochgeladener Kontakt bleibt am Handy", 1, liveRaws(p).size)
+        assertTrue(nas.puts.isEmpty())
+        // Kontakte aus dem NAS gehen dagegen wie bisher, wenn ihr Adressbuch aus ist.
+        p.insert(ContactsContract.RawContacts.CONTENT_URI.table(), ContentValues().apply {
+            put(ContactsContract.RawContacts.ACCOUNT_NAME, account.name); put(ContactsContract.RawContacts.ACCOUNT_TYPE, account.type)
+            put(ContactsContract.RawContacts.SOURCE_ID, "alt.vcf"); put(ContactsContract.RawContacts.SYNC4, "geteilt")
+        })
+        sync.run(SyncCounts())
+        assertEquals(listOf<String?>(null), liveRaws(p).map { it["sourceid"] })
+    }
+
     // ---- Kalender ----
 
     private fun calendarWorld(): Triple<FakeSyncProvider, ContentProviderClient, Long> {
