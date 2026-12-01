@@ -2,7 +2,7 @@
 
 Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS-Betriebssystem, das vom USB-Stick bootet und im RAM läuft. Alles, was TitanOS im Browser kann, geht auch in der App, im selben Stil wie die Weboberfläche und mit dem, was nur eine App kann: Foto-Sicherung im Hintergrund, Kontakte und Kalender in den Apps des Handys, Mitteilungen ohne Google, eigenes VPN, Widgets.
 
-**Version 1.03.** Sie braucht ein NAS mit **TitanOS 1.19**.
+**Version 1.04.** Sie braucht ein NAS mit **TitanOS 1.19**.
 
 <p>
 <img src="docs/screenshots/01-willkommen-dunkel.png" width="200" alt="Willkommen">
@@ -20,7 +20,7 @@ Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS
 
 Den KI-Agenten gibt es in der TitanOS-App: als Programm, am Arbeitsplatz und als Panel in Mail, Kalender und Kontakte, dazu Teilen → „Agent fragen“, Widget, Assistent, Notizen-App und Android Auto. Beide Apps sind mit demselben Schlüssel signiert.
 
-**Die Agent-App (`io.github.ra5on.titanos.agent`) wird nicht mehr weiterentwickelt.** Ihre letzte Fassung `TitanOS-Agent-1.00.apk` liegt im Release 1.00; ab 1.01 kann alles, was sie konnte, die TitanOS-App. Wer sie noch hat, kann sie deinstallieren (**Seitenmenü › Über die App** öffnet ihre App-Info).
+**Die Agent-App (`io.github.ra5on.titanos.agent`) wird nicht mehr weiterentwickelt.** Ihre letzte Fassung `TitanOS-Agent-1.00.apk` liegt im Release 1.00; ab 1.01 kann alles, was sie konnte, die TitanOS-App. Wer sie noch hat, kann sie deinstallieren (**Konto › Über die App** öffnet ihre App-Info).
 
 ## Was du brauchst
 
@@ -33,7 +33,7 @@ Den KI-Agenten gibt es in der TitanOS-App: als Programm, am Arbeitsplatz und als
 
 1. **APK laden** von der Seite [Releases](https://github.com/ra5on/TitanOS-Android/releases). Wer prüfen will: `sha256sum -c SHA256SUMS`.
 2. **Installieren:** Die APK auf dem Handy öffnen. Beim ersten Mal fragt Android, ob der Browser bzw. die Dateien-App „unbekannte Apps installieren“ darf. Erlauben, dann „Installieren“.
-3. **Updates** holt die App danach selbst: Sie sieht beim Öffnen höchstens alle sechs Stunden kurz auf GitHub nach (höchstens 10 Sekunden, bei schlechtem Netz gibt sie still auf) und dazu täglich im Hintergrund (abschaltbar unter **Seitenmenü › Über die App**). Ist eine neue Version da, zeigt die Startseite einen Hinweis mit „Jetzt aktualisieren“ und das Seitenmenü einen Punkt an „Über die App“. Installiert wird erst nach deinem Tipp und nur, was mit demselben Schlüssel signiert ist und zur Prüfsumme passt.
+3. **Updates** holt die App danach selbst: Sie sieht beim Öffnen höchstens alle sechs Stunden kurz auf GitHub nach (höchstens 10 Sekunden, bei schlechtem Netz gibt sie still auf) und dazu täglich im Hintergrund (abschaltbar unter **Konto › Über die App**). Ist eine neue Version da, zeigt die Startseite einen Hinweis mit „Jetzt aktualisieren“ und der Reiter Konto einen Punkt an „Über die App“. Installiert wird erst nach deinem Tipp und nur, was mit demselben Schlüssel signiert ist und zur Prüfsumme passt.
 
 Eine Fassung für Google Play ist vorbereitet, aber nicht veröffentlicht.
 
@@ -47,7 +47,7 @@ Eine Fassung für Google Play ist vorbereitet, aber nicht veröffentlicht.
 3. **Bestätigen:** Der Browser fragt „<Name> möchte sich anmelden“. Mit deinem Kontopasswort bestätigen, dann macht die App von selbst weiter.
 4. **Berechtigungen:** Danach fragt die App nach Fotos, Kontakten, Kalender, Mitteilungen und „Geräte im Heimnetz finden“. Alles lässt sich später ändern.
 
-**Mehrere NAS oder Konten:** **Seitenmenü › NAS hinzufügen**, derselbe Ablauf mit eigenem Schlüssel. Umgeschaltet wird über den Knopf mit dem Namen des NAS oben auf der Startseite („titan“, mit gewähltem Knoten „titan · nas-keller“) oder im Seitenmenü; dort stehen auch die Knoten eines Clusters. Namen, Mitteilungen und Foto-Sicherung je NAS: **Seitenmenü › App-Einstellungen › NAS und Konten**. Mitteilungen, Foto-Sicherung (auch an mehrere NAS gleichzeitig), Widgets und Kontakte/Kalender stellst du je NAS ein. Der KI-Agent folgt dem gewählten NAS. Ein Kopplungslink aus dem Browser fügt ein weiteres NAS nur nach Nachfrage hinzu. In einem Cluster verwaltest du andere Knoten wie im Web über das gewählte NAS; die Foto-Sicherung geht dabei immer an das gekoppelte NAS selbst.
+**Mehrere NAS oder Konten:** **Konto › NAS hinzufügen**, derselbe Ablauf mit eigenem Schlüssel. Umgeschaltet wird über den Knopf mit dem Namen des NAS oben auf der Startseite („titan“, mit gewähltem Knoten „titan · nas-keller“) oder im Reiter Konto; dort stehen auch die Knoten eines Clusters. Namen, Mitteilungen und Foto-Sicherung je NAS: **Konto › App-Einstellungen › NAS und Konten**. Mitteilungen, Foto-Sicherung (auch an mehrere NAS gleichzeitig), Widgets und Kontakte/Kalender stellst du je NAS ein. Der KI-Agent folgt dem gewählten NAS. Ein Kopplungslink aus dem Browser fügt ein weiteres NAS nur nach Nachfrage hinzu. In einem Cluster verwaltest du andere Knoten wie im Web über das gewählte NAS; die Foto-Sicherung geht dabei immer an das gekoppelte NAS selbst.
 
 **Die Uhr** koppelst du über das Handy, siehe [Uhr](#uhr-wear-os).
 
@@ -61,9 +61,10 @@ Unter **Mein Konto › Geräte** siehst du jede gekoppelte App und Uhr. Mit „B
 ## Was die App TitanOS kann
 
 - **Alle Programme der Weboberfläche nativ:** Dateien mit Betrachtern und Office (T-Word, T-Exel, T-PDF, T-Deck …, eingebettet), Fotos mit Zeitleiste, Mail, Kalender, Kontakte, Speicher, Freigaben, Benutzer, Plugins, Werkzeuge, Docker, VMs mit eigenem Bildschirm, LXC, NVR, Terminal, Systemsteuerung und Mein Konto. Links zwischen den Programmen führen wie im Web ins andere Programm. **Schnell finden** (Suchfeld der Startseite, Strg/⌘ + K) findet wie im Web jede Seite, jedes Programm und jede einzelne Einstellung.
-- **Startbildschirm und Dock nach eigenem Wunsch:** Lange drücken auf eine freie Stelle oder ein Symbol, dann ziehen: Jedes Symbol bleibt genau in der Zelle, in der du es ablegst, Lücken bleiben (auch auf der nächsten Seite: kurz am Rand halten). Beim Ziehen zeigt ein Rahmen, wo es landet; steht dort schon etwas, rücken die Nachbarn sichtbar weiter, kurz darüber halten ergibt stattdessen einen Ordner (Ring). × nimmt ein Programm vom Startbildschirm (es bleibt unter „Hinzufügen“), Widgets (Zustand, Speicher, Foto-Sicherung, Container, VMs) halb oder ganz breit. Jeder Schritt geht auch ohne Ziehen („Bewegen …“ mit Seite, Zeile und Spalte, TalkBack-Aktionen). Unten das Dock mit bis zu 15 Plätzen, je fünf auf einer Seite zum Wischen (ab Werk Start, Dateien, Fotos, Mitteilungen, Docker); im Bearbeiten zieht man Symbole auch hinein. Es ist ab Werk auch in den Programmen sichtbar: „Start“ führt sofort zurück, ein zweites Tippen auf das gewählte Programm an seinen Anfang. Gespeichert je Konto am NAS (`androiddesktop`, ab TitanOS 1.19; ein älteres NAS behält es auf dem Gerät); wahlweise zeigt die App die Einrichtung des Webs am Handy. **Seitenmenü › App-Einstellungen › Startbildschirm und Dock.**
+- **Aussehen wie das Web (ab 1.04):** Transparenz mit dem Hintergrundbild des Webs, ab Werk „Liquid“ (klarer, mit Unschärfe, Lichtbrechung am Rand und Lichtkante, ab Android 13), wahlweise „Glas“ wie im Web oder feste Flächen; die Deckkraft folgt dem Konto oder wird je Gerät eingestellt. Gruppierte Listen mit farbigen Symbolen, Radius 20. Unten die schwebende Leiste **Start · Apps · Dateien · Konto** wie im Web, quer als Leiste links. **Apps** listet Programme, Docker-Apps und VMs mit Zustand, mit Suche und Filtern; **Konto** enthält das Konto, die gekoppelten NAS, die Einstellungen dieser App und Mein Konto/Systemsteuerung. Die Startseite scrollt nie senkrecht: was nicht passt, kommt auf die nächste Seite, quer stehen mehr Spalten.
+- **Startbildschirm und Dock nach eigenem Wunsch:** Lange drücken auf eine freie Stelle oder ein Symbol, dann ziehen: Jedes Symbol bleibt genau in der Zelle, in der du es ablegst, Lücken bleiben (auch auf der nächsten Seite: kurz am Rand halten). Beim Ziehen zeigt ein Rahmen, wo es landet; steht dort schon etwas, rücken die Nachbarn sichtbar weiter, kurz darüber halten ergibt stattdessen einen Ordner (Ring). × nimmt ein Programm vom Startbildschirm (es bleibt unter „Hinzufügen“), Widgets (Zustand, Speicher, Foto-Sicherung, Container, VMs) halb oder ganz breit. Jeder Schritt geht auch ohne Ziehen („Bewegen …“ mit Seite, Zeile und Spalte, TalkBack-Aktionen). Unten das Dock mit bis zu 15 Plätzen, je fünf auf einer Seite zum Wischen (ab Werk Start, Dateien, Fotos, Mitteilungen, Docker); im Bearbeiten zieht man Symbole auch hinein. Es ist ab Werk auch in den Programmen sichtbar: „Start“ führt sofort zurück, ein zweites Tippen auf das gewählte Programm an seinen Anfang. Gespeichert je Konto am NAS (`androiddesktop`, ab TitanOS 1.19; ein älteres NAS behält es auf dem Gerät); wahlweise zeigt die App die Einrichtung des Webs am Handy. Statt der Leiste wie im Web lässt sich das eigene Dock wählen. **Konto › Startbildschirm und Leiste.**
 - **Wischen wie in Mail-Apps:** In Mitteilungen nach links löschen, nach rechts gelesen/ungelesen; in Dateien nach links in den Papierkorb, nach rechts teilen; bei Docker, VMs und Systemcontainern nach rechts starten, nach links stoppen bzw. herunterfahren (mit Rückfrage). Kurz ziehen zeigt den Knopf, weit durchziehen führt aus, danach „Rückgängig“. Jede Aktion steht auch im Menü der Zeile und für TalkBack bereit; Herunterziehen lädt neu. Die Fotoansicht (am Handy, „Auf dem NAS“ und in Dateien) zeigt das Original in voller Auflösung: zwei Finger oder Doppeltippen zoomen bis in die einzelnen Pixel, auch bei 50 Megapixeln und Panoramen. Sie blättert mit Wischen, schließt nach unten und zeigt unten die Nachbarbilder.
-- **Rückmeldung bei Übertragungen:** Fortschritt und Abbrechen in der Zeile der Datei, ein Ring oben in Dateien, eine laufende Android-Mitteilung (läuft auch weiter, wenn du die App verlässt) und danach je Datei eine mit „Öffnen“, „Teilen“ und „Im Ordner zeigen“. In der App sagt eine kurze Meldung „In Downloads gespeichert“. **Übertragungen** (Ring, Seitenmenü, Mitteilung) zeigt Downloads, Uploads und die Läufe der Foto-Sicherung mit ihrem Zielordner, sieben Tage lang.
+- **Rückmeldung bei Übertragungen:** Fortschritt und Abbrechen in der Zeile der Datei, ein Ring oben in Dateien, eine laufende Android-Mitteilung (läuft auch weiter, wenn du die App verlässt) und danach je Datei eine mit „Öffnen“, „Teilen“ und „Im Ordner zeigen“. In der App sagt eine kurze Meldung „In Downloads gespeichert“. **Übertragungen** (Ring, Konto, Mitteilung) zeigt Downloads, Uploads und die Läufe der Foto-Sicherung mit ihrem Zielordner, sieben Tage lang.
 - **Foto-Sicherung im Hintergrund** (der Reiter Fotos zeigt gleich die Aufnahmen, den Stand der Sicherung ein kleines Symbol oben: Haken, Pfeil, Wolke oder Warnzeichen; Antippen zeigt alles) in eine frei wählbare Freigabe und Ablage (Jahr, Monat, Tag, Album, eigenes Muster), Doppelte erkennt das NAS am Inhalt; was einmal gesichert ist, prüft die App alle paar Tage beim NAS nach und zeigt am NAS gelöschte Aufnahmen als „fehlt auf dem NAS“ (neu sichern nur auf Wunsch); „Speicher freigeben“ löscht nur, was das NAS bestätigt, und nur auf Knopfdruck.
 - **Kontakte und Kalender** als Konto „TitanOS“ in den Apps des Handys, Abgleich in beide Richtungen.
 - **Mitteilungen ohne Google:** dieselben Meldungen wie im Browser, über eine eigene sparsame Verbindung zum NAS oder alle 15 Minuten.
@@ -75,7 +76,7 @@ Unter **Mein Konto › Geräte** siehst du jede gekoppelte App und Uhr. Mit „B
 
 ## VPN
 
-Die App hat ein eigenes VPN mit dem WireGuard-Server von TitanOS, ohne Tailscale-App (**Seitenmenü › App-Einstellungen › VPN**, braucht TitanOS 1.19 mit eingeschaltetem WireGuard).
+Die App hat ein eigenes VPN mit dem WireGuard-Server von TitanOS, ohne Tailscale-App (**Konto › App-Einstellungen › VPN**, braucht TitanOS 1.19 mit eingeschaltetem WireGuard).
 
 - **Zugang je Handy:** Die App legt ihn selbst an. Der private Schlüssel entsteht am Handy und bleibt dort. Unter WireGuard im Web steht der Zugang als „Android-App von <Konto>“. Anlegen dürfen Besitzer und Administratoren.
 - **Ab Werk automatisch:** außerhalb des Heim-WLANs an, zu Hause aus. Den Namen des WLANs nennt Android nur mit Standort-Erlaubnis; damit es auch bei geschlossener App klappt, in Android beim Standort „Immer zulassen“ wählen. Ohne WLAN-Namen gilt die Einstellung „WLAN ohne erkennbaren Namen“.
@@ -120,7 +121,7 @@ Die Uhr-App „TitanOS“ (`io.github.ra5on.titanos.watch`, Datei `TitanOS-Watch
 
 - **Installieren:** Ohne Play Store kommt die APK per ADB auf die Uhr (Entwickleroptionen › ADB-Debugging bzw. Debugging über WLAN): `adb -s <uhr> install TitanOS-Watch-X.YY.apk`. Danach aktualisiert sie sich selbst unter Einstellungen › Update, geprüft wie bei den Handy-Apps (Prüfsumme aus `SHA256SUMS`, derselbe Signaturschlüssel).
 - **Koppeln, angestoßen vom Handy:**
-  1. In der TitanOS-App am Handy **Seitenmenü › App-Einstellungen › Uhr koppeln** öffnen. Dort stehen die Adressen des NAS.
+  1. In der TitanOS-App am Handy **Konto › App-Einstellungen › Uhr koppeln** öffnen. Dort stehen die Adressen des NAS.
   2. Auf der Uhr **Adresse eingeben** und eine davon eintippen oder sprechen.
   3. Die Uhr zeigt **sechs Ziffern**. Diese am Handy eingeben und „Uhr koppeln“ tippen.
   - Die Ziffern hängen am Schlüssel der Uhr und am Zertifikat, das die Uhr sieht. Sitzt jemand dazwischen, passen sie nicht. Die Uhr ist danach ein **eigenes Gerät** unter Mein Konto › Geräte und lässt sich dort einzeln beenden.
@@ -133,7 +134,7 @@ Die Uhr-App „TitanOS“ (`io.github.ra5on.titanos.watch`, Datei `TitanOS-Watch
 
 ## Haftungsausschluss
 
-TitanOS und die Apps sind ein privates, nicht kommerzielles Projekt, kostenlos und ohne jede Gewähr; die Nutzung geschieht auf eigenes Risiko. Den ganzen Text (Deutsch und Englisch) enthält [`DISCLAIMER.md`](DISCLAIMER.md). Die App zeigt ihn unter **Seitenmenü › Über die App** und fragt einmal danach: beim ersten Koppeln vor dem Koppeln, eine schon gekoppelte App beim ersten Start nach dem Update. Mitteilungen und Foto-Sicherung laufen davon unabhängig weiter.
+TitanOS und die Apps sind ein privates, nicht kommerzielles Projekt, kostenlos und ohne jede Gewähr; die Nutzung geschieht auf eigenes Risiko. Den ganzen Text (Deutsch und Englisch) enthält [`DISCLAIMER.md`](DISCLAIMER.md). Die App zeigt ihn unter **Konto › Über die App** und fragt einmal danach: beim ersten Koppeln vor dem Koppeln, eine schon gekoppelte App beim ersten Start nach dem Update. Mitteilungen und Foto-Sicherung laufen davon unabhängig weiter.
 
 *Part of TitanOS, a private, non-commercial project, provided free of charge and without warranty; use it at your own risk. See [DISCLAIMER.md](DISCLAIMER.md).*
 

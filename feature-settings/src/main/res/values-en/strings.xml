@@ -29,4 +29,15 @@
     <string name="look_device_intro">Theme and accent come from your account (Control panel › Appearance). Here you override them for this device only.</string>
     <string name="look_reset">Everything like the account</string>
     <string name="look_account_now">Account: %1$s</string>
+    <string name="look_glass">Transparency</string>
+    <string name="look_glass_desc">Pages, cards and bars let the wallpaper shine through. As on the web; off: solid surfaces.</string>
+    <string name="look_glass_on">On</string>
+    <string name="look_glass_off">Off (solid surfaces)</string>
+    <string name="look_glass_style">Style</string>
+    <string name="look_glass_style_desc">“Liquid” is clearer, blurs and bends the light at the edges and shows a light rim (Android 13 or newer). “Glass” looks as on the web.</string>
+    <string name="look_glass_liquid">Liquid</string>
+    <string name="look_glass_web">Glass as on the web</string>
+    <string name="look_glass_level">Opacity</string>
+    <string name="look_glass_level_desc">From see-through (0) to opaque (100). By default as the account; content stays readable.</string>
+    <string name="look_glass_level_value">%1$d of 100</string>
 </resources>

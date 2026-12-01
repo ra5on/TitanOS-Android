@@ -12,6 +12,7 @@ import io.github.ra5on.titanos.ui.components.SliderField
 import io.github.ra5on.titanos.ui.components.SmallButton
 import io.github.ra5on.titanos.ui.i18n.t
 import io.github.ra5on.titanos.ui.theme.TitanAppearance
+import io.github.ra5on.titanos.ui.theme.TitanGlass
 import io.github.ra5on.titanos.ui.web.WebIcons
 import kotlin.math.roundToInt
 
@@ -88,10 +89,67 @@ fun DeviceLookPage() {
                 )
             },
         )
+    }
+    // 1.04 (PLAN §148 D, Inhaber 01.12.2026: „einstellbar. wie liquid glas von apple“): Transparenz wie im Web,
+    // ab Werk wie das Konto, Stil „Liquid“. Gilt sofort für alle Seiten ([TitanGlass]).
+    val saveGlass = { TitanGlass.save(context) }
+    SettingGroup(stringResource(R.string.look_glass)) {
+        SettingRow(
+            stringResource(R.string.look_glass),
+            desc = stringResource(R.string.look_glass_desc),
+            icon = WebIcons["eye"],
+            control = {
+                Select(
+                    TitanGlass.mode,
+                    listOf(
+                        "account" to stringResource(R.string.look_like_account),
+                        "on" to stringResource(R.string.look_glass_on),
+                        "off" to stringResource(R.string.look_glass_off),
+                    ),
+                    { TitanGlass.mode = it; saveGlass() },
+                    label = stringResource(R.string.look_glass),
+                )
+            },
+        )
+        if (TitanGlass.on) {
+            SettingRow(
+                stringResource(R.string.look_glass_style),
+                desc = stringResource(R.string.look_glass_style_desc),
+                icon = WebIcons["star"],
+                control = {
+                    Select(
+                        TitanGlass.style,
+                        listOf("liquid" to stringResource(R.string.look_glass_liquid), "glass" to stringResource(R.string.look_glass_web)),
+                        { TitanGlass.style = it; saveGlass() },
+                        label = stringResource(R.string.look_glass_style),
+                    )
+                },
+            )
+            SettingRow(
+                stringResource(R.string.look_glass_level),
+                desc = stringResource(R.string.look_glass_level_desc),
+                icon = WebIcons["palette"],
+                control = {
+                    SliderField(
+                        TitanGlass.slider.toFloat(),
+                        { TitanGlass.level = ((it / 5f).roundToInt() * 5).coerceIn(0, 100) },
+                        0f..100f,
+                        label = stringResource(R.string.look_glass_level),
+                        valueText = if (TitanGlass.level < 0) stringResource(R.string.look_like_account) else stringResource(R.string.look_glass_level_value, TitanGlass.slider),
+                        steps = 19,
+                        onDone = saveGlass,
+                    )
+                },
+            )
+        }
+    }
+    SettingGroup {
         SettingRow(stringResource(R.string.look_reset), control = {
             SmallButton(stringResource(R.string.look_reset), {
                 TitanAppearance.mode = "system"; TitanAppearance.darkVariant = "account"; TitanAppearance.accent = "account"; TitanAppearance.fontScale = 1f
+                TitanGlass.mode = "account"; TitanGlass.level = -1; TitanGlass.style = "liquid"
                 save()
+                saveGlass()
             })
         })
     }

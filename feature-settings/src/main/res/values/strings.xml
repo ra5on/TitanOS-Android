@@ -29,4 +29,15 @@
     <string name="look_device_intro">Thema und Akzent kommen aus deinem Konto (Systemsteuerung › Darstellung). Hier überschreibst du sie nur für dieses Gerät.</string>
     <string name="look_reset">Alles wie das Konto</string>
     <string name="look_account_now">Konto: %1$s</string>
+    <string name="look_glass">Transparenz</string>
+    <string name="look_glass_desc">Seiten, Karten und Leisten lassen das Hintergrundbild durchscheinen. Wie im Web; aus: feste Flächen.</string>
+    <string name="look_glass_on">An</string>
+    <string name="look_glass_off">Aus (feste Flächen)</string>
+    <string name="look_glass_style">Stil</string>
+    <string name="look_glass_style_desc">„Liquid“ ist klarer, verwischt und bricht das Licht am Rand und zeigt eine Lichtkante (ab Android 13). „Glas“ sieht aus wie im Web.</string>
+    <string name="look_glass_liquid">Liquid</string>
+    <string name="look_glass_web">Glas wie im Web</string>
+    <string name="look_glass_level">Deckkraft</string>
+    <string name="look_glass_level_desc">Von durchsichtig (0) bis deckend (100). Ab Werk wie das Konto; der Inhalt bleibt lesbar.</string>
+    <string name="look_glass_level_value">%1$d von 100</string>
 </resources>
