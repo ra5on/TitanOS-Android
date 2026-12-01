@@ -15,6 +15,9 @@
     <string name="ui_nav_home">Start</string>
     <string name="ui_nav_files">Dateien</string>
     <string name="ui_nav_photos">Fotos</string>
+    <string name="ui_tabbar">Reiter</string>
+    <string name="ui_nav_apps">Apps</string>
+    <string name="ui_nav_account">Konto</string>
     <string name="ui_nav_notifications">Mitteilungen</string>
     <!-- Haftungsausschluss (Inhaber 23.11.2026, Text = DISCLAIMER.md). Neuer Text: DISCLAIMER_VERSION in Disclaimer.kt erhöhen. -->
     <string name="ui_disclaimer_title">Haftungsausschluss</string>

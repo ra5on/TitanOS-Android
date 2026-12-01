@@ -28,6 +28,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -163,6 +165,8 @@ fun HomeScreen(
      * Anordnung ohne die Programme über die des Kontos).
      */
     canEdit: Boolean = true,
+    /** Menüknopf oben links (das Seitenmenü); mit der Leiste wie im Web liegt das im Reiter „Konto“ (1.04). */
+    showMenu: Boolean = true,
 ) {
     val c = Titan.colors
     val programs = remember(state.programs) { homePrograms(state.programs) }
@@ -182,13 +186,41 @@ fun HomeScreen(
     Box(modifier.fillMaxSize().wallpaper(c.dark)) {
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { grid.root = it }) {
             val labelHeight = with(density) { TitanType.appLabel.lineHeight.toDp() } * 2
-            val rowHeight = 60.dp + 7.dp + labelHeight + 18.dp
-            // Zellen einer Seite: vier Spalten wie im Web, so viele Zeilen wie in die Höhe passen (oben und unten abgezogen).
-            val rows = maxOf(2, ((maxHeight - 140.dp) / rowHeight).toInt())
+            val minRow = 60.dp + 7.dp + labelHeight
+            // 1.04 (PLAN §148 A1): die Höhe, die der Bereich zum Blättern wirklich hat (nach Statusleiste,
+            // Kopf, Hinweis, Meldung und Punkten). Bis zur ersten Messung eine vorsichtige Schätzung.
+            var areaPx by remember { mutableIntStateOf(0) }
+            val area = if (areaPx > 0) with(density) { areaPx.toDp() } else maxHeight - 200.dp
+            // Seite ohne Scrollen: oben 6, unten 16 dp Rand, 18 dp zwischen den Zeilen.
+            val rows = homeRows(area, minRow)
+            // Querformat, Tablet und große Schrift: der Reihe nach in mehr bzw. weniger Spalten, über Seiten verteilt.
+            val allLabels = programs.map { programLabel(it.id) } + prefs.folders.map { it.name }
+            val widest = rememberWidestWord(allLabels.flatMap { io.github.ra5on.titanos.ui.hyphenPieces(it) }, TitanType.appLabel)
+            val inner = with(density) { (maxWidth - 32.dp).toPx() }
+            val maxColumns = if (maxWidth > maxHeight || maxWidth > 600.dp) maxOf(4, ((maxWidth - 32.dp) / 104.dp).toInt()) else PHONE_COLUMNS
+            val columns = programColumns(inner, with(density) { 6.dp.toPx() }, widest.toFloat(), maxColumns)
+            val wideOrLandscape = maxWidth > maxHeight || maxWidth > 600.dp
+            val flow = draft == null && (wideOrLandscape || columns != PHONE_COLUMNS)
             val cells = PHONE_COLUMNS * rows
             val shownLayout = remember(prefs, keys, cells) { phoneLayout(prefs, keys, cells) }
+            // Quer ist die Höhe knapp: etwas kleinere Symbole (48 statt 60 dp).
+            val iconSize = if (maxWidth > maxHeight) 48 else 60
+            val flowRowsCount = homeRows(area, iconSize.dp + 5.dp + labelHeight)
+            val flowPages = remember(flow, columns, area, minRow, prefs, keys, iconSize) {
+                // Die Reihenfolge der Einrichtung, nicht die schon auf hochkant-Seiten verteilte.
+                val ordered = if (!flow) emptyList() else phoneLayout(prefs, keys, 10_000).pages.flatten().filterNotNull()
+                when {
+                    !flow -> emptyList()
+                    columns >= PHONE_COLUMNS -> flowGrid(ordered, prefs, columns, flowRowsCount).map { p -> p.map { it.key } }
+                    else -> flowPages(ordered, prefs, columns, area.value - 22f, minRow.value, if (columns == 1) 6f else 18f)
+                }
+            }
             // Im Bearbeiten die Seiten wie gespeichert (auch leere neue Seiten), ohne Umbruch: nichts springt beim Ziehen.
-            val pages: List<List<String?>> = if (draft != null) editPages(draft, keys) else shownLayout.pages
+            val pages: List<List<String?>> = when {
+                draft != null -> editPages(draft, keys)
+                flow -> flowPages
+                else -> shownLayout.pages
+            }
             val folders = if (draft != null) phoneLayout(draft, keys, 10_000).folders + draft.folders.filter { f -> f.apps.none { it in keys } } else shownLayout.folders
             val current = draft ?: prefs
             val pageCount = rememberUpdatedState(pages.size)
@@ -217,7 +249,7 @@ fun HomeScreen(
                     if (editing) {
                         EditBar(onAdd = { adding = true }, onDone = ::finish)
                     } else {
-                        HomeTopBar(title, node, state.problem != HomeProblem.Offline, onMenu, onNas ?: onMenu, onSearch, onNotifications, menuBadge)
+                        HomeTopBar(title, node, state.problem != HomeProblem.Offline, onMenu, onNas ?: onMenu, onSearch, onNotifications, menuBadge, showMenu)
                     }
                 }
                 if (!editing) banner?.invoke()
@@ -236,7 +268,7 @@ fun HomeScreen(
                 }
                 HorizontalPager(
                     pager,
-                    Modifier.weight(1f).fillMaxWidth(),
+                    Modifier.weight(1f).fillMaxWidth().onSizeChanged { areaPx = it.height },
                     // Im Bearbeiten wechselt man die Seite über die Punkte oder beim Ziehen am Rand; alle Seiten bleiben dabei bestehen.
                     userScrollEnabled = !editing,
                     beyondViewportPageCount = if (editing) pages.size else 0,
@@ -246,7 +278,9 @@ fun HomeScreen(
                     PageContent(
                         page = page,
                         index = index,
-                        rows = rows,
+                        rows = if (flow && columns >= PHONE_COLUMNS) flowRowsCount else rows,
+                        flowColumns = if (flow) columns else 0,
+                        iconSize = if (flow) iconSize else 60,
                         prefs = current,
                         folders = folders,
                         byKey = byKey,
@@ -348,13 +382,13 @@ internal fun editPages(draft: PhonePrefs, keys: List<String>): List<List<String?
 }
 
 @Composable
-private fun HomeTopBar(title: String, node: String?, online: Boolean, onMenu: () -> Unit, onNas: () -> Unit, onSearch: () -> Unit, onNotifications: () -> Unit, menuBadge: Boolean = false) {
+private fun HomeTopBar(title: String, node: String?, online: Boolean, onMenu: () -> Unit, onNas: () -> Unit, onSearch: () -> Unit, onNotifications: () -> Unit, menuBadge: Boolean = false, showMenu: Boolean = true) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 6.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box {
+        if (showMenu) Box {
             IconButton(TitanIcons.menu, stringResource(if (menuBadge) R.string.home_side_menu_update else R.string.home_side_menu), onMenu, size = 24.dp)
             // Neue Version: ein Punkt am Menü (der Name sagt es TalkBack).
             if (menuBadge) Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(10.dp).clip(CircleShape).background(Titan.colors.accent).border(1.5.dp, Titan.colors.bg, CircleShape))

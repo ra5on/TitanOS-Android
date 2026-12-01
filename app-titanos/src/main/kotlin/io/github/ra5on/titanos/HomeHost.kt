@@ -158,7 +158,7 @@ internal fun HomeDockSettingsHost(graph: AppGraph, store: HomeLayoutStore, progr
 
 /** Wie die Rolle heißt (Seitenmenü, Entwurf 05). */
 @Composable
-private fun roleName(role: String?): String = stringResource(
+internal fun roleName(role: String?): String = stringResource(
     when (role) {
         "owner" -> R.string.role_owner
         "admin" -> R.string.role_admin

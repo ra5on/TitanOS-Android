@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos.ui.components
 
+import io.github.ra5on.titanos.ui.theme.glassSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -163,8 +164,9 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, top: Dp = 18.dp) 
 /** Karte (.a-card) mit Zeilen und Trennlinien dazwischen. */
 @Composable
 fun Card(modifier: Modifier = Modifier, background: Color = Titan.colors.surface, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(background).border(1.dp, Titan.colors.border, shape), content = content)
+    // 1.04: Radius 20 und Glas wie im Web (iOS-Look, §148 C/D).
+    val shape = RoundedCornerShape(20.dp)
+    Column(modifier.fillMaxWidth().glassSurface(shape, background), content = content)
 }
 
 /** Eine Zeile (.a-row): Symbol, Titel, Untertitel, rechts Wert oder Schalter, wahlweise Pfeil. */

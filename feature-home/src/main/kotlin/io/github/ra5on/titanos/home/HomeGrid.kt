@@ -132,6 +132,90 @@ internal fun gridRows(page: List<String>, prefs: PhonePrefs, columns: Int): List
     return out
 }
 
+/**
+ * 1.04 (PLAN §148 A1, Inhaber: „Seiten behalten, nie scrollen“): so viele
+ * Zeilen des Rasters, wie in den Bereich zum Blättern passen. Die Seite hat
+ * oben 6 und unten 16 dp Rand, zwischen den Zeilen 18 dp; [minRow] ist eine
+ * Symbolzeile (Symbol, Abstand, zwei Zeilen Name). Mindestens zwei, damit
+ * ein Widget (zwei Zeilen hoch) immer auf eine Seite passt.
+ */
+internal fun homeRows(area: Dp, minRow: Dp): Int = maxOf(2, ((area - 22.dp + 18.dp) / (minRow + 18.dp)).toInt())
+
+/**
+ * Seiten für Querformat, Tablet und große Schrift (1.04): alle Einträge in
+ * ihrer Reihenfolge, als Zeilen zu [columns] Spalten ([gridRows]), so viele
+ * Zeilen je Seite, wie in [height] passen (dp, ohne den Rand der Seite). Eine
+ * Symbolzeile ist [iconRow] hoch (eine breite Zeile bei einer Spalte 60), eine
+ * Widget-Zeile zwei Symbolzeilen mit Abstand. Was nicht mehr passt, beginnt die
+ * nächste Seite; eine Zeile, die allein zu hoch ist, steht allein auf einer.
+ */
+internal fun flowPages(keys: List<String>, prefs: PhonePrefs, columns: Int, height: Float, iconRow: Float, gap: Float): List<List<String?>> {
+    val rows = gridRows(keys, prefs, columns)
+    if (rows.isEmpty()) return listOf(emptyList())
+    val icon = if (columns == 1) 60f else iconRow
+    val widget = icon * 2 + 18f
+    val pages = mutableListOf<List<String?>>()
+    var page = mutableListOf<String?>()
+    var used = 0f
+    for (r in rows) {
+        val h = if (r is GridRow.Widgets) widget else icon
+        val keysOf = if (r is GridRow.Widgets) r.keys else (r as GridRow.Icons).keys
+        val need = if (page.isEmpty()) h else used + gap + h
+        if (page.isNotEmpty() && need > height) {
+            pages += page
+            page = mutableListOf()
+            used = h
+        } else {
+            used = need
+        }
+        page += keysOf
+    }
+    if (page.isNotEmpty()) pages += page
+    return pages
+}
+
+/** Ein Eintrag im Raster zum Durchfließen: Zeile, Spalte, Breite und Höhe in Zellen. */
+internal data class FlowCell(val key: String, val row: Int, val col: Int, val w: Int, val h: Int)
+
+/**
+ * Querformat und Tablet (1.04): alle Einträge in ihrer Reihenfolge auf
+ * Seiten mit [columns] × [rows] Zellen, jeder an der ersten freien Stelle, in
+ * die er passt (Widget „ganz“ 4 × 2, „halb“ 2 × 2, Programm und Ordner 1 × 1).
+ * So steht die Zustandskarte neben den Programmen statt allein auf einer Seite.
+ * Was nicht mehr passt, beginnt die nächste Seite.
+ */
+internal fun flowGrid(keys: List<String>, prefs: PhonePrefs, columns: Int, rows: Int): List<List<FlowCell>> {
+    val pages = mutableListOf<List<FlowCell>>()
+    var cells = mutableListOf<FlowCell>()
+    var taken = Array(rows) { BooleanArray(columns) }
+    fun fits(r: Int, c: Int, w: Int, h: Int): Boolean {
+        if (r + h > rows || c + w > columns) return false
+        for (y in r until r + h) for (x in c until c + w) if (taken[y][x]) return false
+        return true
+    }
+    fun place(k: String, w: Int, h: Int): Boolean {
+        for (r in 0 until rows) for (c in 0 until columns) if (fits(r, c, w, h)) {
+            for (y in r until r + h) for (x in c until c + w) taken[y][x] = true
+            cells += FlowCell(k, r, c, w, h)
+            return true
+        }
+        return false
+    }
+    for (k in keys) {
+        val (sw, sh) = spanOf(k, prefs)
+        val w = minOf(sw, columns)
+        val h = minOf(sh, rows)
+        if (!place(k, w, h)) {
+            pages += cells
+            cells = mutableListOf()
+            taken = Array(rows) { BooleanArray(columns) }
+            place(k, w, h)
+        }
+    }
+    if (cells.isNotEmpty() || pages.isEmpty()) pages += cells
+    return pages
+}
+
 /** Lage des Rasters einer Seite: Spaltenbreite, Abstand, Oberkante und Höhe jeder Zeile (Pixel in der Seite). */
 internal class PageGeometry {
     var coords: LayoutCoordinates? = null
@@ -291,6 +375,8 @@ internal fun PageContent(
     page: List<String?>,
     index: Int,
     rows: Int,
+    flowColumns: Int = 0,
+    iconSize: Int = 60,
     prefs: PhonePrefs,
     folders: List<PhoneFolder>,
     byKey: Map<String, Program>,
@@ -332,19 +418,27 @@ internal fun PageContent(
         } else {
             val label = labelOf(key)
             HomeEntry(key, index, label, editing, wiggle, grid, onSheet, onChange, draft, pager, scope, pageCount, rows, m, onOpen = { onOpen(key) }, onLongPress = onLongPress) {
-                IconView(key, label, byKey, folderById, wide = false)
+                IconView(key, label, byKey, folderById, wide = false, size = iconSize)
             }
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().longPressFree(!editing, onLongPress)) {
         val gap = 6.dp
         val inner = maxWidth - 32.dp
-        val columns = programColumns(with(density) { inner.toPx() }, with(density) { gap.toPx() }, widest.toFloat(), if (maxWidth > 600.dp) 6 else 4)
+        val columns = if (flowColumns > 0) flowColumns else if (editing) PHONE_COLUMNS else programColumns(with(density) { inner.toPx() }, with(density) { gap.toPx() }, widest.toFloat(), PHONE_COLUMNS)
+        // 1.04 (§148 A1): Die Seite scrollt nie; nur im Bearbeiten (Platz für eine neue Zeile, Querformat) darf sie.
+        // Im Bearbeiten steht das Raster mit vier Spalten wie hochkant, im Querformat mittig.
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
+            Modifier.fillMaxSize()
+                .then(if (editing) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .then(if (editing && maxWidth > 600.dp) Modifier.padding(horizontal = (maxWidth - 520.dp) / 2) else Modifier)
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (columns == 1) 6.dp else 18.dp),
         ) {
-            if (columns == PHONE_COLUMNS) {
+            if (flowColumns >= PHONE_COLUMNS) {
+                // Querformat und Tablet: Raster mit mehr Spalten, Widgets neben den Programmen.
+                FlowGridView(flowGrid(keys, prefs, flowColumns, rows).firstOrNull().orEmpty(), flowColumns, rows, gap, iconSize, entry)
+            } else if (flowColumns == 0 && columns == PHONE_COLUMNS) {
                 FreeGrid(page, index, rows, prefs, editing, wiggle, grid, gap, entry)
             } else {
                 // Große Schrift oder breites Fenster: der Reihe nach, ohne Lücken (die Plätze bleiben gespeichert).
@@ -370,8 +464,9 @@ internal fun PageContent(
                     }
                 }
             }
-            // Freie Fläche unten: langes Drücken beginnt auch dort das Bearbeiten, auf einer leeren Seite ebenso.
-            Spacer(Modifier.fillMaxWidth().height(if (keys.isEmpty() && !editing) 240.dp else 48.dp))
+            // Im Bearbeiten: freie Fläche unten zum Ablegen. Sonst startet langes Drücken auf jede freie Stelle
+            // das Bearbeiten (longPressFree der ganzen Seite), ohne dass die Seite dafür höher wird.
+            if (editing) Spacer(Modifier.fillMaxWidth().height(48.dp))
         }
     }
 }
@@ -471,6 +566,37 @@ private fun FreeGrid(
     }
 }
 
+/**
+ * Das Raster zum Durchfließen (1.04, Querformat und Tablet): [columns] gleich
+ * breite Spalten, jede Zeile so hoch wie ihr höchster einzeiliger Eintrag
+ * (mindestens eine Symbolzeile), ein Widget über zwei Zeilen so hoch wie
+ * beide zusammen. Kein Ziehen: Bearbeitet wird im Raster wie hochkant.
+ */
+@Composable
+private fun FlowGridView(cells: List<FlowCell>, columns: Int, rows: Int, gap: Dp, iconSize: Int, entry: @Composable (String, Modifier) -> Unit) {
+    val density = LocalDensity.current
+    val minRow = with(density) { (iconSize.dp + 5.dp + TitanType.appLabel.lineHeight.toDp() * 2).roundToPx() }
+    val gapPx = with(density) { gap.roundToPx() }
+    val rowGap = with(density) { 18.dp.roundToPx() }
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = { for (c in cells) androidx.compose.runtime.key(c.key) { Box { entry(c.key, Modifier.fillMaxWidth()) } } },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val colW = ((width - gapPx * (columns - 1)) / columns).coerceAtLeast(1)
+        val used = maxOf(1, cells.maxOfOrNull { it.row + it.h } ?: 1)
+        val heights = IntArray(used) { minRow }
+        val items = measurables.mapIndexed { i, m -> m.measure(Constraints.fixedWidth(colW * cells[i].w + gapPx * (cells[i].w - 1))) }
+        cells.forEachIndexed { i, c -> if (c.h == 1) heights[c.row] = maxOf(heights[c.row], items[i].height) }
+        val tops = IntArray(used)
+        for (r in 1 until used) tops[r] = tops[r - 1] + heights[r - 1] + rowGap
+        val total = tops[used - 1] + heights[used - 1]
+        layout(width, total) {
+            cells.forEachIndexed { i, c -> items[i].place(c.col * (colW + gapPx), tops[c.row]) }
+        }
+    }
+}
+
 /** Zeilen, die belegt sind. */
 private fun rowsUsed(page: List<String?>, prefs: PhonePrefs): Int {
     var rows = 0
@@ -487,7 +613,7 @@ private fun emptyCells(placed: List<Placed>, rows: Int): List<Int> {
 
 /** Symbol eines Programms oder Ordners mit Namen darunter (bei sehr großer Schrift daneben). */
 @Composable
-private fun IconView(key: String, label: String, byKey: Map<String, Program>, folders: Map<String, PhoneFolder>, wide: Boolean) {
+private fun IconView(key: String, label: String, byKey: Map<String, Program>, folders: Map<String, PhoneFolder>, wide: Boolean, size: Int = 60) {
     val c = Titan.colors
     val icon: @Composable (Int) -> Unit = { size ->
         if (key.startsWith("folder:")) {
@@ -502,8 +628,8 @@ private fun IconView(key: String, label: String, byKey: Map<String, Program>, fo
             io.github.ra5on.titanos.ui.HyphenText(label, TitanType.appLabel, c.text, Modifier.weight(1f))
         }
     } else {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            icon(60)
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (size < 60) 5.dp else 7.dp)) {
+            icon(size)
             io.github.ra5on.titanos.ui.HyphenText(label, TitanType.appLabel, c.text, textAlign = TextAlign.Center)
         }
     }

@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos.ui.components
 
+import io.github.ra5on.titanos.ui.theme.glassSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -122,7 +123,7 @@ fun DockBar(
         BoxWithConstraints(
             Modifier.widthIn(max = 560.dp).fillMaxWidth()
                 .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = .3f), spotColor = Color.Black.copy(alpha = .3f))
-                .clip(shape).background(c.surface).border(1.dp, c.border, shape)
+                .glassSurface(shape)
                 .then(if (geometry != null) Modifier.onGloballyPositioned { geometry.rect = it.boundsInWindow(); geometry.count = items.size } else Modifier)
                 .padding(horizontal = 4.dp, vertical = 6.dp),
         ) {

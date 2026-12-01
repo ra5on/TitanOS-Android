@@ -1,0 +1,155 @@
+package io.github.ra5on.titanos
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.ra5on.titanos.home.Program
+import io.github.ra5on.titanos.home.programLabel
+import io.github.ra5on.titanos.ui.components.AppIcon
+import io.github.ra5on.titanos.ui.components.BigTitle
+import io.github.ra5on.titanos.ui.components.Chip
+import io.github.ra5on.titanos.ui.components.Page
+import io.github.ra5on.titanos.ui.components.SettingGroup
+import io.github.ra5on.titanos.ui.components.SettingRow
+import io.github.ra5on.titanos.ui.components.TextInput
+import io.github.ra5on.titanos.ui.theme.Titan
+import io.github.ra5on.titanos.ui.theme.TitanIcons
+import io.github.ra5on.titanos.ui.theme.TitanType
+
+/** Eine Docker-App oder VM in der Liste: Schlüssel, Name, läuft. */
+internal data class AppsEntry(val key: String, val label: String, val running: Boolean)
+
+/** Filter oben im Reiter „Apps“ wie im Web (Alle, TitanOS, Docker-Apps, VMs). */
+internal enum class AppsFilter { All, TitanOS, Docker, Vms }
+
+/**
+ * Die Einträge, die zu [query] und [filter] passen. Die Suche findet alle
+ * Wörter im Namen, ohne Rücksicht auf Groß- und Kleinschreibung.
+ */
+internal fun <T> appsMatch(items: List<T>, label: (T) -> String, query: String): List<T> {
+    val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    return if (words.isEmpty()) items else items.filter { i -> label(i).lowercase().let { l -> words.all { it in l } } }
+}
+
+/**
+ * Reiter „Apps“ (1.04, PLAN §148 C11/E, Entwurf B aus §121 wie im Web
+ * `PhoneApps.svelte`): großer Titel, Suche, Filter als Pillen, dann die
+ * Gruppen Docker-Apps (mit Zustand in Worten), TitanOS (alle Programme des
+ * Kontos) und VMs (mit Zustand). Antippen öffnet das Programm, eine Docker-App
+ * in Docker, eine VM unter Virtuelle Maschinen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AppsTab(
+    programs: List<Program>,
+    docker: List<AppsEntry>?,
+    vms: List<AppsEntry>?,
+    canCompute: Boolean,
+    onProgram: (String) -> Unit,
+    onDocker: (String) -> Unit,
+    onVm: (String) -> Unit,
+    load: suspend () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
+) {
+    val c = Titan.colors
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(AppsFilter.All) }
+    LaunchedEffect(Unit) { load() }
+    val running = stringResource(R.string.apps_running)
+    val stopped = stringResource(R.string.apps_stopped)
+    val labels = programs.associate { it.id to programLabel(it.id) }
+    val shownPrograms = if (filter == AppsFilter.All || filter == AppsFilter.TitanOS) appsMatch(programs.sortedBy { labels[it.id].orEmpty().lowercase() }, { labels[it.id].orEmpty() }, query) else emptyList()
+    val shownDocker = if (canCompute && (filter == AppsFilter.All || filter == AppsFilter.Docker)) appsMatch(docker.orEmpty(), { it.label }, query) else emptyList()
+    val shownVms = if (canCompute && (filter == AppsFilter.All || filter == AppsFilter.Vms)) appsMatch(vms.orEmpty(), { it.label }, query) else emptyList()
+    Page(
+        topBar = { Box(Modifier.statusBarsPadding()) },
+        bottomBar = bottomBar,
+    ) {
+        BigTitle(stringResource(R.string.apps_title))
+        TextInput(query, { query = it }, stringResource(R.string.apps_search), leading = TitanIcons.search, placeholder = stringResource(R.string.apps_search))
+        FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val filters = buildList {
+                add(AppsFilter.All to R.string.apps_filter_all)
+                add(AppsFilter.TitanOS to R.string.apps_filter_titanos)
+                if (canCompute) {
+                    add(AppsFilter.Docker to R.string.apps_filter_docker)
+                    add(AppsFilter.Vms to R.string.apps_filter_vms)
+                }
+            }
+            for ((f, res) in filters) Chip(stringResource(res), on = filter == f) { filter = f }
+        }
+        if (shownDocker.isNotEmpty()) {
+            SettingGroup(stringResource(R.string.apps_filter_docker)) {
+                for (e in shownDocker) {
+                    SettingRow(
+                        title = e.label,
+                        desc = if (e.running) running else stopped,
+                        onClick = { onDocker(e.key.removePrefix("docker:")) },
+                        leading = { LetterTile(e.label) },
+                    )
+                }
+            }
+        }
+        if (shownPrograms.isNotEmpty()) {
+            SettingGroup(stringResource(R.string.apps_filter_titanos)) {
+                for (p in shownPrograms) {
+                    SettingRow(
+                        title = labels[p.id].orEmpty(),
+                        onClick = { onProgram(p.id) },
+                        leading = { AppIcon(p.glyph, p.gradient, 30.dp) },
+                    )
+                }
+            }
+        }
+        if (shownVms.isNotEmpty()) {
+            SettingGroup(stringResource(R.string.apps_filter_vms)) {
+                for (e in shownVms) {
+                    SettingRow(title = e.label, desc = if (e.running) running else stopped, onClick = { onVm(e.key) }, leading = { LetterTile(e.label) })
+                }
+            }
+        }
+        if (shownPrograms.isEmpty() && shownDocker.isEmpty() && shownVms.isEmpty()) {
+            val loading = canCompute && (filter == AppsFilter.Docker && docker == null || filter == AppsFilter.Vms && vms == null)
+            Text(
+                stringResource(if (loading) R.string.apps_loading else R.string.apps_none),
+                style = TitanType.body,
+                color = c.muted,
+                modifier = Modifier.padding(top = 24.dp, start = 4.dp),
+            )
+        }
+    }
+}
+
+/** Erster Buchstabe auf einer Kachel (Docker-Apps und VMs haben kein eigenes Symbol in der App). */
+@Composable
+private fun LetterTile(label: String) {
+    Box(
+        Modifier.size(30.dp).clip(RoundedCornerShape(8.5.dp)).background(Titan.colors.accent.copy(alpha = .22f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label.trim().take(1).uppercase(), style = TitanType.rowTitle, fontWeight = FontWeight.SemiBold, color = Titan.colors.text)
+    }
+}

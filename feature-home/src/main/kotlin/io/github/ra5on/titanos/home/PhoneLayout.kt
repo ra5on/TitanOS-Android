@@ -41,7 +41,12 @@ data class PhoneDock(
     val custom: Boolean = false,
     val always: Boolean = true,
     val labels: Boolean = true,
+    /** 1.04 (PLAN §148 C11): Leiste unten „web“ wie im Web (Start · Apps · Dateien · Konto, ab Werk) oder „dock“ (eigenes Dock). */
+    val bar: String = BAR_WEB,
 )
+
+const val BAR_WEB = "web"
+const val BAR_DOCK = "dock"
 
 data class PhonePrefs(
     /** Selbst angeordnet (false: aus den Programmen gebaut). */
@@ -154,6 +159,8 @@ fun sanitizePhone(input: JsonElement?): PhonePrefs {
             custom = d["custom"].bool() == true,
             always = d["always"].bool() != false,
             labels = d["labels"].bool() != false,
+            // Ältere Fassungen kennen das Feld nicht: dann wie im Web.
+            bar = d["bar"].str()?.takeIf { it == BAR_WEB || it == BAR_DOCK } ?: BAR_WEB,
         ),
         hidden = keys(v["hidden"], 200),
         useWeb = v["useWeb"].bool() == true,
@@ -188,6 +195,7 @@ fun PhonePrefs.toJson(stored: JsonElement? = null): JsonObject {
             "custom" to JsonPrimitive(dock.custom),
             "always" to JsonPrimitive(dock.always),
             "labels" to JsonPrimitive(dock.labels),
+            "bar" to JsonPrimitive(dock.bar),
         ),
     )
     out["hidden"] = jstr(hidden)

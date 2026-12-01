@@ -131,7 +131,7 @@
     <string name="home_web_do">Take over as own</string>
     <string name="home_save_failed">The home screen could not be saved on the NAS right now. The change lasts until the app starts again; please try again then.</string>
 
-    <string name="hs_title">Home screen and dock</string>
+    <string name="hs_title">Home screen and bar</string>
     <string name="hs_dock">Dock</string>
     <string name="hs_always">Always show the dock</string>
     <string name="hs_always_sub">Also inside programs. Off: only on the home screen and the first pages of Files, Photos and Notifications.</string>
@@ -160,4 +160,7 @@
     <string name="hs_dock_full">At most 15 places. Remove one first.</string>
     <string name="hs_dock_pages">Five places are visible; more are on further pages of the dock (swipe sideways).</string>
     <string name="home_not_loaded">The home screen setup has not been loaded from the NAS yet. Changes are possible once the NAS can be reached.</string>
+    <string name="hs_bar">Bottom bar</string>
+    <string name="hs_bar_web">Bar as on the web</string>
+    <string name="hs_bar_web_sub">Home · Apps · Files · Account, floating; on the left in landscape. Off: your own dock with programs of your choice.</string>
 </resources>

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,7 +70,8 @@ import io.github.ra5on.titanos.widgets.redraw
 import kotlinx.coroutines.launch
 import io.github.ra5on.titanos.home.R as HomeR
 
-internal enum class Tab { Home, Files, Photos, Notifications }
+/** Reiter der App; Apps und Konto seit 1.04 (Leiste wie im Web, PLAN §148 C11/C12). Neue Werte hinten (gespeichert als Name). */
+internal enum class Tab { Home, Files, Photos, Notifications, Apps, Account }
 
 /**
  * Was in der Handy-Gestaltung offen ist. Alles an einer Stelle, damit „Start“
@@ -244,6 +247,8 @@ internal fun MainShell(graph: AppGraph) {
                 Tab.Files -> DOCK_FILES
                 Tab.Photos -> DOCK_PHOTOS
                 Tab.Notifications -> DOCK_NOTIFICATIONS
+                // Die Reiter der Leiste wie im Web haben keinen Platz im Dock.
+                Tab.Apps, Tab.Account -> null
             }
         }
     }
@@ -283,18 +288,77 @@ internal fun MainShell(graph: AppGraph) {
     val dockItems = entries.mapNotNull { k -> choices[k]?.let { DockItem(k, it.label, it.icon, if (k == DOCK_NOTIFICATIONS) unread else 0) } }
     val dock = @Composable { DockBar(dockItems, active, shown.dock.labels, ::onDock, dropSlot = shell.dockSlot, geometry = dockGeometry) }
 
+    // 1.04 (PLAN §148 C11, Inhaber 01.12.2026: „wie im Web“): die Leiste Start · Apps · Dateien · Konto,
+    // schwebend; im Querformat links (B3). Das eigene Dock bleibt in den Einstellungen wählbar.
+    val webBar = shown.dock.bar == io.github.ra5on.titanos.home.BAR_WEB
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val landscape = conf.screenWidthDp > conf.screenHeightDp && conf.screenHeightDp < 600
+
+    /** Welcher Reiter der Leiste gilt: Programme gehören zu „Apps“, Seiten der App und des Kontos zu „Konto“. */
+    fun barKey(): String? = when {
+        graph.openNasList || graph.openAbout || graph.openVpn || graph.openAppSettings || graph.openHomeSettings || shell.watchPair -> BAR_ACCOUNT
+        shell.admin != null || shell.compute != null -> BAR_APPS
+        graph.openProgram != null -> if (graph.openProgram in SETTINGS_PROGRAMS) BAR_ACCOUNT else BAR_APPS
+        else -> when (shell.tab) {
+            Tab.Home -> BAR_START
+            Tab.Apps, Tab.Photos -> BAR_APPS
+            Tab.Files -> BAR_FILES
+            Tab.Account -> BAR_ACCOUNT
+            Tab.Notifications -> null
+        }
+    }
+
+    fun onBar(key: String) {
+        val current = barKey()
+        val inside = shell.admin != null || shell.compute != null || graph.openProgram != null ||
+            graph.openNasList || graph.openAbout || graph.openVpn || graph.openAppSettings || graph.openHomeSettings || shell.watchPair
+        if (key == current && !inside) {
+            // Zweites Tippen: an den Anfang (Startseite Seite 1, Dateien oben).
+            when (key) {
+                BAR_START -> shell.homeFirst++
+                BAR_FILES -> files.toRoot()
+            }
+            return
+        }
+        closeAll()
+        shell.tab = when (key) {
+            BAR_START -> Tab.Home.also { shell.homeFirst++ }
+            BAR_APPS -> Tab.Apps
+            BAR_FILES -> Tab.Files
+            else -> Tab.Account
+        }
+    }
+    val updateNote = io.github.ra5on.titanos.update.UpdateHint.version?.let { stringResource(R.string.update_menu_sub, it) }
+    val barItems = listOf(
+        io.github.ra5on.titanos.ui.components.TabItem(BAR_START, stringResource(UiR.string.ui_nav_home), io.github.ra5on.titanos.ui.theme.TitanIcons.home),
+        io.github.ra5on.titanos.ui.components.TabItem(BAR_APPS, stringResource(UiR.string.ui_nav_apps), io.github.ra5on.titanos.ui.theme.TitanIcons.grid),
+        io.github.ra5on.titanos.ui.components.TabItem(BAR_FILES, stringResource(UiR.string.ui_nav_files), io.github.ra5on.titanos.ui.theme.TitanIcons.folder),
+        io.github.ra5on.titanos.ui.components.TabItem(BAR_ACCOUNT, stringResource(UiR.string.ui_nav_account), io.github.ra5on.titanos.ui.theme.TitanIcons.user, note = updateNote),
+    )
+    val tabBar = @Composable { io.github.ra5on.titanos.ui.components.TabBar(barItems, barKey(), ::onBar, vertical = landscape) }
+
     // Dock immer (ab Werk) auch in Programmen; aus: nur auf der Startseite, und wie in 1.00 auf den
     // ersten Seiten von Dateien, Fotos und Mitteilungen (die zeichnen es dann selbst).
     val ime = WindowInsets.isImeVisible
-    val shellDock = !ime && (shown.dock.always || onHome)
-    val tabNav: @Composable () -> Unit = if (shown.dock.always) ({}) else dock
+    val shellDock = !ime && (webBar || shown.dock.always || onHome)
+    val tabNav: @Composable () -> Unit = if (webBar || shown.dock.always) ({}) else dock
+    val content = @Composable {
+        ShellContent(graph, shell, home, store, files, photos, tabNav, ::openProgram, ::closeAll, toastLater, dockDrop, showMenu = !webBar, onTransfers = ::showTransfers)
+    }
 
     Box(Modifier.fillMaxSize().then(if (onHome) Modifier.wallpaper(Titan.colors.dark) else Modifier.background(Titan.colors.bg))) {
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth().then(if (shellDock) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
-                ShellContent(graph, shell, home, store, files, photos, tabNav, ::openProgram, ::closeAll, toastLater, dockDrop)
+        if (webBar && landscape) {
+            Row(Modifier.fillMaxSize()) {
+                if (!ime) tabBar()
+                Box(Modifier.weight(1f).fillMaxHeight()) { content() }
             }
-            if (shellDock) dock()
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth().then(if (shellDock) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
+                    content()
+                }
+                if (shellDock) if (webBar) tabBar() else dock()
+            }
         }
         if (shell.nasSheet) NasSheet(graph) { shell.nasSheet = false }
         if (shell.drawer) {
@@ -351,6 +415,8 @@ private fun ShellContent(
     closeAll: () -> Unit,
     toastLater: () -> Unit,
     dockDrop: io.github.ra5on.titanos.home.DockDrop? = null,
+    showMenu: Boolean = true,
+    onTransfers: () -> Unit = {},
 ) {
     val context = LocalContext.current
     // Systemsteuerung: Reiter, die sie öffnet.
@@ -570,6 +636,7 @@ private fun ShellContent(
                 onSearch = { graph.openPalette = true },
                 onNotifications = { closeAll(); shell.tab = Tab.Notifications },
                 onMenu = { shell.drawer = true },
+                showMenu = showMenu,
                 onNas = { shell.nasSheet = true },
                 // Ins Dock nur, wenn es unter der Startseite steht.
                 dockDrop = dockDrop,
@@ -598,6 +665,38 @@ private fun ShellContent(
                 canEdit = store.loaded && home.state.programs.isNotEmpty(),
             )
         }
+        Tab.Apps -> {
+            // Reiter „Apps“ (1.04): Programme, Docker-Apps und VMs mit Zustand wie im Web.
+            val pairing = graph.pairing
+            val compute = remember(graph.activeId, pairing) {
+                pairing?.let { io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, it, graph.sessions) }
+            }
+            val data = remember(compute) { io.github.ra5on.titanos.workspace.DeskData(compute) }
+            val role = graph.sessions.user?.role
+            val programs = homePrograms(home.state.programs)
+            AppsTab(
+                programs = programs,
+                docker = data.docker?.map { AppsEntry(it.key, it.label, it.running) },
+                vms = data.vms?.map { AppsEntry(it.key, it.label, it.running) },
+                canCompute = (role == "owner" || role == "admin") && programs.any { it.id == "docker" || it.id == "vms" },
+                onProgram = openProgram,
+                onDocker = { app -> openLink(context, graph, "/docker/apps/" + android.net.Uri.encode(app), toastLater) },
+                onVm = { vm -> openLink(context, graph, "/vms?vm=" + android.net.Uri.encode(vm), toastLater) },
+                load = {
+                    data.dockerList()
+                    data.vmList()
+                },
+            )
+        }
+        Tab.Account -> AccountTab(
+            graph,
+            onProgram = openProgram,
+            onAppSettings = { closeAll(); graph.openAppSettings = true },
+            onHomeSettings = { closeAll(); graph.openHomeSettings = true },
+            onTransfers = onTransfers,
+            onAbout = { closeAll(); graph.openAbout = true },
+            onUnpair = { shell.confirmUnpair = true },
+        )
         Tab.Files -> io.github.ra5on.titanos.files.FilesTab(files, nav)
         Tab.Photos -> key(shell.epoch(DOCK_PHOTOS)) { PhotosTab(photos, nav, files) }
         Tab.Notifications -> key(shell.epoch(DOCK_NOTIFICATIONS)) { NotifyTab(nav) }
@@ -611,3 +710,8 @@ private fun startEditing(shell: Shell, store: io.github.ra5on.titanos.home.HomeL
     val shown = io.github.ra5on.titanos.home.phoneLayout(store.own, keys, 10_000)
     shell.draft = io.github.ra5on.titanos.home.ownLayout(store.own, shown, keys)
 }
+
+private const val BAR_START = "start"
+private const val BAR_APPS = "apps"
+private const val BAR_FILES = "files"
+private const val BAR_ACCOUNT = "account"

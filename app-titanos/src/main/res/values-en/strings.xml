@@ -105,4 +105,23 @@
     <string name="appset_title">App settings</string>
     <string name="appset_home_sub">Dock, labels, editing, web setup</string>
     <string name="appset_watch_sub">The watch shows six digits, the phone confirms them.</string>
+    <!-- 1.04: Reiter Apps und Konto (PLAN §148). -->
+    <string name="apps_title">Apps</string>
+    <string name="apps_search">Search apps</string>
+    <string name="apps_filter_all">All</string>
+    <string name="apps_filter_titanos">TitanOS</string>
+    <string name="apps_filter_docker">Docker apps</string>
+    <string name="apps_filter_vms">VMs</string>
+    <string name="apps_running">running</string>
+    <string name="apps_stopped">stopped</string>
+    <string name="apps_none">No apps in this selection.</string>
+    <string name="apps_loading">Loading …</string>
+    <string name="acc_title">Account</string>
+    <string name="acc_this_app">This app</string>
+    <string name="acc_titanos">TitanOS</string>
+    <string name="acc_my_account">My account</string>
+    <string name="acc_system">Control panel</string>
+    <string name="acc_home_bar">Home screen and bar</string>
+    <string name="acc_nas_chosen">selected</string>
+    <string name="acc_new_badge">new</string>
 </resources>
