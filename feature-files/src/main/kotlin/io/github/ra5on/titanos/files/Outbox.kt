@@ -39,10 +39,16 @@ object Outbox {
         return target
     }
 
-    /** Kopien, zu denen kein Auftrag mehr gehört (App beendet, Auftrag gelöscht). */
-    fun prune(context: Context, store: TransferStore) {
-        val live = store.items.filter { it.active && it.ownCopy }.mapNotNull { it.source?.let(Uri::parse)?.path }.toSet()
-        dir(context).listFiles()?.forEach { folder ->
+    /**
+     * Kopien, zu denen kein Auftrag mehr gehört (App beendet, Auftrag gelöscht).
+     * Gescheiterte Aufträge behalten ihre Kopie, damit „Erneut“ auch nach einem
+     * Neustart der App geht; sie geht erst mit dem Auftrag oder nach dem Hochladen.
+     */
+    fun prune(context: Context, store: TransferStore) = prune(dir(context), store)
+
+    internal fun prune(dir: File, store: TransferStore) {
+        val live = synchronized(store) { store.items.filter { it.keepsCopy }.mapNotNull { it.source?.let(Uri::parse)?.path }.toSet() }
+        dir.listFiles()?.forEach { folder ->
             val files = folder.listFiles().orEmpty()
             if (files.none { it.path in live }) {
                 files.forEach { it.delete() }
