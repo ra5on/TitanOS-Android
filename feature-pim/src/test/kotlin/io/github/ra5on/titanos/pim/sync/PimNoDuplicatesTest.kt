@@ -125,4 +125,22 @@ class PimNoDuplicatesTest {
         assertEquals("am Handy genau ein Termin", 1, rows.size)
         assertEquals(nas.objects.keys.single(), rows.single()["_sync_id"])
     }
+
+    @Test
+    fun unreadableNasVersionKeepsTheLocalEvent() {
+        val (p, client, cal) = calendarWorld()
+        val nas = nas("calendar", "privat")
+        newPhoneEvent(p, cal, "Elternabend")
+        val sync = CalendarSync(account, PimSyncApi(nas.connection), client, SyncPrefs(), ZoneId.of("Europe/Berlin"))
+        sync.run(SyncCounts())
+        val name = nas.objects.keys.single()
+        assertEquals(1, liveEvents(p).size)
+
+        // Am NAS geändert, aber nicht lesbar: der Termin bleibt am Handy (F10).
+        nas.objects[name] = "e-kaputt" to "kein iCalendar"
+        sync.run(SyncCounts())
+        val rows = liveEvents(p)
+        assertEquals(1, rows.size)
+        assertEquals("Elternabend", rows.single()["title"])
+    }
 }

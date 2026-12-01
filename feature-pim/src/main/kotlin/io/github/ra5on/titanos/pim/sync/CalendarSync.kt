@@ -374,8 +374,13 @@ class CalendarSync(
         for (batch in fetch.chunked(50)) {
             val got = api.objects(kind, col.id, batch)
             for (obj in got.objects) {
+                // Erst lesen, dann ersetzen: ist der Stand des NAS nicht lesbar, bleibt der Termin am Handy (F10).
+                val file = Events2Ics.parse(obj.data, zone)
+                if (file == null) {
+                    counts.errors++
+                    continue
+                }
                 known[obj.name]?.let { dropLocal(cal, it) }
-                val file = Events2Ics.parse(obj.data, zone) ?: continue
                 insert(cal, obj, file)
                 counts.down++
             }
