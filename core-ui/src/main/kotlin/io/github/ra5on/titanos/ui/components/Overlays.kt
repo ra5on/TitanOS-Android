@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos.ui.components
 
+import io.github.ra5on.titanos.ui.theme.glassSurface
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -45,7 +47,12 @@ import io.github.ra5on.titanos.ui.theme.dangerInk
  * Hintergrund wie der Arbeitsplatz am Handy in den Entwürfen (01, 10, 11):
  * zwei weiche Flächen in Blau auf dunklem bzw. hellem Grund.
  */
-fun Modifier.wallpaper(dark: Boolean): Modifier = drawBehind {
+fun Modifier.wallpaper(dark: Boolean): Modifier = composed {
+    // Mit Transparenz liegt das Hintergrundbild des Webs schon unter der Seite (TitanTheme, §148 D).
+    if (io.github.ra5on.titanos.ui.theme.LocalGlass.current != null) Modifier else Modifier.wallpaperGradient(dark)
+}
+
+private fun Modifier.wallpaperGradient(dark: Boolean): Modifier = drawBehind {
     val w = size.width
     val h = size.height
     if (dark) {
@@ -74,8 +81,7 @@ fun BoxScope.Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() ->
     val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     Column(
         // Ein hohes Blatt endet unter der Statusleiste, nicht hinter ihr (Titel sonst unter der Uhr).
-        Modifier.align(Alignment.BottomCenter).statusBarsPadding().padding(top = 8.dp).fillMaxWidth().clip(shape).background(c.surface)
-            .border(1.dp, c.border, shape)
+        Modifier.align(Alignment.BottomCenter).statusBarsPadding().padding(top = 8.dp).fillMaxWidth().glassSurface(shape, c.surface.copy(alpha = maxOf(c.surface.alpha, .88f)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
@@ -110,8 +116,7 @@ fun BoxScope.ConfirmDialog(
     )
     val shape = RoundedCornerShape(22.dp)
     Column(
-        Modifier.align(Alignment.Center).padding(horizontal = 24.dp).fillMaxWidth().clip(shape).background(c.surface)
-            .border(1.dp, c.border, shape)
+        Modifier.align(Alignment.Center).padding(horizontal = 24.dp).fillMaxWidth().glassSurface(shape, c.surface.copy(alpha = maxOf(c.surface.alpha, .88f)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp),

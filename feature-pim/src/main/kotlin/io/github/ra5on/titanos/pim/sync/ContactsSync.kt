@@ -58,11 +58,19 @@ class ContactsSync(
         // Scheitert das, bricht der Lauf ab und die Zeilen bleiben (nichts geht verloren).
         val firstWritable = (wanted + remote).firstOrNull { !it.readOnly }?.id
         for (col in remote.filter { it !in wanted && !it.readOnly }) upload(col, counts, isDefault = col.id == firstWritable && wanted.none { !it.readOnly })
-        // Kontakte ausgeschalteter oder entfernter Adressbücher gehen vom Handy.
+        // Kontakte ausgeschalteter oder entfernter Adressbücher gehen vom Handy. Nie aber einer, der noch
+        // nicht am NAS ist (ohne beschreibbares Adressbuch ließ er sich nicht hochladen): der bleibt und
+        // geht beim nächsten Mal ins erste beschreibbare Adressbuch.
         val keep = wanted.map { it.id }
-        val sel = if (keep.isEmpty()) null else "${RawContacts.SYNC4} NOT IN (${keep.joinToString(",") { "?" }}) OR ${RawContacts.SYNC4} IS NULL AND ${RawContacts.SOURCE_ID} IS NOT NULL"
-        provider.delete(raws, sel, keep.toTypedArray().takeIf { it.isNotEmpty() })
-        provider.delete(groups, sel, keep.toTypedArray().takeIf { it.isNotEmpty() })
+        val args = keep.toTypedArray().takeIf { it.isNotEmpty() }
+        val elsewhere = if (keep.isEmpty()) "1" else "(${RawContacts.SYNC4} NOT IN (${keep.joinToString(",") { "?" }}) OR ${RawContacts.SYNC4} IS NULL)"
+        val onNas = "(${RawContacts.SOURCE_ID} IS NOT NULL OR ${RawContacts.DELETED}=1)"
+        val notYet = ContentValues().apply { putNull(RawContacts.SYNC4) }
+        val pendingSel = "$elsewhere AND ${RawContacts.SYNC4} IS NOT NULL AND ${RawContacts.SOURCE_ID} IS NULL AND ${RawContacts.DELETED}=0"
+        provider.update(raws, notYet, pendingSel, args)
+        provider.update(groups, notYet, pendingSel, args)
+        provider.delete(raws, "$elsewhere AND $onNas", args)
+        provider.delete(groups, "$elsewhere AND $onNas", args)
         val states = mutableListOf<CollectionState>()
         // Neue Kontakte vom Handy gehen ins erste Adressbuch.
         val first = wanted.firstOrNull { !it.readOnly }?.id
@@ -251,7 +259,13 @@ class ContactsSync(
                     provider.delete(ContentUris.withAppendedId(raws, r.id), null, null)
                     continue
                 }
-                val uid = r.uid?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+                val stored = r.uid?.takeIf { it.isNotBlank() }
+                val uid = stored ?: UUID.randomUUID().toString()
+                // Neu am Handy: UID (und damit der Name am NAS) steht vor dem PUT fest. Geht die
+                // Antwort verloren, nimmt der nächste Versuch denselben Namen statt eines zweiten (F8).
+                if (r.name == null && stored == null) {
+                    provider.update(ContentUris.withAppendedId(raws, r.id), ContentValues().apply { put(RawContacts.SYNC2, uid); put(RawContacts.SYNC4, col.id) }, null, null)
+                }
                 val (contact, mark, _) = readContact(r.id, uid)
                 var raw: String? = null
                 var etag: String? = null
@@ -260,6 +274,9 @@ class ContactsSync(
                     if (obj == null && prefs.conflict == ConflictRule.Nas) throw SyncConflictException()
                     if (obj != null && obj.etag != r.etag && prefs.conflict == ConflictRule.Nas) throw SyncConflictException()
                     raw = obj?.data; etag = obj?.etag
+                } else if (stored != null) {
+                    // Ein früherer Versuch kam vielleicht an, nur die Antwort nicht: dann diesen Eintrag ersetzen.
+                    api.objects(kind, col.id, listOf("$uid.vcf")).objects.firstOrNull()?.let { raw = it.data; etag = it.etag }
                 }
                 val photo: ByteArray? = when {
                     !prefs.photos -> null
@@ -321,13 +338,20 @@ class ContactsSync(
                 }
                 val want = members[g.id].orEmpty()
                 if (!g.dirty && g.name != null && want == g.members) continue
-                val uid = g.uid ?: UUID.randomUUID().toString()
+                val stored = g.uid?.takeIf { it.isNotBlank() }
+                val uid = stored ?: UUID.randomUUID().toString()
+                // Wie bei Kontakten: UID vor dem PUT merken, ein neuer Versuch legt keine zweite Gruppe an (F8).
+                if (g.name == null && stored == null) {
+                    provider.update(ContentUris.withAppendedId(groups, g.id), ContentValues().apply { put(Groups.SYNC2, uid); put(Groups.SYNC4, col.id) }, null, null)
+                }
                 var raw: String? = null
                 var etag: String? = null
                 if (g.name != null) {
                     val obj = api.objects(kind, col.id, listOf(g.name)).objects.firstOrNull()
                     if ((obj == null || obj.etag != g.etag) && prefs.conflict == ConflictRule.Nas) throw SyncConflictException()
                     raw = obj?.data; etag = obj?.etag
+                } else if (stored != null) {
+                    api.objects(kind, col.id, listOf("$uid.vcf")).objects.firstOrNull()?.let { raw = it.data; etag = it.etag }
                 }
                 val name = g.name ?: "$uid.vcf"
                 val written = api.put(kind, col.id, name, Cards.buildGroup(raw, CardGroup(uid, g.title, want), known), etag)

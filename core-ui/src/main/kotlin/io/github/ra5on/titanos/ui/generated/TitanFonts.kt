@@ -1,5 +1,8 @@
 // Erzeugt von TitanOS/web/scripts/android-theme.mjs – nicht von Hand ändern.
-// Quellen: web/src/app.css, web/src/lib/theme/themes.ts, web/src/lib/desktop/DesktopIcon.svelte.
+// Quellen: web/src/app.css, web/src/ios.css, web/src/nordlicht.css, web/src/nordlicht-phone.css,
+// web/src/lib/theme/themes.ts, web/src/routes/settings/appearance/+page.svelte,
+// web/src/lib/desktop/DesktopIcon.svelte, web/src/lib/desktop/apps.ts,
+// web/src/lib/components/phosphor.gen.ts (Phosphor Icons, MIT).
 package io.github.ra5on.titanos.ui.generated
 
 import androidx.compose.ui.text.font.Font

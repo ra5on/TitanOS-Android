@@ -76,27 +76,28 @@ class ShellTest {
     }
 
     @Test
-    fun dockAndSideMenu() {
+    fun tabBarAndAccount() {
         DisclaimerStore.accept(app)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
-            // Seitenmenü: Konto, NAS, App-Einstellungen; kein Cluster-Knopf mehr oben rechts.
-            compose.onNodeWithContentDescription("Seitenmenü").performClick()
-            compose.onNodeWithText("App-Einstellungen").performClick()
-            compose.onNodeWithText("Startbildschirm und Dock").performClick()
-            compose.onNodeWithText("Dock immer anzeigen").fetchSemanticsNode()
-            // Das Dock bleibt in den Einstellungen sichtbar; „Start“ führt sofort zurück.
-            compose.onNode(hasContentDescription("Start") and tab).performClick()
-            compose.waitForIdle()
-            compose.onNodeWithContentDescription("Seitenmenü").fetchSemanticsNode()
-            assertTrue(compose.onAllNodes(hasText("Dock immer anzeigen")).fetchSemanticsNodes().isEmpty())
-            // Mitteilungen über das Dock, dann wieder Start.
-            compose.onNode(hasContentDescription("Mitteilungen") and tab).performClick()
-            compose.waitForIdle()
+            // 1.04 (PLAN §148 C11/C12): Leiste wie im Web; das Seitenmenü ist der Reiter Konto, kein Menüknopf mehr.
             assertTrue(compose.onAllNodes(hasContentDescription("Seitenmenü")).fetchSemanticsNodes().isEmpty())
+            compose.onNode(hasContentDescription("Konto") and tab).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("App-Einstellungen").fetchSemanticsNode()
+            compose.onNodeWithText("Startbildschirm und Leiste").performClick()
+            compose.onNodeWithText("Leiste wie im Web").fetchSemanticsNode()
+            // Die Leiste bleibt in den Einstellungen sichtbar; „Start“ führt sofort zurück.
             compose.onNode(hasContentDescription("Start") and tab).performClick()
             compose.waitForIdle()
-            compose.onNodeWithContentDescription("Seitenmenü").fetchSemanticsNode()
+            assertTrue(compose.onAllNodes(hasText("Leiste wie im Web")).fetchSemanticsNodes().isEmpty())
+            // Reiter Apps mit Suche.
+            compose.onNode(hasContentDescription("Apps") and tab).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Apps suchen").fetchSemanticsNode()
+            compose.onNode(hasContentDescription("Start") and tab).performClick()
+            compose.waitForIdle()
+            assertTrue(compose.onAllNodes(hasText("Apps suchen")).fetchSemanticsNodes().isEmpty())
         }
     }
 }

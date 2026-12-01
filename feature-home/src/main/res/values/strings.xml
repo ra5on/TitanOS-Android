@@ -133,7 +133,7 @@
     <string name="home_web_do">Als eigene übernehmen</string>
     <string name="home_save_failed">Der Startbildschirm ließ sich gerade nicht am NAS speichern. Die Änderung gilt bis zum nächsten Start der App; versuch es dann noch einmal.</string>
 
-    <string name="hs_title">Startbildschirm und Dock</string>
+    <string name="hs_title">Startbildschirm und Leiste</string>
     <string name="hs_dock">Dock</string>
     <string name="hs_always">Dock immer anzeigen</string>
     <string name="hs_always_sub">Auch in den Programmen. Aus: nur auf dem Startbildschirm und den ersten Seiten von Dateien, Fotos und Mitteilungen.</string>
@@ -162,4 +162,7 @@
     <string name="hs_dock_full">Höchstens 15 Plätze. Nimm erst einen heraus.</string>
     <string name="hs_dock_pages">Fünf Plätze sind zu sehen; mehr stehen auf weiteren Seiten des Docks (zur Seite wischen).</string>
     <string name="home_not_loaded">Die Einrichtung des Startbildschirms ist noch nicht vom NAS geladen. Ändern geht, sobald das NAS erreichbar ist.</string>
+    <string name="hs_bar">Leiste unten</string>
+    <string name="hs_bar_web">Leiste wie im Web</string>
+    <string name="hs_bar_web_sub">Start · Apps · Dateien · Konto, schwebend; quer links. Aus: das eigene Dock mit frei wählbaren Programmen.</string>
 </resources>

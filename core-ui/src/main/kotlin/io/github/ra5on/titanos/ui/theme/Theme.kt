@@ -13,6 +13,9 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxSize
+import com.kyant.backdrop.backdrops.layerBackdrop
 import io.github.ra5on.titanos.ui.generated.TitanColors
 import io.github.ra5on.titanos.ui.generated.TitanFonts
 
@@ -44,15 +47,19 @@ object TitanType {
  * fest Graphit bzw. Hell (Vorschauen, Bildtests, eigene Themen darüber).
  */
 @Composable
-fun TitanTheme(dark: Boolean? = null, content: @Composable () -> Unit) {
+fun TitanTheme(dark: Boolean? = null, glass: Boolean? = null, content: @Composable () -> Unit) {
     val system = isSystemInDarkTheme()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val c = if (dark != null) {
+    val opaque = if (dark != null) {
         if (dark) TitanColors.Graphit else TitanColors.Hell
     } else {
         androidx.compose.runtime.remember { TitanAppearance.ensureLoaded(context); true }
         TitanAppearance.colors(system)
     }
+    // 1.04 (PLAN §148 D): Transparenz wie im Web. Ohne [glass] gilt die Einstellung, aber nur für
+    // die Darstellung des Kontos (Bildtests mit festem [dark] bleiben deckend, außer sie wollen Glas).
+    val glassOn = glass ?: (dark == null && TitanGlass.on && !highContrast(context))
+    val c = if (glassOn) TitanGlass.colors(opaque) else opaque
     val scale = if (dark == null) TitanAppearance.fontScale else 1f
     val material = if (c.dark) {
         darkColorScheme(
@@ -72,9 +79,33 @@ fun TitanTheme(dark: Boolean? = null, content: @Composable () -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val scaled = if (scale == 1f) density else androidx.compose.ui.unit.Density(density.density, density.fontScale * scale)
     CompositionLocalProvider(LocalTitanColors provides c, androidx.compose.ui.platform.LocalDensity provides scaled) {
-        MaterialTheme(colorScheme = material, content = content)
+        MaterialTheme(colorScheme = material) {
+            if (!glassOn) {
+                CompositionLocalProvider(LocalGlass provides null, content = content)
+            } else {
+                // Das Hintergrundbild unter jeder Seite; „Liquid“ bricht und verwischt es unter den Glasflächen.
+                val effects = glassEffectsAvailable()
+                val backdrop = if (effects) com.kyant.backdrop.backdrops.rememberLayerBackdrop() else null
+                val info = androidx.compose.runtime.remember(backdrop, TitanGlass.liquid, TitanGlass.blur) {
+                    GlassInfo(backdrop, TitanGlass.liquid, (TitanGlass.blur * 1.2f).dp, effects)
+                }
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    io.github.ra5on.titanos.ui.components.Wallpaper(
+                        c.dark,
+                        androidx.compose.ui.Modifier.fillMaxSize().then(
+                            if (backdrop != null) androidx.compose.ui.Modifier.layerBackdrop(backdrop) else androidx.compose.ui.Modifier,
+                        ),
+                    )
+                    CompositionLocalProvider(LocalGlass provides info, content = content)
+                }
+            }
+        }
     }
 }
+
+/** „Text mit hohem Kontrast“ des Systems: dann feste Flächen statt Glas (wie „Transparenz reduzieren“ im Web). */
+private fun highContrast(context: android.content.Context): Boolean =
+    runCatching { android.provider.Settings.Secure.getInt(context.contentResolver, "high_text_contrast_enabled", 0) == 1 }.getOrDefault(false)
 
 object Titan {
     val colors: TitanColors

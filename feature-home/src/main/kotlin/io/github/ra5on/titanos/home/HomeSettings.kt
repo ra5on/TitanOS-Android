@@ -85,8 +85,18 @@ fun HomeDockSettingsPage(
         },
     ) {
         if (!enabled) Note(stringResource(R.string.home_not_loaded), Modifier.padding(top = 12.dp))
-        SectionHeader(stringResource(R.string.hs_dock))
+        // 1.04 (§148 C11): die Leiste wie im Web ab Werk; das eigene Dock bleibt wählbar.
+        SectionHeader(stringResource(R.string.hs_bar))
         Card {
+            val webBar = prefs.dock.bar == BAR_WEB
+            ListRow(
+                stringResource(R.string.hs_bar_web),
+                sub = stringResource(R.string.hs_bar_web_sub),
+                right = { Toggle(webBar, { onChange(prefs.copy(dock = prefs.dock.copy(bar = if (it) BAR_WEB else BAR_DOCK))) }, on, off, enabled = enabled, label = stringResource(R.string.hs_bar_web)) },
+            )
+        }
+        if (prefs.dock.bar == BAR_DOCK) SectionHeader(stringResource(R.string.hs_dock))
+        if (prefs.dock.bar == BAR_DOCK) Card {
             val always = stringResource(R.string.hs_always)
             ListRow(always, sub = stringResource(R.string.hs_always_sub), right = { Toggle(prefs.dock.always, { onChange(prefs.copy(dock = prefs.dock.copy(always = it))) }, on, off, enabled = enabled, label = always) })
             ListRow(

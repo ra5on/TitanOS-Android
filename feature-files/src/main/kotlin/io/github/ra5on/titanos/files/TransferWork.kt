@@ -2,6 +2,7 @@ package io.github.ra5on.titanos.files
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.provider.MediaStore
@@ -71,10 +72,11 @@ object TransferQueue {
         conflict: String = "rename",
         ownCopy: Boolean = false,
         userInitiated: Boolean = true,
+        nas: String = FilesRuntime.activeNas(),
     ): Long {
         val store = FilesRuntime.store ?: error("FilesRuntime.store not set")
         val t = store.add(
-            Transfer(0, name, Direction.Upload, place, root, dir, total = maxOf(size, 0), source = source.toString(), conflict = conflict, ownCopy = ownCopy, nas = FilesRuntime.activeNas()),
+            Transfer(0, name, Direction.Upload, place, root, dir, total = maxOf(size, 0), source = source.toString(), conflict = conflict, ownCopy = ownCopy, nas = nas),
         )
         schedule(context, t.id, userInitiated)
         return t.id
@@ -100,6 +102,7 @@ object TransferQueue {
         store.update(id) { it.copy(state = TransferState.Cancelled, finishedAtMs = System.currentTimeMillis()) }
         WorkManager.getInstance(context).cancelUniqueWork(unique(id))
         if (t.ownCopy) t.source?.let { runCatching { File(Uri.parse(it).path!!).delete() } }
+        releaseSource(context, store, t)
         val upload = t.uploadId
         // Am NAS der Übertragung aufräumen, nicht beim gerade gewählten.
         @Suppress("NAME_SHADOWING") val api = if (t.nas == FilesRuntime.activeNas()) api else FilesRuntime.apiFor(t.nas)
@@ -107,6 +110,21 @@ object TransferQueue {
             // Am NAS aufräumen; scheitert es, räumt das NAS liegengebliebene Uploads selbst ab.
             Thread { runCatching { kotlinx.coroutines.runBlocking { api.uploadAbort(upload) } } }.start()
         }
+    }
+
+    /**
+     * Die dauerhafte Leseerlaubnis einer Quelle (Upload aus der Dateiauswahl)
+     * zurückgeben, sobald kein anderer Auftrag sie noch braucht. Android hält
+     * nur eine begrenzte Zahl solcher Erlaubnisse je App.
+     */
+    internal fun releaseSource(context: Context, store: TransferStore, t: Transfer) {
+        if (t.ownCopy || t.direction != Direction.Upload) return
+        val src = t.source ?: return
+        val uri = Uri.parse(src)
+        if (uri.scheme != "content") return
+        val needed = synchronized(store) { store.items.any { it.id != t.id && it.source == src && (it.active || it.state == TransferState.Failed) } }
+        if (needed) return
+        runCatching { context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
     private fun schedule(context: Context, id: Long, userInitiated: Boolean) {
@@ -147,6 +165,7 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
             }
             store.update(id) { it.copy(state = TransferState.Done, done = it.total, finishedAtMs = System.currentTimeMillis()) }
             if (t.ownCopy) t.source?.let { runCatching { File(Uri.parse(it).path!!).delete() } }
+            TransferQueue.releaseSource(applicationContext, store, t)
             FilesRuntime.onUploaded?.invoke(t.root, t.dir)
             Result.success()
         } catch (e: CancellationException) {
@@ -171,6 +190,11 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 fail(store, id, null, offline = true)
                 Result.failure()
             }
+        } catch (e: Exception) {
+            // Etwa SecurityException: die Leseerlaubnis der Quelle ist weg. Gescheitert (mit „Erneut“),
+            // nicht für immer „Läuft“.
+            fail(store, id, if (e is SecurityException) "no access" else e.javaClass.simpleName, offline = false)
+            Result.failure()
         }
     }
 

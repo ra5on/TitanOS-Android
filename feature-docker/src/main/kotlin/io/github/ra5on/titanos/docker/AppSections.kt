@@ -110,14 +110,18 @@ internal fun AppProxySection(api: DockerApi, app: String, members: List<DockerCo
                 busy = false
             }
         }, primary = true, enabled = !busy && changed && problems.isEmpty())
-        if (saved != null) SmallButton(t("proxy.remove"), TitanIcons.trash, {
-            busy = true
-            ui.run(onError = { e -> error = ui.errorOf(e); busy = false }) {
-                take(api.removeProxy(app))
-                form = proxyForm(null, suggestedProxyName(app)).copy(port = suggestedProxyPort(members))
-                notice = ui.text("proxy.removed")
-                busy = false
-            }
+        val sv = saved
+        if (sv != null) SmallButton(t("proxy.remove"), TitanIcons.trash, {
+            // Erst fragen, wie im Web (F12, App 1.04).
+            ui.confirm(proxyRemoveAsk(app, sv, { key, params -> ui.text(key, *params.toTypedArray()) }) {
+                busy = true
+                ui.run(onError = { e -> error = ui.errorOf(e); busy = false }) {
+                    take(api.removeProxy(app))
+                    form = proxyForm(null, suggestedProxyName(app)).copy(port = suggestedProxyPort(members))
+                    notice = ui.text("proxy.removed")
+                    busy = false
+                }
+            })
         }, danger = true, enabled = !busy)
     }
     if (s.suffixes.isNotEmpty()) Text(t("proxy.domainCurrent", "suffixes" to s.suffixes.joinToString(", ")), style = TitanType.small, color = Titan.colors.muted, modifier = Modifier.padding(top = 6.dp))
@@ -423,3 +427,14 @@ internal fun ColumnScope.TailnetSheet(api: DockerApi, app: String, members: List
     if (url.isNotEmpty()) ClickRow(url) { openUrl(context, url) }
     Text(t("tailnetPublish.later"), style = TitanType.small, color = Titan.colors.muted, modifier = Modifier.padding(top = 8.dp))
 }
+
+/**
+ * Rückfrage vor „HTTPS-Name entfernen“ mit den Texten des Webs
+ * (ProxyPage): welche App unter welcher Adresse nicht mehr erreichbar ist.
+ */
+internal fun proxyRemoveAsk(app: String, route: ProxyRoute, text: (key: String, params: List<Pair<String, Any?>>) -> String, remove: () -> Unit) = Ask(
+    text("proxy.removeTitle", emptyList()),
+    text("proxy.removeText", listOf("app" to app, "name" to (route.urls.firstOrNull() ?: route.name))),
+    text("proxy.remove", emptyList()),
+    onConfirm = remove,
+)

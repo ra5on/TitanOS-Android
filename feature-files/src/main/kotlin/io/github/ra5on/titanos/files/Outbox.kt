@@ -39,10 +39,37 @@ object Outbox {
         return target
     }
 
-    /** Kopien, zu denen kein Auftrag mehr gehört (App beendet, Auftrag gelöscht). */
-    fun prune(context: Context, store: TransferStore) {
-        val live = store.items.filter { it.active && it.ownCopy }.mapNotNull { it.source?.let(Uri::parse)?.path }.toSet()
-        dir(context).listFiles()?.forEach { folder ->
+    /** Eine fertige Datei der App in den Ausgang verschieben (Speichern im Anbieter scheiterte). */
+    @Throws(IOException::class)
+    fun adopt(context: Context, file: File, name: String): File = adopt(dir(context), file, name)
+
+    @Throws(IOException::class)
+    internal fun adopt(dir: File, file: File, name: String): File {
+        val folder = File(dir, System.nanoTime().toString()).apply { mkdirs() }
+        val target = File(folder, name.replace('/', '_').ifBlank { "upload" })
+        if (!file.renameTo(target)) {
+            try {
+                file.copyTo(target, overwrite = true)
+            } catch (e: Exception) {
+                target.delete()
+                folder.delete()
+                throw if (e is IOException) e else IOException(e)
+            }
+            file.delete()
+        }
+        return target
+    }
+
+    /**
+     * Kopien, zu denen kein Auftrag mehr gehört (App beendet, Auftrag gelöscht).
+     * Gescheiterte Aufträge behalten ihre Kopie, damit „Erneut“ auch nach einem
+     * Neustart der App geht; sie geht erst mit dem Auftrag oder nach dem Hochladen.
+     */
+    fun prune(context: Context, store: TransferStore) = prune(dir(context), store)
+
+    internal fun prune(dir: File, store: TransferStore) {
+        val live = synchronized(store) { store.items.filter { it.keepsCopy }.mapNotNull { it.source?.let(Uri::parse)?.path }.toSet() }
+        dir.listFiles()?.forEach { folder ->
             val files = folder.listFiles().orEmpty()
             if (files.none { it.path in live }) {
                 files.forEach { it.delete() }

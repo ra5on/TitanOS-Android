@@ -7,16 +7,54 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.github.ra5on.titanos.files.R as FilesR
 import io.github.ra5on.titanos.files.ShareModel
 import io.github.ra5on.titanos.files.ShareTargetScreen
+import io.github.ra5on.titanos.files.Target
 import io.github.ra5on.titanos.net.IncomingUri
 import io.github.ra5on.titanos.ui.theme.TitanTheme
 import kotlinx.coroutines.launch
+
+/**
+ * Hält Auswahl und Kopieren über eine Drehung hinweg (F5, App 1.04): das
+ * Kopieren läuft im viewModelScope weiter, die neue Activity zeigt danach
+ * die Meldung und schließt, statt ein zweites Tippen zuzulassen.
+ */
+class ShareViewModel : ViewModel() {
+    var model: ShareModel? = null
+    /** Zahl der eingereihten Dateien, sobald alles eingereiht ist. */
+    var started by mutableStateOf<Int?>(null)
+        private set
+    private var rootsLoaded = false
+
+    fun loadRoots() {
+        val m = model ?: return
+        if (rootsLoaded) return
+        rootsLoaded = true
+        viewModelScope.launch { m.loadRoots() }
+    }
+
+    fun open(t: Target?) {
+        val m = model ?: return
+        viewModelScope.launch { m.open(t) }
+    }
+
+    fun upload() {
+        val m = model ?: return
+        viewModelScope.launch {
+            val n = m.upload()
+            if (n > 0) started = n
+        }
+    }
+}
 
 /**
  * „Teilen → Auf TitanOS speichern“ (Entwurf 80/81): nimmt eine oder mehrere
@@ -35,25 +73,23 @@ class ShareActivity : ComponentActivity() {
             finish()
             return
         }
-        val items = ShareModel.describe(this, uris)
+        val vm: ShareViewModel by viewModels()
+        val model = vm.model ?: ShareModel(applicationContext, api, ShareModel.describe(this, uris)).also { vm.model = it }
+        vm.loadRoots()
         setContent {
             TitanTheme {
-                val model = remember { ShareModel(this, api, items) }
-                val scope = rememberCoroutineScope()
-                LaunchedEffect(Unit) { model.loadRoots() }
+                val started = vm.started
+                LaunchedEffect(started) {
+                    if (started != null) {
+                        Toast.makeText(this@ShareActivity, resources.getQuantityString(FilesR.plurals.share_started, started, started), Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
+                }
                 ShareTargetScreen(
                     model,
                     onCancel = { finish() },
-                    onUpload = {
-                        scope.launch {
-                            val n = model.upload()
-                            if (n > 0) {
-                                Toast.makeText(this@ShareActivity, resources.getQuantityString(FilesR.plurals.share_started, n, n), Toast.LENGTH_SHORT).show()
-                                finish()
-                            }
-                        }
-                    },
-                    onOpen = { t -> scope.launch { model.open(t) } },
+                    onUpload = { vm.upload() },
+                    onOpen = { t -> vm.open(t) },
                 )
             }
         }

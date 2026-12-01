@@ -202,7 +202,7 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                         writeLocal = { b64 ->
                             val l = local
                             if (l == null || !l.writable) "readonly"
-                            else runCatching { context.contentResolver.openOutputStream(l.uri, "wt")!!.use { it.write(Base64.decode(b64, Base64.DEFAULT)) } }.fold({ "ok" }, { "error" })
+                            else writeLocalFile(context.contentResolver, l.uri, b64)
                         },
                         // Die Sitzung setzt der Client der App selbst (und erneuert sie bei 401); hier nur auffrischen.
                         renew = { runBlocking { runCatching { model.files?.webapps() } } },
@@ -322,6 +322,16 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
 }
 
 /** „Angebot.docx“ → „Angebot (2).docx“ für „Anderer Name“. */
+/**
+ * Schreibt den Stand des Editors in die Datei am Handy: erst dekodieren, dann
+ * öffnen. „wt“ leert die Datei beim Öffnen; scheiterte das Dekodieren erst
+ * danach, war sie leer.
+ */
+internal fun writeLocalFile(resolver: android.content.ContentResolver, uri: android.net.Uri, b64: String): String = runCatching {
+    val bytes = Base64.decode(b64, Base64.DEFAULT)
+    resolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+}.fold({ "ok" }, { "error" })
+
 internal fun otherName(name: String): String {
     val dot = name.lastIndexOf('.')
     val stem = if (dot > 0) name.substring(0, dot) else name

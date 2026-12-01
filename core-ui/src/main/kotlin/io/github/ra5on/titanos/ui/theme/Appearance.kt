@@ -80,6 +80,7 @@ object TitanAppearance {
         accent = p.getString("accent", "account") ?: "account"
         fontScale = p.getFloat("font", 1f).coerceIn(0.9f, 2f)
         p.getString("account", null)?.let { runCatching { fromAccount(JSONObject(it)) } }
+        TitanGlass.load(context)
     }
 
     fun saveDevice(context: Context) {
@@ -99,12 +100,14 @@ object TitanAppearance {
         accountCustomAccent = a.optString("customAccent").takeIf { HEX.matches(it) }.orEmpty()
         accountCustom = a.optJSONObject("custom")?.let { c -> listOf("bg", "surface", "header", "text", "border").mapNotNull { k -> c.optString(k).takeIf { HEX.matches(it) }?.let { k to it } }.toMap() }.orEmpty()
         accountSaturation = a.optDouble("saturation", 100.0).toFloat().takeIf { it.isFinite() }?.coerceIn(50f, 150f) ?: 100f
+        TitanGlass.fromAccount(a)
     }
 
     /** Alles zurück auf „wie das Konto“ bzw. „wie das Handy“ (Entkoppeln). */
     fun clear(context: Context) {
         accountTheme = ""; accountAccent = ""; accountCustomAccent = ""; accountCustom = emptyMap(); accountSaturation = 100f
         mode = "system"; darkVariant = "account"; accent = "account"; fontScale = 1f
+        TitanGlass.clear()
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 

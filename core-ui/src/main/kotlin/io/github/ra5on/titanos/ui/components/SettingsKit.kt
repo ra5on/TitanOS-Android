@@ -1,5 +1,11 @@
 package io.github.ra5on.titanos.ui.components
 
+import androidx.compose.ui.layout.layout
+import io.github.ra5on.titanos.ui.theme.glassSurface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -121,9 +127,26 @@ fun SettingGroup(
             }
             if (desc != null) Text(desc, style = TitanType.rowSub, color = c.muted, modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 6.dp))
         }
-        content()
+        // 1.04 (PLAN §148 C14, iOS-Look wie im Web): die Zeilen einer Gruppe in einem gerundeten
+        // Glasblock. Jede Zeile zieht oben eine eingerückte Linie; die der ersten liegt einen Pixel
+        // über dem Block und wird abgeschnitten.
+        Box(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(20.dp))) {
+            CompositionLocalProvider(LocalInGroup provides true) {
+                Column(
+                    Modifier.fillMaxWidth().layout { m, cs ->
+                        val p = m.measure(cs)
+                        val shift = 1.dp.roundToPx()
+                        layout(p.width, (p.height - shift).coerceAtLeast(0)) { p.place(0, -shift) }
+                    },
+                    content = content,
+                )
+            }
+        }
     }
 }
+
+/** Ob eine [SettingRow] in einer [SettingGroup] steht (dann ohne eigene Fläche). */
+val LocalInGroup = androidx.compose.runtime.compositionLocalOf { false }
 
 /**
  * Eine Zeile (.srow): Symbol, Titel, Erklärung, rechts der Zustand in Worten
@@ -139,6 +162,8 @@ fun SettingRow(
     icon: ImageVector? = null,
     summary: String? = null,
     badge: String? = null,
+    /** Eigenes Symbol links (Programmsymbol, Buchstabe) statt der Kachel aus [icon]. */
+    leading: (@Composable () -> Unit)? = null,
     id: String? = null,
     onClick: (() -> Unit)? = null,
     startOpen: Boolean = false,
@@ -167,13 +192,26 @@ fun SettingRow(
         expandable -> ({ open = !open })
         else -> onClick
     }
+    val inGroup = LocalInGroup.current
     Column(
-        modifier.fillMaxWidth().bringIntoViewRequester(requester).clip(shape)
-            .background(if (marked) c.accent.copy(alpha = .16f).compositeOver(c.surface) else c.surface)
-            .border(1.dp, if (marked) c.accent else c.border, shape),
+        modifier.fillMaxWidth().bringIntoViewRequester(requester).then(
+            if (inGroup) {
+                val inset = if (icon != null || leading != null) 58.dp else 14.dp
+                Modifier.background(if (marked) c.accent.copy(alpha = .16f) else Color.Transparent).drawWithContent {
+                    drawContent()
+                    drawLine(c.border, Offset(inset.toPx(), 0.5f), Offset(size.width, 0.5f), 1.dp.toPx())
+                }
+            } else {
+                Modifier.glassSurface(RoundedCornerShape(20.dp), if (marked) c.accent.copy(alpha = .16f).compositeOver(c.surface) else c.surface)
+            },
+        ),
     ) {
         val titleStyle = TitanType.rowTitle.copy(fontSize = TitanType.body.fontSize)
-        val widestWord = io.github.ra5on.titanos.ui.rememberWidestWord(listOf(title), titleStyle)
+        val widestWord = maxOf(
+            io.github.ra5on.titanos.ui.rememberWidestWord(listOf(title), titleStyle),
+            // 1.04: auch das längste Wort der Erklärung (lange Namen wie OLLAMA_NUM_PARALLEL bei großer Schrift).
+            io.github.ra5on.titanos.ui.rememberWidestWord(listOfNotNull(desc), TitanType.rowSub),
+        )
         val density = androidx.compose.ui.platform.LocalDensity.current
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val full = maxWidth
@@ -182,9 +220,10 @@ fun SettingRow(
             // Schrift, Bindestrich-Wörter wie „Zwei-Faktor-Anmeldung“), stehen
             // Symbol und Pfeil in einer eigenen Zeile darüber: ganze Wörter.
             val trailing = expandable || onClick != null
-            val beside = (if (icon != null) 36.dp else 0.dp) + (if (trailing) 34.dp else 0.dp) +
+            // Kachel 30 dp und 14 dp Abstand (1.04, iOS-Look).
+            val beside = (if (icon != null || leading != null) 44.dp else 0.dp) + (if (trailing) 34.dp else 0.dp) +
                 (if (wide && (summary != null || control != null)) full * 0.5f else 0.dp)
-            val tight = (icon != null || trailing) && with(density) { widestWord.toDp() } > full - 24.dp - beside
+            val tight = (icon != null || leading != null || trailing) && with(density) { widestWord.toDp() } > full - 24.dp - beside
             Row(
                 Modifier.fillMaxWidth()
                     .then(if (action != null) Modifier.clickable(role = Role.Button, onClick = action) else Modifier)
@@ -195,11 +234,17 @@ fun SettingRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (icon != null && !tight) Icon(icon, null, tint = c.muted, modifier = Modifier.size(22.dp).align(if (wide) Alignment.CenterVertically else Alignment.Top))
+                if (!tight) {
+                    val at = Modifier.align(if (wide || leading != null) Alignment.CenterVertically else Alignment.Top)
+                    when {
+                        leading != null -> Box(at) { leading() }
+                        icon != null -> IconTile(icon, title, at)
+                    }
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (tight) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            if (icon != null) Icon(icon, null, tint = c.muted, modifier = Modifier.size(22.dp))
+                            if (leading != null) leading() else if (icon != null) IconTile(icon, title)
                             Spacer(Modifier.weight(1f))
                             when {
                                 expandable -> Icon(TitanIcons.down, null, tint = c.muted, modifier = Modifier.size(20.dp).rotate(if (open) 180f else 0f))
@@ -654,3 +699,30 @@ fun LoadingLine(text: String, modifier: Modifier = Modifier) {
         Text(text, style = TitanType.body, color = c.muted)
     }
 }
+
+
+/**
+ * Symbol einer Zeile als farbige Kachel wie im Web (iOS-Look, §148 C14):
+ * 30 dp, Radius 8,5, weißes Symbol auf einem Verlauf. Die Farbe folgt dem
+ * Titel (gleicher Titel, gleiche Farbe), sie trägt keine Bedeutung.
+ */
+@Composable
+fun IconTile(icon: ImageVector, key: String, modifier: Modifier = Modifier) {
+    val (a, b) = TILE_COLORS[(key.hashCode() and 0x7fffffff) % TILE_COLORS.size]
+    Box(
+        modifier.size(30.dp).clip(RoundedCornerShape(8.5.dp)).background(Brush.verticalGradient(listOf(a, b))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+    }
+}
+
+private val TILE_COLORS = listOf(
+    Color(0xFF5AA9FF) to Color(0xFF2F74E0),
+    Color(0xFF4CD38B) to Color(0xFF1F9E5C),
+    Color(0xFFFFB23F) to Color(0xFFF0851B),
+    Color(0xFFB69CFF) to Color(0xFF7B55E8),
+    Color(0xFFFF7B72) to Color(0xFFE0453B),
+    Color(0xFF45D0C8) to Color(0xFF14958F),
+    Color(0xFF9AA6B5) to Color(0xFF5E6A79),
+)

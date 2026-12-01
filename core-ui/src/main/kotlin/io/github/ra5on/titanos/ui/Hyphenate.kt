@@ -69,9 +69,15 @@ fun HyphenText(text: String, style: TextStyle, color: Color, modifier: Modifier 
     val clean = text.replace(SOFT_HYPHEN.toString(), "")
     BoxWithConstraints(modifier.clearAndSetSemantics { this.text = AnnotatedString(clean) }) {
         val width = constraints.maxWidth
-        val shown = remember(text, style, width) {
-            softHyphenate(text) { width == Int.MAX_VALUE || measurer.measure(it, style, softWrap = false).size.width <= width }
+        // 1.04 (PLAN §148 A2, „Ganze Wörter“): passt ein Wort nicht, erst bis zu zwei Stufen kleinere
+        // Schrift (wie der NAS-Knopf); nur wenn es auch dann nicht passt, an der weichen Trennstelle.
+        val (shown, used) = remember(text, style, width) {
+            val words = clean.split(' ', '\n').filter { it.isNotEmpty() }
+            fun fitsAll(st: TextStyle) = width == Int.MAX_VALUE || words.all { measurer.measure(it, st, softWrap = false).size.width <= width }
+            val smaller = listOf(style, style.copy(fontSize = style.fontSize * 0.9f, lineHeight = style.lineHeight * 0.9f), style.copy(fontSize = style.fontSize * 0.82f, lineHeight = style.lineHeight * 0.82f))
+            smaller.firstOrNull(::fitsAll)?.let { clean to it }
+                ?: (softHyphenate(text) { width == Int.MAX_VALUE || measurer.measure(it, style, softWrap = false).size.width <= width } to style)
         }
-        Text(shown, style = style, color = color, textAlign = textAlign)
+        Text(shown, style = used, color = color, textAlign = textAlign)
     }
 }

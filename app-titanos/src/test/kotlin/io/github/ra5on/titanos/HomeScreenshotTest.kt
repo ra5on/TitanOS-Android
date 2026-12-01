@@ -181,7 +181,8 @@ class HomeScreenshotTest {
 
     @Test
     fun h08_dock_page() {
-        compose.setContent { TitanTheme(dark = true) { HomeDockSettingsPage(PhonePrefs(), choices, onNas = false, onChange = {}, onEdit = {}, onBack = {}) } }
+        // Mit dem eigenen Dock (1.04: ab Werk die Leiste wie im Web, dann gibt es „Programme im Dock“ nicht).
+        compose.setContent { TitanTheme(dark = true) { HomeDockSettingsPage(PhonePrefs(dock = io.github.ra5on.titanos.home.PhoneDock(bar = io.github.ra5on.titanos.home.BAR_DOCK)), choices, onNas = false, onChange = {}, onEdit = {}, onBack = {}) } }
         compose.onNodeWithText("Programme im Dock").performClick()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/118-programme-im-dock-dunkel.png")
         // Start lässt sich nicht herausnehmen, Docker schon.
