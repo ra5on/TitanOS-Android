@@ -5,6 +5,7 @@ import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.graphics.Point
+import android.net.Uri
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.HandlerThread
@@ -13,15 +14,16 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
+import android.util.Log
 import android.webkit.MimeTypeMap
 import io.github.ra5on.titanos.model.FileEntry
 import io.github.ra5on.titanos.model.FileRoot
 import io.github.ra5on.titanos.net.TitanApi
-import io.github.ra5on.titanos.net.Uploader
 import io.github.ra5on.titanos.ui.Format
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * TitanOS in der Dateiauswahl jeder App und in „Dateien“ (Entscheidung des
@@ -57,6 +59,16 @@ class NasDocumentsProvider : DocumentsProvider() {
 
     private fun roots(): List<FileRoot> = rootsOrNull().orEmpty()
 
+    /**
+     * Neu angelegte Dateien, die noch nicht am NAS liegen: erst das Schreiben
+     * legt sie dort an. So bleibt keine leere Datei zurück, wenn die andere
+     * App nichts schreibt oder das Hochladen scheitert (F1, App 1.04).
+     */
+    private val pending: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    private fun pendingIn(root: String, dir: String): List<String> =
+        pending.mapNotNull { id -> runCatching { split(id) }.getOrNull()?.takeIf { (r, p) -> r == root && p.substringBeforeLast('/', "") == dir }?.second }
+
     override fun queryRoots(projection: Array<out String>?): Cursor {
         val c = MatrixCursor(projection ?: ROOT_COLUMNS)
         if (FilesRuntime.access() == null) return c
@@ -85,6 +97,10 @@ class NasDocumentsProvider : DocumentsProvider() {
             row(c, root, "", FileEntry(r?.name ?: root, dir = true), r?.writable ?: false)
             return c
         }
+        if (documentId in pending) {
+            row(c, root, path, FileEntry(path.substringAfterLast('/')), true)
+            return c
+        }
         val parent = path.substringBeforeLast('/', "")
         val name = path.substringAfterLast('/')
         val entry = runBlocking { runCatching { api().list(root, parent) }.getOrNull() }?.firstOrNull { it.name == name }
@@ -99,6 +115,8 @@ class NasDocumentsProvider : DocumentsProvider() {
         val list = runBlocking { runCatching { api().list(root, path) }.getOrElse { throw FileNotFoundException(it.message) } }
         val w = writable(root)
         list.filter { !hiddenName(it.name) }.forEach { row(c, root, join(path, it.name), it, w) }
+        pendingIn(root, path).filter { p -> list.none { it.name == p.substringAfterLast('/') } }
+            .forEach { p -> row(c, root, p, FileEntry(p.substringAfterLast('/')), true) }
         c.setNotificationUri(ctx.contentResolver, DocumentsContract.buildChildDocumentsUri(authority(ctx), parentDocumentId))
         return c
     }
@@ -127,13 +145,19 @@ class NasDocumentsProvider : DocumentsProvider() {
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
         val (root, path) = split(documentId)
         val write = mode.contains('w')
-        val entry = runBlocking { runCatching { api().list(root, path.substringBeforeLast('/', "")) }.getOrNull() }?.firstOrNull { it.name == path.substringAfterLast('/') }
-        val file = local(root, path, entry, needContent = !write || mode.contains('r') || mode.contains('a'))
+        // Das NAS beim Öffnen: dorthin geht die Datei, auch wenn inzwischen ein anderes gewählt ist.
+        val nas = FilesRuntime.activeNas()
+        val isNew = documentId in pending
+        val entry = if (isNew) null else runBlocking { runCatching { api().list(root, path.substringBeforeLast('/', "")) }.getOrNull() }?.firstOrNull { it.name == path.substringAfterLast('/') }
+        val file = local(root, path, entry, needContent = !isNew && (!write || mode.contains('r') || mode.contains('a')))
         Recents.add(ctx, root, path, entry?.size ?: file.length(), entry?.modified.orEmpty())
         if (!write) return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         val m = ParcelFileDescriptor.parseMode(mode)
         return ParcelFileDescriptor.open(file, m, io) { e ->
-            if (e == null) upload(root, path, file)
+            if (e == null) {
+                upload(root, path, file, if (isNew) "rename" else "replace", nas)
+                pending.remove(documentId)
+            }
         }
     }
 
@@ -161,11 +185,12 @@ class NasDocumentsProvider : DocumentsProvider() {
                 }
                 docId(root, join(dir, n))
             } else {
+                // Erst das Schreiben legt die Datei am NAS an; hier nur einen freien Namen wählen.
                 val withExt = if (!name.contains('.')) MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)?.let { "$name.$it" } ?: name else name
-                val t = titan()
-                val start = t.uploadStart(root, dir, withExt, 0, conflict = "rename")
-                t.uploadFinish(start.id)
-                docId(root, join(dir, start.name.ifEmpty { withExt }))
+                val taken = runCatching { api().list(root, dir) }.getOrElse { throw FileNotFoundException(it.message) }.map { it.name }.toSet() +
+                    pendingIn(root, dir).map { it.substringAfterLast('/') }
+                val free = ProviderSave.freeName(withExt, taken) ?: throw FileNotFoundException("exists")
+                docId(root, join(dir, free)).also { pending += it }
             }
         }.also { notifyChange(parentDocumentId) }
     }
@@ -173,6 +198,11 @@ class NasDocumentsProvider : DocumentsProvider() {
     override fun renameDocument(documentId: String, displayName: String): String {
         val (root, path) = split(documentId)
         val to = join(path.substringBeforeLast('/', ""), displayName.replace('/', '_'))
+        if (pending.remove(documentId)) {
+            pending += docId(root, to)
+            notifyChange(docId(root, path.substringBeforeLast('/', "")))
+            return docId(root, to)
+        }
         runBlocking { titan().rename(root, path, to) }
         notifyChange(docId(root, path.substringBeforeLast('/', "")))
         return docId(root, to)
@@ -180,6 +210,10 @@ class NasDocumentsProvider : DocumentsProvider() {
 
     override fun deleteDocument(documentId: String) {
         val (root, path) = split(documentId)
+        if (pending.remove(documentId)) {
+            notifyChange(docId(root, path.substringBeforeLast('/', "")))
+            return
+        }
         // Ohne sicheren Stand der Ablagen wird nicht gelöscht: nie endgültig, nur weil der Abruf scheiterte.
         val permanent = RootsCache.permanentDelete(rootsOrNull(), root, path) ?: throw FileNotFoundException("roots unavailable")
         runBlocking { titan().delete(root, listOf(path), permanent = permanent) }
@@ -226,16 +260,27 @@ class NasDocumentsProvider : DocumentsProvider() {
         return f
     }
 
-    private fun upload(root: String, path: String, file: File) {
-        runCatching {
-            runBlocking {
-                val t = titan()
-                val start = t.uploadStart(root, path.substringBeforeLast('/', ""), path.substringAfterLast('/'), file.length(), conflict = "replace")
-                Uploader(t).upload(start, { file.inputStream() })
+    /**
+     * Nach dem Schließen: hochladen. Scheitert das (NAS kurz weg), wird die
+     * Datei ein Auftrag mit Mitteilung und „Erneut“ unter Übertragungen;
+     * gelöscht wird sie erst, wenn sie am NAS ist.
+     */
+    private fun upload(root: String, path: String, file: File, conflict: String, nas: String) {
+        val dir = path.substringBeforeLast('/', "")
+        try {
+            ProviderSave.save(Outbox.dir(ctx), FilesRuntime.apiFor(nas), root, path, file, conflict) { kept ->
+                val rootName = rootsCache.get(nas)?.firstOrNull { it.id == root }?.name ?: root
+                val id = TransferQueue.enqueueUpload(
+                    ctx, root, dir, ProviderSave.place(rootName, dir), kept.name, kept.length(), Uri.fromFile(kept),
+                    conflict = conflict, ownCopy = true, nas = nas,
+                )
+                FilesRuntime.store?.get(id)?.let { TransferNotices.postSavePending(ctx, it) }
             }
+        } catch (e: Exception) {
+            // Nicht einmal in den Ausgang: die Datei bleibt, wo sie ist, und wird nicht gelöscht.
+            Log.w("TitanDocs", "save kept locally", e)
         }
-        file.delete()
-        notifyChange(docId(root, path.substringBeforeLast('/', "")))
+        notifyChange(docId(root, dir))
     }
 
     private fun notifyChange(parentId: String) {

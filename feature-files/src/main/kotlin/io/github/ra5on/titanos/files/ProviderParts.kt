@@ -1,6 +1,11 @@
 package io.github.ra5on.titanos.files
 
 import io.github.ra5on.titanos.model.FileRoot
+import io.github.ra5on.titanos.net.TitanApi
+import io.github.ra5on.titanos.net.Uploader
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -52,4 +57,51 @@ internal class RootsCache(
             return !trash
         }
     }
+}
+
+/**
+ * Speichern einer Datei, die eine andere App über den Anbieter geschrieben
+ * hat (F1, App 1.04). Erst direkt hochladen; scheitert das, geht die Datei
+ * in den Ausgang und wird ein wiederholbarer Auftrag. Sie wird nie
+ * verworfen, ohne dass sie am NAS ist.
+ */
+internal object ProviderSave {
+    /**
+     * Lädt [file] nach [root]/[path] ([conflict] „replace“ oder „rename“).
+     * true: direkt am NAS, die Kopie ist gelöscht. false: die Datei liegt im
+     * Ausgang [outbox] und ist an [queue] übergeben.
+     */
+    @Throws(IOException::class)
+    fun save(outbox: File, api: TitanApi?, root: String, path: String, file: File, conflict: String, queue: (File) -> Unit): Boolean {
+        val dir = path.substringBeforeLast('/', "")
+        val name = path.substringAfterLast('/')
+        val uploaded = api != null && try {
+            runBlocking {
+                val start = api.uploadStart(root, dir, name, file.length(), conflict = conflict)
+                Uploader(api).upload(start, { file.inputStream() })
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
+        if (uploaded) {
+            file.delete()
+            return true
+        }
+        queue(Outbox.adopt(outbox, file, name))
+        return false
+    }
+
+    /** Ein Name, den es in [taken] noch nicht gibt: „a.txt“, sonst „a (2).txt“ … „a (99).txt“; null, wenn alle vergeben sind. */
+    fun freeName(name: String, taken: Set<String>): String? {
+        var n = name
+        repeat(99) {
+            if (n !in taken) return n
+            n = otherName(n)
+        }
+        return null
+    }
+
+    /** Freigabe und Ordner für Übertragungen, z. B. „Documents/Briefe“. */
+    fun place(rootName: String, dir: String) = (listOf(rootName) + dir.split('/').filter { it.isNotEmpty() }).joinToString("/")
 }

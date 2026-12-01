@@ -71,10 +71,11 @@ object TransferQueue {
         conflict: String = "rename",
         ownCopy: Boolean = false,
         userInitiated: Boolean = true,
+        nas: String = FilesRuntime.activeNas(),
     ): Long {
         val store = FilesRuntime.store ?: error("FilesRuntime.store not set")
         val t = store.add(
-            Transfer(0, name, Direction.Upload, place, root, dir, total = maxOf(size, 0), source = source.toString(), conflict = conflict, ownCopy = ownCopy, nas = FilesRuntime.activeNas()),
+            Transfer(0, name, Direction.Upload, place, root, dir, total = maxOf(size, 0), source = source.toString(), conflict = conflict, ownCopy = ownCopy, nas = nas),
         )
         schedule(context, t.id, userInitiated)
         return t.id

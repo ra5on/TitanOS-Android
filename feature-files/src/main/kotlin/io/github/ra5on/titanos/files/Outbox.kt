@@ -39,6 +39,27 @@ object Outbox {
         return target
     }
 
+    /** Eine fertige Datei der App in den Ausgang verschieben (Speichern im Anbieter scheiterte). */
+    @Throws(IOException::class)
+    fun adopt(context: Context, file: File, name: String): File = adopt(dir(context), file, name)
+
+    @Throws(IOException::class)
+    internal fun adopt(dir: File, file: File, name: String): File {
+        val folder = File(dir, System.nanoTime().toString()).apply { mkdirs() }
+        val target = File(folder, name.replace('/', '_').ifBlank { "upload" })
+        if (!file.renameTo(target)) {
+            try {
+                file.copyTo(target, overwrite = true)
+            } catch (e: Exception) {
+                target.delete()
+                folder.delete()
+                throw if (e is IOException) e else IOException(e)
+            }
+            file.delete()
+        }
+        return target
+    }
+
     /**
      * Kopien, zu denen kein Auftrag mehr gehört (App beendet, Auftrag gelöscht).
      * Gescheiterte Aufträge behalten ihre Kopie, damit „Erneut“ auch nach einem
