@@ -4,6 +4,8 @@ import io.github.ra5on.titanos.net.NasConnection
 import io.github.ra5on.titanos.net.TitanJson
 import io.github.ra5on.titanos.net.throwIfError
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -30,25 +32,20 @@ fun pimChanges(stream: NasConnection): Flow<String> = flow {
                 r.throwIfError()
                 android.util.Log.d("TitanSync", "live stream connected")
                 pause = 2_000L
-                val reader = r.body.source()
-                var event = ""
-                val data = StringBuilder()
-                while (coroutineContext.isActive) {
-                    val line = reader.readUtf8Line() ?: break
-                    when {
-                        line.isEmpty() -> {
-                            when (event) {
-                                "pim" -> {
-                                    android.util.Log.d("TitanSync", "live: $data")
-                                    runCatching { TitanJson.parseToJsonElement(data.toString()).jsonObject["kind"]?.jsonPrimitive?.content }.getOrNull()?.let { emit(it) }
-                                }
-                                "resync" -> emit("resync")
-                            }
-                            event = ""; data.clear()
+                coroutineScope {
+                    // Beim Abbruch (App pausiert) die Antwort schließen: das blockierende Lesen endet sofort,
+                    // statt die Verbindung bis zum nächsten Keep-alive offen zu halten.
+                    val closer = launch {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            runCatching { r.close() }
                         }
-                        line.startsWith(":") -> {}
-                        line.startsWith("event:") -> event = line.substring(6).trim()
-                        line.startsWith("data:") -> { if (data.isNotEmpty()) data.append('\n'); data.append(line.substring(5).trim()) }
+                    }
+                    try {
+                        readEvents(r.body.source()) { emit(it) }
+                    } finally {
+                        closer.cancel()
                     }
                 }
             }
@@ -59,6 +56,30 @@ fun pimChanges(stream: NasConnection): Flow<String> = flow {
         pause = (pause * 2).coerceAtMost(60_000L)
     }
 }.flowOn(Dispatchers.IO)
+
+/** Liest Ereignisse „pim“ (deren Art) und „resync“ aus dem Strom, bis er endet. */
+private suspend fun readEvents(reader: okio.BufferedSource, emit: suspend (String) -> Unit) {
+    var event = ""
+    val data = StringBuilder()
+    while (coroutineContext.isActive) {
+        val line = reader.readUtf8Line() ?: break
+        when {
+            line.isEmpty() -> {
+                when (event) {
+                    "pim" -> {
+                        android.util.Log.d("TitanSync", "live: $data")
+                        runCatching { TitanJson.parseToJsonElement(data.toString()).jsonObject["kind"]?.jsonPrimitive?.content }.getOrNull()?.let { emit(it) }
+                    }
+                    "resync" -> emit("resync")
+                }
+                event = ""; data.clear()
+            }
+            line.startsWith(":") -> {}
+            line.startsWith("event:") -> event = line.substring(6).trim()
+            line.startsWith("data:") -> { if (data.isNotEmpty()) data.append('\n'); data.append(line.substring(5).trim()) }
+        }
+    }
+}
 
 /**
  * Solange die App sichtbar ist: jede Änderung am NAS stößt den Abgleich der

@@ -3,6 +3,8 @@ package io.github.ra5on.titanos.pim
 import io.github.ra5on.titanos.net.Endpoint
 import io.github.ra5on.titanos.net.NasConnection
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -50,5 +52,38 @@ class DirtyCheckOffMainTest {
             .check(context, android.provider.ContactsContract.AUTHORITY)
         assertEquals(true, got)
         assertEquals(false, onMain)
+    }
+}
+
+/** Durchsicht F, Teil B: nach dem Pausieren bleibt die Live-Verbindung nicht bis zum nächsten Keep-alive offen. */
+@RunWith(RobolectricTestRunner::class)
+class PimLiveCloseTest {
+    @Test
+    fun pausingClosesTheConnectionAtOnce() = runBlocking {
+        val server = java.net.ServerSocket(0)
+        val closedByApp = java.util.concurrent.CountDownLatch(1)
+        val firstEvent = java.util.concurrent.CountDownLatch(1)
+        val t = Thread {
+            server.accept().use { s ->
+                val input = s.getInputStream().bufferedReader()
+                while (input.readLine()?.isNotEmpty() == true) Unit
+                val out = s.getOutputStream()
+                out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\nevent: pim\ndata: {\"kind\":\"calendar\"}\n\n".toByteArray())
+                out.flush()
+                // Danach schweigt das NAS (kein Keep-alive); die App muss selbst schließen.
+                if (s.getInputStream().read() == -1) closedByApp.countDown()
+            }
+        }.apply { isDaemon = true; start() }
+        val client = okhttp3.OkHttpClient.Builder().readTimeout(30, java.util.concurrent.TimeUnit.SECONDS).build()
+        val nas = NasConnection(listOf(Endpoint("http://127.0.0.1:${server.localPort}/".toHttpUrl(), client)), null)
+        val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            pimChanges(nas).collect { firstEvent.countDown() }
+        }
+        assertEquals(true, firstEvent.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        job.cancel()
+        assertEquals("Verbindung sofort zu", true, closedByApp.await(3, java.util.concurrent.TimeUnit.SECONDS))
+        withTimeout(3_000) { job.join() }
+        server.close()
+        t.join(1_000)
     }
 }
