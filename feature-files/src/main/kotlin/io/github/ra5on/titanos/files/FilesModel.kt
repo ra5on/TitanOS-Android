@@ -462,7 +462,7 @@ class FilesModel(
     /** Eine Offline-Kopie lesend mit einer anderen App öffnen. */
     fun openOffline(root: String, path: String, chooserTitle: String): Boolean {
         val file = offline.copyOf(root, path) ?: return false
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val uri = offlineUri(context, file) ?: return false
         val view = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, TransferWorker.mimeOf(file.name))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

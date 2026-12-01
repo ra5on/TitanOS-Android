@@ -87,13 +87,9 @@ fun AboutScreen(nasVersion: String?, onBack: () -> Unit) {
             context.startActivity(Installer.allowInstallIntent(context))
             return
         }
-        scope.launch {
-            try {
-                Installer(context, UpdateCheck.client).install(release, kind)
-            } catch (e: Exception) {
-                UpdateState.step = UpdateStep.Failed(e.message ?: e.javaClass.simpleName)
-            }
-        }
+        // Nicht im Scope der Seite: „Zurück“ bricht Laden und Installieren sonst ab.
+        val app = context.applicationContext
+        UpdateRunner.start { Installer(app, UpdateCheck.client).install(release, kind) }
     }
 
     Page(topBar = { Box(Modifier.statusBarsPadding()) { TopBar(stringResource(R.string.upd_title), onBack = onBack, backLabel = stringResource(UiR.string.ui_back)) } }) {

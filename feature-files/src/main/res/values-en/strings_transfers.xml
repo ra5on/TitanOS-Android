@@ -26,6 +26,8 @@
     <string name="tr_to_place">to %1$s</string>
     <string name="tr_failed_title">%1$s not transferred</string>
     <string name="tr_failed_text">More under Transfers.</string>
+    <string name="tr_save_pending_title">%1$s not on the NAS yet</string>
+    <string name="tr_save_pending_text">The change is kept on the phone and will be uploaded as soon as the NAS can be reached. More under Transfers.</string>
     <string name="tr_open">Open</string>
     <string name="tr_show">Show in folder</string>
     <string name="tr_show_short">Show</string>

@@ -295,3 +295,14 @@ class OfflineSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
         return Result.success()
     }
 }
+
+/**
+ * Inhalts-Adresse einer Offline-Kopie für andere Apps (lesend). Auch die
+ * Kopien weiterer NAS (`nas-<Kennung>/offline/`) sind freigegeben; gibt der
+ * FileProvider eine Datei trotzdem nicht her, null statt einer Ausnahme.
+ */
+internal fun offlineUri(context: android.content.Context, file: File): android.net.Uri? = try {
+    androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+} catch (e: IllegalArgumentException) {
+    null
+}

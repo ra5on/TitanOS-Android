@@ -140,7 +140,7 @@ class CalendarSync(
         Events._ID, Events._SYNC_ID, Events.SYNC_DATA1, Events.DIRTY, Events.DELETED, Events.ORIGINAL_ID, Events.ORIGINAL_SYNC_ID,
         Events.TITLE, Events.EVENT_LOCATION, Events.DESCRIPTION, Events.DTSTART, Events.DTEND, Events.DURATION, Events.ALL_DAY,
         Events.EVENT_TIMEZONE, Events.RRULE, Events.RDATE, Events.EXDATE, Events.STATUS, Events.AVAILABILITY, Events.ACCESS_LEVEL,
-        Events.ORGANIZER, Events.UID_2445, Events.ORIGINAL_INSTANCE_TIME, Events.ORIGINAL_ALL_DAY,
+        Events.ORGANIZER, Events.UID_2445, Events.ORIGINAL_INSTANCE_TIME, Events.ORIGINAL_ALL_DAY, Events.SYNC_DATA2,
     )
 
     private data class Row(
@@ -152,6 +152,8 @@ class CalendarSync(
         val originalId: Long?,
         val originalName: String?,
         val event: LocalEvent,
+        /** Neu am Handy: der Name am NAS, schon vor dem ersten PUT festgelegt (SYNC_DATA2, F8). */
+        val plannedName: String? = null,
     )
 
     private fun row(c: Cursor, full: Boolean = true): Row {
@@ -184,7 +186,7 @@ class CalendarSync(
             originalAllDay = c.int(Events.ORIGINAL_ALL_DAY) == 1,
         )
         return Row(id, c.str(Events._SYNC_ID), c.str(Events.SYNC_DATA1), c.int(Events.DIRTY) == 1, c.int(Events.DELETED) == 1,
-            c.long(Events.ORIGINAL_ID), c.str(Events.ORIGINAL_SYNC_ID), ev)
+            c.long(Events.ORIGINAL_ID), c.str(Events.ORIGINAL_SYNC_ID), ev, c.str(Events.SYNC_DATA2)?.takeIf { it.isNotBlank() })
     }
 
     private fun readReminders(eventId: Long): List<Reminder> {
@@ -288,10 +290,20 @@ class CalendarSync(
         }
         val uid = master.uid.ifBlank { UUID.randomUUID().toString() }
         val file = EventFile(master.copy(uid = uid), ex.filter { !it.deleted }.map { it.event.copy(uid = uid) })
-        val name = m.name ?: "$uid.ics".takeIf { uid.matches(Regex("[A-Za-z0-9._@-]{1,200}")) } ?: "${UUID.randomUUID()}.ics"
+        val planned = if (m.name == null) m.plannedName else null
+        val name = m.name ?: planned ?: "$uid.ics".takeIf { uid.matches(Regex("[A-Za-z0-9._@-]{1,200}")) } ?: "${UUID.randomUUID()}.ics"
+        // Neu am Handy: UID und Name stehen vor dem PUT fest. Geht die Antwort verloren,
+        // nimmt der nächste Versuch denselben Namen statt eines zweiten Eintrags (F8).
+        if (m.name == null && planned == null) {
+            provider.update(ContentUris(events, m.id), ContentValues().apply { put(Events.UID_2445, uid); put(Events.SYNC_DATA2, name) }, null, null)
+        }
         // Der gespeicherte Eintrag des NAS, damit alles bleibt, was Android nicht kennt.
         var raw: String? = null
         var etag: String? = null
+        if (m.name == null && planned != null) {
+            // Ein früherer Versuch kam vielleicht an, nur die Antwort nicht: dann diesen Eintrag ersetzen.
+            api.objects(kind, col.id, listOf(planned)).objects.firstOrNull()?.let { raw = it.data; etag = it.etag }
+        }
         if (m.name != null) {
             val obj = api.objects(kind, col.id, listOf(m.name)).objects.firstOrNull()
             if (obj == null) {
@@ -310,6 +322,7 @@ class CalendarSync(
             put(Events._SYNC_ID, name)
             put(Events.SYNC_DATA1, if (written.rewritten) "" else written.etag)
             put(Events.UID_2445, uid)
+            putNull(Events.SYNC_DATA2)
             put(Events.DIRTY, 0)
         }, null, null)
         for (e in ex) {
@@ -361,8 +374,13 @@ class CalendarSync(
         for (batch in fetch.chunked(50)) {
             val got = api.objects(kind, col.id, batch)
             for (obj in got.objects) {
+                // Erst lesen, dann ersetzen: ist der Stand des NAS nicht lesbar, bleibt der Termin am Handy (F10).
+                val file = Events2Ics.parse(obj.data, zone)
+                if (file == null) {
+                    counts.errors++
+                    continue
+                }
                 known[obj.name]?.let { dropLocal(cal, it) }
-                val file = Events2Ics.parse(obj.data, zone) ?: continue
                 insert(cal, obj, file)
                 counts.down++
             }

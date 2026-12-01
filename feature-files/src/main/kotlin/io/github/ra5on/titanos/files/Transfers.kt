@@ -71,6 +71,12 @@ data class Transfer(
     /** „Erneut“ geht nur bei einem gescheiterten Auftrag der Warteschlange. */
     val retryable: Boolean get() = state == TransferState.Failed && runner == TransferSource.Queue && direction != Direction.Share
 
+    /**
+     * Die eigene Kopie im Ausgang wird noch gebraucht: der Auftrag läuft, wartet
+     * oder ist gescheitert und lässt sich erneut versuchen.
+     */
+    val keepsCopy: Boolean get() = ownCopy && (active || state == TransferState.Failed)
+
     /** Fertig geladen und noch auffindbar: „Öffnen“, „Teilen“, „Zeigen“. */
     val openable: Boolean get() = state == TransferState.Done && direction == Direction.Download && uri != null
 }
@@ -180,11 +186,15 @@ class TransferStore(private val file: File? = null, private val clock: () -> Lon
 
     private val lastSaved = HashMap<Long, Long>()
 
-    /** Fertige älter als [KEEP_DAYS] Tage gehen, und nie mehr als [KEEP_DONE]. */
+    /**
+     * Fertige älter als [KEEP_DAYS] Tage gehen, und nie mehr als [KEEP_DONE].
+     * Gescheiterte mit eigener Kopie bleiben, bis jemand sie löscht oder sie
+     * doch noch hochgeladen sind: sonst ginge die Kopie still verloren.
+     */
     private fun trim() {
         val cut = clock() - KEEP_DAYS * DAY_MS
-        items.removeAll { !it.active && (it.finishedAtMs ?: Long.MAX_VALUE) < cut }
-        val done = items.filter { !it.active }
+        items.removeAll { !it.active && !it.keepsCopy && (it.finishedAtMs ?: Long.MAX_VALUE) < cut }
+        val done = items.filter { !it.active && !it.keepsCopy }
         if (done.size > KEEP_DONE) items.removeAll(done.drop(KEEP_DONE).toSet())
     }
 

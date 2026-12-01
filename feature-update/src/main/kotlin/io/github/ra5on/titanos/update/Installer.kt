@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.IntentCompat
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -64,24 +65,39 @@ class UpdateSettings(context: Context) {
  * versionCode höher als installiert und das Signaturzertifikat gleich dem der
  * installierten TitanOS-App. Nur dann bekommt Android die Datei.
  */
-class Installer(private val context: Context, private val client: OkHttpClient) {
+class Installer(
+    private val context: Context,
+    private val client: OkHttpClient,
+    /** Dateien, Netz und Prüfung der APK laufen hier, nie im UI-Thread (F6, App 1.04). */
+    private val io: CoroutineContext = Dispatchers.IO,
+) {
 
     suspend fun install(release: AppRelease, kind: AppKind) {
         val url = release.apks[kind] ?: throw IOException("no ${kind.name} in ${release.tag}")
         val sumsUrl = release.sums ?: throw IOException("no SHA256SUMS in ${release.tag}")
-        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val apk = File(dir, "${kind.assetPrefix}${release.versionName}.apk")
-        val expected = withContext(Dispatchers.IO) { sumFor(sumsUrl, apk.name) }
-        UpdateState.step = UpdateStep.Downloading(kind, 0, release.sizes[kind] ?: 0)
-        val actual = withContext(Dispatchers.IO) { download(url, apk, kind) }
-        if (!actual.equals(expected, ignoreCase = true)) {
-            apk.delete()
-            throw IOException("checksum")
+        val dir = File(context.cacheDir, "updates")
+        withContext(io) {
+            dir.mkdirs()
+            dir.listFiles()?.forEach { it.delete() }
         }
-        verifyArchive(apk, kind, release.versionCode)
+        val apk = File(dir, "${kind.assetPrefix}${release.versionName}.apk")
+        val expected = withContext(io) { sumFor(sumsUrl, apk.name) }
+        UpdateState.step = UpdateStep.Downloading(kind, 0, release.sizes[kind] ?: 0)
+        val actual = withContext(io) { download(url, apk, kind) }
+        check(apk, kind, release.versionCode, expected, actual)
         UpdateState.step = UpdateStep.Installing(kind)
-        withContext(Dispatchers.IO) { commit(apk, kind) }
+        withContext(io) { commit(apk, kind) }
+    }
+
+    /** Prüfsumme, Paketname, Version und Signatur; scheitert eine, ist die Datei gelöscht. */
+    internal suspend fun check(apk: File, kind: AppKind, code: Int, expected: String, actual: String) = withContext(io) {
+        try {
+            if (!actual.equals(expected, ignoreCase = true)) throw IOException("checksum")
+            verifyArchive(apk, kind, code)
+        } catch (e: IOException) {
+            apk.delete()
+            throw e
+        }
     }
 
     private fun sumFor(url: String, name: String): String {

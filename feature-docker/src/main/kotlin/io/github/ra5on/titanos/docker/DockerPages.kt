@@ -147,6 +147,19 @@ internal fun ImagesPage(api: DockerApi) {
 
 private fun t2(ui: ComputeUi, key: String) = ui.text(key)
 
+/**
+ * Der ganze Name zum Prüfen vor dem Löschen (F11, App 1.04: „kein
+ * abgeschnittener Text“). Nach „_“, „.“, „-“, „/“ und „:“ darf die Zeile
+ * umbrechen, damit lange Namen an ihren Trennzeichen statt mitten in einem
+ * Teil umbrechen.
+ */
+internal fun breakableName(name: String): String = buildString(name.length + 8) {
+    for (ch in name) {
+        append(ch)
+        if (ch in "_.-/:") append('\u200B')
+    }
+}
+
 private fun failedText(ui: ComputeUi, r: PruneResult) = if (r.failed.isNotEmpty()) "\n" + ui.text("dres.failed", "names" to r.failed.joinToString(", ") { it.id }) else ""
 
 /** Volumes (routes/docker/volumes): Größe, Nutzung, löschen, anonyme ungenutzte löschen. */
@@ -166,7 +179,7 @@ internal fun VolumesPage(api: DockerApi) {
             Note(t("dres.volumes.unusedTitle", "count" to deletable.size) + if (anonymous.isNotEmpty()) " – " + t("dres.volumes.anonymousText", "count" to anonymous.size) else "")
             if (anonymous.isNotEmpty()) {
                 SmallButton(t("dres.volumes.deleteAnonymous", "count" to anonymous.size), TitanIcons.trash, {
-                    ui.confirm(Ask(ui.text("dres.volumes.anonymousTitle"), ui.text("dres.volumes.anonymousPrune", "count" to anonymous.size) + "\n" + anonymous.joinToString("\n") { it.name.take(24) }, ui.text("dres.volumes.deleteButton")) {
+                    ui.confirm(Ask(ui.text("dres.volumes.anonymousTitle"), ui.text("dres.volumes.anonymousPrune", "count" to anonymous.size) + "\n" + anonymous.joinToString("\n") { breakableName(it.name) }, ui.text("dres.volumes.deleteButton")) {
                         prune(ui, api, "/docker/volumes/prune", buildJsonObject { put("anonymousOnly", JsonPrimitive(true)) }) { r ->
                             ui.toast(ui.text("dres.cleanup.done", "size" to Format.bytes(r.reclaimed)) + failedText(ui, r))
                             reload++

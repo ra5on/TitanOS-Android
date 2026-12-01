@@ -148,6 +148,31 @@ object TransferNotices {
         return b.build()
     }
 
+    /**
+     * Speichern aus einer anderen App (Dateiauswahl) erreichte das NAS nicht:
+     * die Änderung liegt im Ausgang und wartet als Auftrag (F1, App 1.04).
+     * Dieselbe Kennung wie die Mitteilung am Ende, die sie später ersetzt.
+     */
+    fun savePending(context: Context, t: Transfer): Notification {
+        val b = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle(context.getString(R.string.tr_save_pending_title, t.name))
+            .setContentText(context.getString(R.string.tr_save_pending_text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.tr_save_pending_text)))
+            .setAutoCancel(true)
+            .setSilent(true)
+        openTransfers(context)?.let(b::setContentIntent)
+        return b.build()
+    }
+
+    /** [savePending] zeigen, wenn Mitteilungen erlaubt sind. */
+    fun postSavePending(context: Context, t: Transfer) {
+        channel(context)
+        if (!permitted(context)) return
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        runCatching { nm.notify(tagOf(t), DONE_ID, savePending(context, t)) }
+    }
+
     fun tagOf(t: Transfer) = TAG + t.id
 
     const val DONE_NOTIFICATION_ID = DONE_ID
