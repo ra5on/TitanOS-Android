@@ -46,16 +46,16 @@ class NasDocumentsProvider : DocumentsProvider() {
     private fun api(): FilesApi = FilesRuntime.access()?.api ?: throw FileNotFoundException("not paired")
     private fun titan(): TitanApi = FilesRuntime.api() ?: throw FileNotFoundException("not paired")
 
-    @Volatile private var cached: Pair<Long, List<FileRoot>>? = null
+    /** Ablagen je NAS, 30 Sekunden zwischengespeichert (Rechte gelten am NAS ohnehin bei jeder Anfrage). */
+    private val rootsCache = RootsCache({ nas ->
+        val api = FilesRuntime.apiFor(nas) ?: throw FileNotFoundException("not paired")
+        RootsCache.visible(runBlocking { api.roots() })
+    })
 
-    /** Ablagen des Kontos, 30 Sekunden zwischengespeichert (Rechte gelten am NAS ohnehin bei jeder Anfrage). */
-    private fun roots(): List<FileRoot> {
-        cached?.let { (at, list) -> if (System.currentTimeMillis() - at < 30_000) return list }
-        val list = runBlocking { runCatching { titan().roots() }.getOrDefault(emptyList()) }
-            .filter { it.kind == "share" || it.kind == "volume" || it.kind == "usb" }
-        cached = System.currentTimeMillis() to list
-        return list
-    }
+    /** Ablagen des gewählten NAS; null, wenn sie sich gerade nicht abrufen lassen und noch nie abgerufen wurden. */
+    private fun rootsOrNull(): List<FileRoot>? = rootsCache.get(FilesRuntime.activeNas())
+
+    private fun roots(): List<FileRoot> = rootsOrNull().orEmpty()
 
     override fun queryRoots(projection: Array<out String>?): Cursor {
         val c = MatrixCursor(projection ?: ROOT_COLUMNS)
@@ -119,7 +119,8 @@ class NasDocumentsProvider : DocumentsProvider() {
 
     override fun queryRecentDocuments(rootId: String, projection: Array<out String>?): Cursor {
         val c = MatrixCursor(projection ?: DOC_COLUMNS)
-        Recents.list(ctx).filter { it.root == rootId }.forEach { r -> row(c, r.root, r.path, FileEntry(r.path.substringAfterLast('/'), false, r.size, r.modified), writable(rootId)) }
+        val w = writable(rootId)
+        Recents.list(ctx).filter { it.root == rootId }.forEach { r -> row(c, r.root, r.path, FileEntry(r.path.substringAfterLast('/'), false, r.size, r.modified), w) }
         return c
     }
 
@@ -179,9 +180,9 @@ class NasDocumentsProvider : DocumentsProvider() {
 
     override fun deleteDocument(documentId: String) {
         val (root, path) = split(documentId)
-        val r = roots().firstOrNull { it.id == root }
-        val trash = r != null && (r.recycle || r.bins.orEmpty().any { path.startsWith("$it/") })
-        runBlocking { titan().delete(root, listOf(path), permanent = !trash) }
+        // Ohne sicheren Stand der Ablagen wird nicht gelöscht: nie endgültig, nur weil der Abruf scheiterte.
+        val permanent = RootsCache.permanentDelete(rootsOrNull(), root, path) ?: throw FileNotFoundException("roots unavailable")
+        runBlocking { titan().delete(root, listOf(path), permanent = permanent) }
         notifyChange(docId(root, path.substringBeforeLast('/', "")))
     }
 
