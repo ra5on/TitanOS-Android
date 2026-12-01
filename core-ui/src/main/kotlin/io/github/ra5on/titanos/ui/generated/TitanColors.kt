@@ -1,5 +1,8 @@
 // Erzeugt von TitanOS/web/scripts/android-theme.mjs – nicht von Hand ändern.
-// Quellen: web/src/app.css, web/src/lib/theme/themes.ts, web/src/lib/desktop/DesktopIcon.svelte.
+// Quellen: web/src/app.css, web/src/ios.css, web/src/nordlicht.css, web/src/nordlicht-phone.css,
+// web/src/lib/theme/themes.ts, web/src/routes/settings/appearance/+page.svelte,
+// web/src/lib/desktop/DesktopIcon.svelte, web/src/lib/desktop/apps.ts,
+// web/src/lib/components/phosphor.gen.ts (Phosphor Icons, MIT).
 package io.github.ra5on.titanos.ui.generated
 
 import androidx.compose.runtime.Immutable
@@ -34,6 +37,20 @@ class TitanColors(
     val statusWarn: Color get() = StatusColors.warn
     val statusError: Color get() = StatusColors.error
     val statusInactive: Color get() = StatusColors.inactive
+
+    // 1.68: iOS-Look (ios.css) und Glas (nordlicht.css) – Tönungen der Textfarbe.
+    /** Zeilenfläche (--ios-row), 6,5 % der Textfarbe. */
+    val iosRow: Color get() = text.copy(alpha = IosShares.ROW)
+    /** Zeile unter dem Finger (--ios-row-hover), 10 %. */
+    val iosRowHover: Color get() = text.copy(alpha = IosShares.ROW_HOVER)
+    /** Eingerückte Trennlinie (--ios-sep), 11 %. */
+    val iosSeparator: Color get() = text.copy(alpha = IosShares.SEPARATOR)
+    /** Felder, Pillen-Knöpfe, gewähltes Segment (--ios-fill), 10 %. */
+    val iosFill: Color get() = text.copy(alpha = IosShares.FILL)
+    /** … unter dem Finger (--ios-fill-hover), 15 %. */
+    val iosFillHover: Color get() = text.copy(alpha = IosShares.FILL_HOVER)
+    /** Linie um Glasflächen (--nord-line), 17 % der Textfarbe. */
+    val glassLine: Color get() = text.copy(alpha = TitanGlass.LINE)
 
     companion object {
     val Graphit = TitanColors(
@@ -105,6 +122,15 @@ object IconSquareColors {
     val pink = Color(0xFFBE185D)
     val slate = Color(0xFF475569)
     val on = Color(0xFFFFFFFF)
+}
+
+/** Anteile der Textfarbe im iOS-Look (ios.css, :root). */
+object IosShares {
+    const val ROW = 0.065f
+    const val ROW_HOVER = 0.1f
+    const val SEPARATOR = 0.11f
+    const val FILL = 0.1f
+    const val FILL_HOVER = 0.15f
 }
 
 /** QR-Code immer dunkel auf hell. */

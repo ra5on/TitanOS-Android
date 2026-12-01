@@ -163,3 +163,10 @@ OkHttp MockWebServer, okhttp-tls        Apache-2.0
 kotlinx-coroutines-test                 Apache-2.0
 AndroidX Test, Compose UI Test          Apache-2.0
 JUnit 4                                 EPL-1.0
+
+Icons
+-----
+
+Program icons (core-ui/.../ui/generated/ProgramGlyphs.kt) are generated from
+Phosphor Icons (https://phosphoricons.com), MIT License, by
+TitanOS/web/scripts/android-theme.mjs. License text: licenses/phosphor-icons-MIT.txt.

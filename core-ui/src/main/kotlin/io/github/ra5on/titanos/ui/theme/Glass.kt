@@ -27,6 +27,7 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import io.github.ra5on.titanos.ui.generated.TitanColors
+import io.github.ra5on.titanos.ui.generated.TitanGlass as WebGlass
 import org.json.JSONObject
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -77,8 +78,8 @@ object TitanGlass {
 
     fun fromAccount(a: JSONObject) {
         // Ältere Fassungen ohne die Felder: der Standard des Webs.
-        accountGlass = a.optDouble("glass", 45.0).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 90f) ?: 45f
-        accountBlur = a.optDouble("blur", 18.0).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 40f) ?: 18f
+        accountGlass = a.optDouble("glass", WebGlass.DEFAULT_GLASS.toDouble()).toFloat().takeIf { it.isFinite() }?.coerceIn(WebGlass.GLASS_MIN.toFloat(), WebGlass.GLASS_MAX.toFloat()) ?: WebGlass.DEFAULT_GLASS.toFloat()
+        accountBlur = a.optDouble("blur", WebGlass.DEFAULT_BLUR.toDouble()).toFloat().takeIf { it.isFinite() }?.coerceIn(WebGlass.BLUR_MIN.toFloat(), WebGlass.BLUR_MAX.toFloat()) ?: WebGlass.DEFAULT_BLUR.toFloat()
     }
 
     fun clear() {
@@ -103,15 +104,15 @@ object TitanGlass {
 
     /** Deckkraft der Glasflächen: wie das Web, „Liquid“ etwas klarer. */
     fun alpha(dark: Boolean): Float {
-        val desk = max(1f - glass / 150f, if (dark) 0.45f else 0.55f)
-        val web = if (dark) max(0.55f, desk) else 0.62f
+        // Formeln und Werte aus dem Web (erzeugt von web/scripts/android-theme.mjs, ui/generated/TitanGlass.kt).
+        val web = if (dark) WebGlass.darkToneAlpha(glass.roundToInt(), blur.roundToInt()) else WebGlass.LIGHT_SURFACE_ALPHA
         return if (liquid) (web - 0.14f).coerceAtLeast(if (dark) 0.40f else 0.45f) else web
     }
 
     /** Die Theme-Farben mit Glas: Seiten durchsichtig, Flächen im einen Glaston, Linien und Felder als Tönung der Schrift. */
     fun colors(base: TitanColors): TitanColors {
         val a = alpha(base.dark)
-        val tone = if (base.dark) Color(19, 43, 53).copy(alpha = a) else base.surface.copy(alpha = a)
+        val tone = if (base.dark) WebGlass.darkTone.copy(alpha = a) else base.surface.copy(alpha = a)
         return TitanColors(
             dark = base.dark, bg = Color.Transparent, surface = tone, header = tone,
             border = base.text.copy(alpha = 0.15f), text = base.text, muted = base.muted,
