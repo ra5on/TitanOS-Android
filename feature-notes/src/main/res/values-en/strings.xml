@@ -1,0 +1,29 @@
+<resources>
+    <string name="notes_title">Notes</string>
+    <string name="notes_back">Back</string>
+    <string name="notes_new">New note</string>
+    <string name="notes_refresh">Reload</string>
+    <string name="notes_content">Note text</string>
+    <string name="notes_save">Save</string>
+    <string name="notes_edit">Edit</string>
+    <string name="notes_search">Search notes</string>
+    <string name="notes_folder">Folder</string>
+    <string name="notes_shared">Shared by %1$s</string>
+    <string name="notes_locked_short">Locked</string>
+    <string name="notes_locked">This note is encrypted. Unlock it in TitanOS in your browser.</string>
+    <string name="notes_unavailable">Notes is not installed on this NAS.</string>
+    <string name="notes_conflict">This note changed elsewhere. Your draft was not overwritten.</string>
+    <string name="notes_readonly">This account has read-only access.</string>
+    <string name="notes_cluster">Notes are only available directly on their NAS. Switch to that pairing.</string>
+    <string name="notes_error">Notes could not be loaded or saved.</string>
+    <string name="notes_attachments">Save attachments</string>
+    <string name="notes_untitled">Untitled</string>
+    <string name="notes_empty">No notes here yet.</string>
+    <string name="notes_no_results">No matching notes.</string>
+    <string name="notes_discard">Discard draft?</string>
+    <string name="notes_discard_yes">Discard</string>
+    <string name="notes_keep">Keep editing</string>
+    <string name="notes_web_blocks">Drawings and other special blocks are available in TitanOS in your browser.</string>
+    <string name="notes_downloaded">Attachment saved.</string>
+    <string name="notes_search_failed">Search unavailable.</string>
+</resources>

@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.ra5on.titanos.compute.t
-import io.github.ra5on.titanos.ui.components.AppIcon
 import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanType
 import kotlin.math.roundToInt
@@ -159,7 +158,7 @@ internal fun BoxScope.DeskIcons(state: WorkspaceState) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (folder != null) FolderIcon(state, folder, px) else if (p!!.glyph.isNotEmpty()) AppIcon(p.glyph, p.gradient, px.dp) else LetterIcon(p.letter(), p.gradient, px.dp)
+            if (folder != null) FolderIcon(state, folder, px) else WorkspaceProgramIcon(state, p, px.dp)
             Text(
                 label,
                 style = TitanType.appLabel.copy(color = ink, shadow = if (light) null else Shadow(Color.Black.copy(alpha = .6f), blurRadius = 4f)),
@@ -178,7 +177,7 @@ private fun FolderIcon(state: WorkspaceState, folder: Folder, px: Int) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy((px * .06f).dp), verticalArrangement = Arrangement.spacedBy((px * .06f).dp), maxItemsInEachRow = 2) {
             for (app in folder.apps.take(4)) {
                 val p = state.programOf(app) ?: continue
-                if (p.glyph.isNotEmpty()) AppIcon(p.glyph, p.gradient, (px * .36f).dp) else LetterIcon(p.letter(), p.gradient, (px * .36f).dp)
+                WorkspaceProgramIcon(state, p, (px * .36f).dp)
             }
         }
     }

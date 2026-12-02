@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.ra5on.titanos.home.Program
+import io.github.ra5on.titanos.home.ProgramIcon
 import io.github.ra5on.titanos.home.programLabel
 import io.github.ra5on.titanos.ui.components.AppIcon
 import io.github.ra5on.titanos.ui.components.BigTitle
@@ -80,9 +81,13 @@ internal fun AppsTab(
     LaunchedEffect(Unit) { load() }
     val running = stringResource(R.string.apps_running)
     val stopped = stringResource(R.string.apps_stopped)
-    val labels = programs.associate { it.id to programLabel(it.id) }
-    val shownPrograms = if (filter == AppsFilter.All || filter == AppsFilter.TitanOS) appsMatch(programs.sortedBy { labels[it.id].orEmpty().lowercase() }, { labels[it.id].orEmpty() }, query) else emptyList()
-    val shownDocker = if (canCompute && (filter == AppsFilter.All || filter == AppsFilter.Docker)) appsMatch(docker.orEmpty(), { it.label }, query) else emptyList()
+    val labels = programs.associate { it.id to programLabel(it) }
+    val shownPrograms = if (filter == AppsFilter.All || filter == AppsFilter.TitanOS) appsMatch(programs.filter { it.ownedApp == null }.sortedBy { labels[it.id].orEmpty().lowercase() }, { labels[it.id].orEmpty() }, query) else emptyList()
+    val own = programs.filter { it.ownedApp != null }
+    val showOwn = if (filter == AppsFilter.All || filter == AppsFilter.Docker)
+        appsMatch(own.filter { filter != AppsFilter.Docker || it.ownedApp?.docker == true }, { labels[it.id].orEmpty() }, query)
+    else emptyList()
+    val shownDocker = if (canCompute && (filter == AppsFilter.All || filter == AppsFilter.Docker)) appsMatch(docker.orEmpty().filter { d -> own.none { it.id == d.key } }, { it.label }, query) else emptyList()
     val shownVms = if (canCompute && (filter == AppsFilter.All || filter == AppsFilter.Vms)) appsMatch(vms.orEmpty(), { it.label }, query) else emptyList()
     Page(
         topBar = { Box(Modifier.statusBarsPadding()) },
@@ -94,12 +99,19 @@ internal fun AppsTab(
             val filters = buildList {
                 add(AppsFilter.All to R.string.apps_filter_all)
                 add(AppsFilter.TitanOS to R.string.apps_filter_titanos)
-                if (canCompute) {
-                    add(AppsFilter.Docker to R.string.apps_filter_docker)
-                    add(AppsFilter.Vms to R.string.apps_filter_vms)
-                }
+                if (canCompute || own.any { it.ownedApp?.docker == true }) add(AppsFilter.Docker to R.string.apps_filter_docker)
+                if (canCompute) add(AppsFilter.Vms to R.string.apps_filter_vms)
             }
             for ((f, res) in filters) Chip(stringResource(res), on = filter == f) { filter = f }
+        }
+        if (showOwn.isNotEmpty()) {
+            SettingGroup(stringResource(R.string.own_app_group)) {
+                for (p in showOwn) SettingRow(
+                    title = labels[p.id].orEmpty(),
+                    leading = { ProgramIcon(p, 30.dp) },
+                    onClick = { onProgram(p.id) },
+                )
+            }
         }
         if (shownDocker.isNotEmpty()) {
             SettingGroup(stringResource(R.string.apps_filter_docker)) {
@@ -131,7 +143,7 @@ internal fun AppsTab(
                 }
             }
         }
-        if (shownPrograms.isEmpty() && shownDocker.isEmpty() && shownVms.isEmpty()) {
+        if (shownPrograms.isEmpty() && shownDocker.isEmpty() && shownVms.isEmpty() && showOwn.isEmpty()) {
             val loading = canCompute && (filter == AppsFilter.Docker && docker == null || filter == AppsFilter.Vms && vms == null)
             Text(
                 stringResource(if (loading) R.string.apps_loading else R.string.apps_none),

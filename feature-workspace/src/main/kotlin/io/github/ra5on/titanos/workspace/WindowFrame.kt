@@ -212,7 +212,7 @@ private fun TitleBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (program != null && program.glyph.isNotEmpty()) AppIcon(program.glyph, program.gradient, 18.dp) else LetterIcon(program?.letter() ?: "?", program?.gradient ?: "grey", 18.dp)
+        WorkspaceProgramIcon(state, program, 18.dp)
         Text(
             win.title,
             style = TitanType.small.copy(fontWeight = FontWeight.SemiBold),

@@ -42,6 +42,8 @@
     <string name="app_mail">Mail</string>
     <string name="app_calendar">Kalender</string>
     <string name="app_contacts">Kontakte</string>
+    <string name="app_nod">Nod</string>
+    <string name="app_notes">Notizen</string>
     <string name="app_agent">KI-Agent</string>
     <string name="app_backup">Sicherung</string>
     <string name="app_nvr">NVR</string>
@@ -165,4 +167,5 @@
     <string name="hs_bar">Leiste unten</string>
     <string name="hs_bar_web">Leiste wie im Web</string>
     <string name="hs_bar_web_sub">Start · Apps · Dateien · Konto, schwebend; quer links. Aus: das eigene Dock mit frei wählbaren Programmen.</string>
+    <string name="hs_opacity">Deckkraft des Docks</string>
 </resources>

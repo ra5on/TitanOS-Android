@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.ra5on.titanos.compute.t
 import io.github.ra5on.titanos.compute.webText
-import io.github.ra5on.titanos.ui.components.AppIcon
 import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanType
 import kotlinx.coroutines.delay
@@ -92,8 +91,9 @@ fun Workspace(
 
     val photosLabel = androidx.compose.ui.res.stringResource(io.github.ra5on.titanos.ui.R.string.ui_nav_photos)
     val notificationsLabel = androidx.compose.ui.res.stringResource(io.github.ra5on.titanos.ui.R.string.ui_nav_notifications)
+    val notesLabel = androidx.compose.ui.res.stringResource(R.string.workspace_notes)
     if (live) {
-        LaunchedEffect(state) {
+        LaunchedEffect(state, photosLabel, notificationsLabel, notesLabel) {
             state.store.load()
             val recent = state.settings.recent(state.user)
             if (recent.isNotEmpty()) state.store.change { it.copy(recent = recent) }
@@ -101,10 +101,12 @@ fun Workspace(
                 when (id) {
                     "photos" -> photosLabel
                     "notifications" -> notificationsLabel
+                    "notes" -> notesLabel
+                    "nod" -> "Nod"
                     else -> context.webText("desktop.app.$id").replace("­", "")
                 }
             }
-            state.access?.let { a -> state.programs = loadPrograms(a, state.role, label) + androidPrograms(label) }
+            state.access?.let { a -> state.programs = loadPrograms(a, state.role, label, directNas = state.directNas) + androidPrograms(label) }
             wm.windows.forEach { w -> state.programOf(w.app)?.let { wm.retitle(w.id, it.label) } }
         }
         // System alle 5 s (Leiste, Auslastung, Netzwerk), Speicher alle 30 s, Listen der Widgets alle 15 s.
@@ -280,7 +282,7 @@ private fun BoxScope.DragGhost(state: WorkspaceState, x: Float, y: Float) {
     val density = LocalDensity.current
     val px = iconPx(state.store.prefs.iconSize)
     Box(Modifier.zIndex(300_000f).offset { IntOffset(((x - px / 2f) * density.density).roundToInt(), ((y - px / 2f) * density.density).roundToInt()) }) {
-        if (p.glyph.isNotEmpty()) AppIcon(p.glyph, p.gradient, px.dp) else LetterIcon(p.letter(), p.gradient, px.dp)
+        WorkspaceProgramIcon(state, p, px.dp)
     }
 }
 
@@ -329,7 +331,7 @@ private fun BoxScope.Switcher(state: WorkspaceState) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (p != null && p.glyph.isNotEmpty()) AppIcon(p.glyph, p.gradient, 48.dp) else LetterIcon(p?.letter() ?: "?", p?.gradient ?: "grey", 48.dp)
+                    WorkspaceProgramIcon(state, p, 48.dp)
                     Text(w.title, style = TitanType.appLabel.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), color = c.text, textAlign = TextAlign.Center)
                 }
             }

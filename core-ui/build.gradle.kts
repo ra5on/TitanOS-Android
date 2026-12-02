@@ -42,6 +42,8 @@ dependencies {
     api(libs.androidx.activity.compose)
     // Transparenz „Liquid“ (Glass.kt, PLAN §148 D).
     implementation(libs.backdrop)
+    implementation(libs.androidsvg)
+    implementation(libs.kotlinx.coroutines.android)
     // Faltbare: Buch- und Tischhaltung (Fold.kt).
     implementation(libs.androidx.window)
     debugImplementation(libs.compose.ui.tooling)

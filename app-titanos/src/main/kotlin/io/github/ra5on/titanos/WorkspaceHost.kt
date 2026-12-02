@@ -73,6 +73,7 @@ internal fun workspaceFirst(graph: AppGraph): Boolean {
             graph.activeId + "/" + pairing.user,
             { graph.sessions.user?.role ?: "user" },
             graph.scope,
+            directNas = pairing.node.isEmpty(),
         )
     }
     // Nur in dieser Sitzung gezeigt hält er sich (gemerkte Fenster vom letzten Mal halten ihn nicht am Handy fest).
@@ -106,7 +107,7 @@ internal fun workspaceFirst(graph: AppGraph): Boolean {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalFirstFilesWindow provides first,
                 io.github.ra5on.titanos.agent.panel.LocalAgentOpener provides agentOpener(graph),
-            ) { WorkspaceProgram(graph, win, close) }
+            ) { WorkspaceProgram(graph, win, close, state.programOf(win.app)) }
         },
         onAppearance = { state.open("app:settings", "/settings/appearance") },
         overlay = {
@@ -193,16 +194,22 @@ private fun WorkspaceRoutes(graph: AppGraph, state: WorkspaceState) {
 
 /** Der Inhalt eines Fensters: das Programm der App zu [Win.app]. */
 @Composable
-internal fun WorkspaceProgram(graph: AppGraph, win: Win, close: () -> Unit) {
+internal fun WorkspaceProgram(graph: AppGraph, win: Win, close: () -> Unit, selected: Program? = null) {
     val id = win.app.removePrefix("app:")
     when {
-        // Docker-Apps öffnen das Programm Docker (die App zeigt keine Seiten fremder Apps in Fenstern).
-        win.app.startsWith("docker:") -> ComputeProgramAt("docker", graph, null, close)
-        win.app.startsWith("webapp:") -> Later()
+        win.app.startsWith("docker:") || win.app.startsWith("webapp:") -> {
+            if (selected == null) Later()
+            else OwnedAppLauncher(
+                graph,
+                io.github.ra5on.titanos.home.OwnedApp(selected.key, selected.label, selected.image, selected.path),
+                close,
+            )
+        }
         id == "files" -> FilesWindow(graph, win)
         id == "photos" -> graph.photos?.let { io.github.ra5on.titanos.photos.PhotosTab(it, {}, graph.files) }
         id == "notifications" -> io.github.ra5on.titanos.notify.NotifyTab(nav = {})
         id == "agent" -> AgentWindow(graph, win.href)
+        id == "nod" -> NodProgram(graph, close)
         id in PROGRAMS || id == PIM_SYNC -> PimWindow(graph, id, win.href, close)
         // Links (Mitteilungen, Systemsteuerung, andere Programme) landen an ihrer Stelle (Links.kt, I1).
         id == "appcenter" -> ComputeProgramAt("docker", graph, win.href.ifEmpty { "/docker/catalog" }, close)
@@ -269,6 +276,10 @@ internal val LocalFirstFilesWindow = androidx.compose.runtime.staticCompositionL
 private fun PimWindow(graph: AppGraph, id: String, href: String, close: () -> Unit) {
     val pairing = graph.pairing ?: return
     val nas = remember(pairing) { graph.connection() } ?: return
+    if (id == "notes") {
+        io.github.ra5on.titanos.notes.NotesRoot(nas, close)
+        return
+    }
     val stream = remember(pairing) { graph.connection(NotifyApi.streamClient(graph.shared)) } ?: return
     when (id) {
         "mail" -> io.github.ra5on.titanos.mail.MailApp(nas, stream, close, start = href.takeIf { it.isNotEmpty() }?.let { io.github.ra5on.titanos.mail.MailStart.fromLink(it) } ?: io.github.ra5on.titanos.mail.MailStart.Boxes)

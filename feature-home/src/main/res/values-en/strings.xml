@@ -41,6 +41,8 @@
     <string name="app_mail">Mail</string>
     <string name="app_calendar">Calendar</string>
     <string name="app_contacts">Contacts</string>
+    <string name="app_nod">Nod</string>
+    <string name="app_notes">Notes</string>
     <string name="app_agent">AI agent</string>
     <string name="app_backup">Backup</string>
     <string name="app_nvr">NVR</string>
@@ -163,4 +165,5 @@
     <string name="hs_bar">Bottom bar</string>
     <string name="hs_bar_web">Bar as on the web</string>
     <string name="hs_bar_web_sub">Home · Apps · Files · Account, floating; on the left in landscape. Off: your own dock with programs of your choice.</string>
+    <string name="hs_opacity">Dock opacity</string>
 </resources>

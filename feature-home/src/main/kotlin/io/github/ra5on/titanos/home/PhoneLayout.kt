@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 
 /*
  * Der Startbildschirm der App (PLAN 117, Entwürfe 02–07): Seiten, Ordner,
@@ -43,10 +44,12 @@ data class PhoneDock(
     val labels: Boolean = true,
     /** 1.04 (PLAN §148 C11): Leiste unten „web“ wie im Web (Start · Apps · Dateien · Konto, ab Werk) oder „dock“ (eigenes Dock). */
     val bar: String = BAR_WEB,
+    val opacity: Int = 100,
 )
 
 const val BAR_WEB = "web"
 const val BAR_DOCK = "dock"
+const val DOCK_MIN_OPACITY = 30
 
 data class PhonePrefs(
     /** Selbst angeordnet (false: aus den Programmen gebaut). */
@@ -100,7 +103,7 @@ private val WEB_IDS = mapOf("plugins" to "appcenter")
 private val APP_IDS = WEB_IDS.entries.associate { (a, w) -> w to a }
 
 /** „app:<web-id>“ für ein Programm der App. */
-fun programKey(id: String): String = "app:" + (WEB_IDS[id] ?: id)
+fun programKey(id: String): String = if (id.startsWith("docker:") || id.startsWith("webapp:")) id else "app:" + (WEB_IDS[id] ?: id)
 
 /** Die Kennung der App zu „app:<web-id>“, sonst null. */
 fun programIdOf(key: String): String? = key.removePrefix("app:").takeIf { key.startsWith("app:") }?.let { APP_IDS[it] ?: it }
@@ -161,6 +164,7 @@ fun sanitizePhone(input: JsonElement?): PhonePrefs {
             labels = d["labels"].bool() != false,
             // Ältere Fassungen kennen das Feld nicht: dann wie im Web.
             bar = d["bar"].str()?.takeIf { it == BAR_WEB || it == BAR_DOCK } ?: BAR_WEB,
+            opacity = (d["opacity"] as? JsonPrimitive)?.intOrNull?.coerceIn(DOCK_MIN_OPACITY, 100) ?: 100,
         ),
         hidden = keys(v["hidden"], 200),
         useWeb = v["useWeb"].bool() == true,
@@ -196,6 +200,7 @@ fun PhonePrefs.toJson(stored: JsonElement? = null): JsonObject {
             "always" to JsonPrimitive(dock.always),
             "labels" to JsonPrimitive(dock.labels),
             "bar" to JsonPrimitive(dock.bar),
+            "opacity" to JsonPrimitive(dock.opacity),
         ),
     )
     out["hidden"] = jstr(hidden)
@@ -758,7 +763,7 @@ fun dockInsert(p: PhonePrefs, entries: List<String>, key: String, slot: Int): Ph
     if (key !in entries && entries.size >= DOCK_MAX) return p
     val list = (entries - key).toMutableList()
     list.add(slot.coerceIn(0, list.size), key)
-    return setDock(p, list)
+    return changeVisibleDock(p, entries, list)
 }
 
 /** Das Dock bekommt [apps] (Start bleibt, höchstens 15, keine doppelten). */
@@ -770,11 +775,11 @@ fun setDock(p: PhonePrefs, apps: List<String>): PhonePrefs {
 
 /** Einen Platz ins Dock (am Ende); unverändert, wenn es voll ist. */
 fun dockAdd(p: PhonePrefs, entries: List<String>, key: String): PhonePrefs =
-    if (key in entries || entries.size >= DOCK_MAX) p else setDock(p, entries + key)
+    if (key in entries || entries.size >= DOCK_MAX) p else changeVisibleDock(p, entries, entries + key)
 
 /** Einen Platz aus dem Dock; „Start“ bleibt immer. */
 fun dockRemove(p: PhonePrefs, entries: List<String>, key: String): PhonePrefs =
-    if (key == DOCK_HOME) p else setDock(p, entries - key)
+    if (key == DOCK_HOME) p else changeVisibleDock(p, entries, entries - key)
 
 /** Einen Platz um [delta] verschieben. */
 fun dockMove(p: PhonePrefs, entries: List<String>, key: String, delta: Int): PhonePrefs {
@@ -783,7 +788,13 @@ fun dockMove(p: PhonePrefs, entries: List<String>, key: String, delta: Int): Pho
     if (i < 0 || j !in entries.indices) return p
     val list = entries.toMutableList()
     list[i] = list[j].also { list[j] = list[i] }
-    return setDock(p, list)
+    return changeVisibleDock(p, entries, list)
+}
+
+/** Preserve dormant pins when temporarily unavailable or no longer permitted to open. */
+private fun changeVisibleDock(p: PhonePrefs, before: List<String>, after: List<String>): PhonePrefs {
+    val dormant = if (p.dock.custom) p.dock.apps.filter { it !in before && it !in after } else emptyList()
+    return setDock(p, after + dormant)
 }
 
 /** „Auf Werkseinstellung zurücksetzen“: alles wie beim ersten Start, nur „Einrichtung des Webs übernehmen“ aus. */

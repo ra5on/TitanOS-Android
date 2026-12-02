@@ -80,7 +80,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
-import io.github.ra5on.titanos.ui.components.AppIcon
 import io.github.ra5on.titanos.ui.components.Chip
 import io.github.ra5on.titanos.ui.rememberWidestWord
 import io.github.ra5on.titanos.ui.theme.Titan
@@ -401,7 +400,7 @@ internal fun PageContent(
         when {
             key.startsWith("folder:") -> folderById[key.removePrefix("folder:")]?.name.orEmpty()
             key.startsWith("widget:") -> prefs.widgets.firstOrNull { "widget:" + it.id == key }?.let { stringResource(widgetTitleRes(it.kind)) }.orEmpty()
-            else -> byKey[key]?.let { programLabel(it.id) }.orEmpty()
+            else -> byKey[key]?.let { programLabel(it) }.orEmpty()
         }
     }
     val keys = page.filterNotNull()
@@ -619,7 +618,7 @@ private fun IconView(key: String, label: String, byKey: Map<String, Program>, fo
         if (key.startsWith("folder:")) {
             FolderIcon(folders[key.removePrefix("folder:")], byKey, size)
         } else {
-            byKey[key]?.let { AppIcon(it.glyph, it.gradient, size.dp) }
+            byKey[key]?.let { ProgramIcon(it, size.dp) }
         }
     }
     if (wide) {
@@ -646,7 +645,7 @@ internal fun FolderIcon(folder: PhoneFolder?, byKey: Map<String, Program>, size:
         Column(verticalArrangement = Arrangement.spacedBy((size * .06f).dp)) {
             for (row in apps.chunked(2)) {
                 Row(horizontalArrangement = Arrangement.spacedBy((size * .06f).dp)) {
-                    for (p in row) AppIcon(p.glyph, p.gradient, mini.dp)
+                    for (p in row) ProgramIcon(p, mini.dp)
                     if (row.size == 1) Spacer(Modifier.width(mini.dp))
                 }
             }
@@ -914,7 +913,7 @@ internal fun BoxScope.DragOverlay(grid: GridState, byKey: Map<String, Program>, 
         when {
             key.startsWith("folder:") -> FolderIcon(folders.firstOrNull { "folder:" + it.id == key }, byKey, size)
             key.startsWith("widget:") -> Box(Modifier.size(size.dp).clip(RoundedCornerShape(14.dp)).background(Titan.colors.surface).border(1.dp, Titan.colors.accent, RoundedCornerShape(14.dp)))
-            else -> byKey[key]?.let { AppIcon(it.glyph, it.gradient, size.dp) }
+            else -> byKey[key]?.let { ProgramIcon(it, size.dp) }
         }
     }
 }

@@ -124,4 +124,10 @@
     <string name="acc_home_bar">Startbildschirm und Leiste</string>
     <string name="acc_nas_chosen">gewählt</string>
     <string name="acc_new_badge">neu</string>
+    <string name="feature_back">Zurück</string>
+    <string name="nod_direct_nas">Öffne Nod über die direkte Kopplung zu diesem NAS.</string>
+    <string name="own_app_browser">Im Browser öffnen</string>
+    <string name="own_app_web_note">Die Web-App öffnet im Browser. Melde dich dort bei Bedarf am NAS an.</string>
+    <string name="own_app_unreachable">Die App-Adresse konnte nicht geöffnet werden.</string>
+    <string name="own_app_group">Eigene Apps</string>
 </resources>

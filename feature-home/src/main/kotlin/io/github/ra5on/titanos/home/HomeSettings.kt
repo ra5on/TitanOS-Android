@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,7 +38,7 @@ import io.github.ra5on.titanos.ui.theme.TitanIcons
 import io.github.ra5on.titanos.ui.theme.TitanType
 
 /** Ein möglicher Platz im Dock mit Namen und Strichsymbol. */
-data class DockChoice(val key: String, val label: String, val icon: ImageVector)
+data class DockChoice(val key: String, val label: String, val icon: ImageVector, val appIcon: (@Composable () -> Unit)? = null)
 
 /**
  * App-Einstellungen › Startbildschirm und Dock (Entwurf 07): Dock immer
@@ -95,8 +96,8 @@ fun HomeDockSettingsPage(
                 right = { Toggle(webBar, { onChange(prefs.copy(dock = prefs.dock.copy(bar = if (it) BAR_WEB else BAR_DOCK))) }, on, off, enabled = enabled, label = stringResource(R.string.hs_bar_web)) },
             )
         }
-        if (prefs.dock.bar == BAR_DOCK) SectionHeader(stringResource(R.string.hs_dock))
-        if (prefs.dock.bar == BAR_DOCK) Card {
+        SectionHeader(stringResource(R.string.hs_dock))
+        Card {
             val always = stringResource(R.string.hs_always)
             ListRow(always, sub = stringResource(R.string.hs_always_sub), right = { Toggle(prefs.dock.always, { onChange(prefs.copy(dock = prefs.dock.copy(always = it))) }, on, off, enabled = enabled, label = always) })
             ListRow(
@@ -105,6 +106,13 @@ fun HomeDockSettingsPage(
                 chevron = true,
                 divider = true,
                 onClick = if (enabled) ({ dockPage = true }) else null,
+            )
+            val opacity = stringResource(R.string.hs_opacity)
+            var preview by remember(prefs.dock.opacity) { mutableStateOf(prefs.dock.opacity.toFloat()) }
+            io.github.ra5on.titanos.ui.components.SliderField(
+                preview, { preview = it }, DOCK_MIN_OPACITY.toFloat()..100f, opacity, "${preview.toInt()} %",
+                Modifier.padding(horizontal = 16.dp), steps = 13, enabled = enabled,
+                onDone = { onChange(prefs.copy(dock = prefs.dock.copy(opacity = preview.toInt()))) },
             )
             val labels = stringResource(R.string.hs_labels)
             ListRow(labels, sub = stringResource(R.string.hs_labels_sub), divider = true, right = { Toggle(prefs.dock.labels, { onChange(prefs.copy(dock = prefs.dock.copy(labels = it))) }, on, off, enabled = enabled, label = labels) })
@@ -138,7 +146,7 @@ private fun DockAppsPage(prefs: PhonePrefs, entries: List<String>, choices: List
                 val choice = byKey[key] ?: return@forEachIndexed
                 ListRow(
                     choice.label,
-                    icon = { RowIcon(choice.icon) },
+                    icon = { if (choice.appIcon != null) choice.appIcon.invoke() else RowIcon(choice.icon) },
                     divider = i > 0,
                     right = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -159,11 +167,11 @@ private fun DockAppsPage(prefs: PhonePrefs, entries: List<String>, choices: List
                 more.forEachIndexed { i, choice ->
                     ListRow(
                         choice.label,
-                        icon = { RowIcon(choice.icon) },
+                        icon = { if (choice.appIcon != null) choice.appIcon.invoke() else RowIcon(choice.icon) },
                         divider = i > 0,
                         right = {
                             val label = stringResource(R.string.hs_dock_add, choice.label)
-                            SmallButton(stringResource(R.string.home_add_do), { onChange(dockAdd(prefs, entries, choice.key)) }, Modifier.semantics { contentDescription = label }, icon = TitanIcons.plus, enabled = !full)
+                            SmallButton(stringResource(R.string.home_add_do), { onChange(dockAdd(prefs, entries, choice.key).let { it.copy(dock = it.dock.copy(bar = BAR_DOCK)) }) }, Modifier.semantics { contentDescription = label }, icon = TitanIcons.plus, enabled = !full)
                         },
                     )
                 }

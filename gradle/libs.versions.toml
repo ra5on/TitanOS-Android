@@ -40,8 +40,10 @@ concurrentFutures = "1.3.0"
 
 # Liquid Glass (Unschärfe, Linse, Lichtkante): Kyant0/AndroidLiquidGlass, Apache-2.0, Maven Central (geprüft 01.12.2026).
 backdrop = "2.0.1"
+androidsvg = "1.4"
 
 [libraries]
+androidsvg = { module = "com.caverock:androidsvg-aar", version.ref = "androidsvg" }
 backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }

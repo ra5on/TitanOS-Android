@@ -1,0 +1,52 @@
+package io.github.ra5on.titanos.notes
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import io.github.ra5on.titanos.net.Endpoint
+import io.github.ra5on.titanos.net.NasConnection
+import io.github.ra5on.titanos.ui.theme.TitanTheme
+import java.util.concurrent.TimeUnit
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "de-w390dp-h844dp-xhdpi")
+class NotesProgramTest {
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun opensServerNoteAndSavesTheTappedCheckbox() {
+        MockWebServer().use { server ->
+            server.start()
+            for (json in listOf(
+                """{"folders":[],"notes":[{"id":"abc","title":"Einkauf","rev":2}]}""",
+                """{"id":"abc","title":"Einkauf","text":"- [ ] Brot","rev":2}""",
+                """{"id":"abc","title":"Einkauf","text":"- [x] Brot","rev":3}""",
+            )) server.enqueue(MockResponse.Builder().body(json).build())
+            val nas = NasConnection(listOf(Endpoint(server.url("/"), OkHttpClient())), null)
+            ui.setContent { TitanTheme(dark = false) { NotesRoot(nas, onClose = {}) } }
+            ui.waitUntil(7_500) { ui.onAllNodesWithText("Einkauf").fetchSemanticsNodes().isNotEmpty() }
+            ui.onAllNodesWithText("Einkauf").filterToOne(hasClickAction()).assertIsDisplayed().performClick()
+            ui.waitUntil(7_500) { ui.onAllNodesWithText("Brot").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(isToggleable()).assertIsDisplayed().performClick()
+            assertEquals("/api/v1/notes", server.takeRequest(5, TimeUnit.SECONDS)?.url?.encodedPath)
+            assertEquals("GET", server.takeRequest(5, TimeUnit.SECONDS)?.method)
+            val write = requireNotNull(server.takeRequest(5, TimeUnit.SECONDS))
+            assertEquals("PUT", write.method)
+            assertEquals("/api/v1/notes/notes/abc", write.url.encodedPath)
+            assertTrue(write.body!!.utf8().contains("- [x] Brot"))
+        }
+    }
+}

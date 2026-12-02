@@ -8,6 +8,15 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = "VendoredAndroidSvg"
+                    url = uri("third-party/maven")
+                }
+            }
+            filter { includeModule("com.caverock", "androidsvg-aar") }
+        }
         google()
         mavenCentral()
     }
@@ -43,6 +52,8 @@ include(
     ":feature-nvr",
     ":feature-mail",
     ":feature-pim",
+    ":feature-notes",
+    ":feature-nod",
     ":feature-vpn",
     // Arbeitsplatz wie im Web: Fenster, Dock, Widgets (PLAN 116 F1).
     ":feature-workspace",
