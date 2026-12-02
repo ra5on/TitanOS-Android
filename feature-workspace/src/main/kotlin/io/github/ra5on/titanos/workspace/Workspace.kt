@@ -91,8 +91,9 @@ fun Workspace(
 
     val photosLabel = androidx.compose.ui.res.stringResource(io.github.ra5on.titanos.ui.R.string.ui_nav_photos)
     val notificationsLabel = androidx.compose.ui.res.stringResource(io.github.ra5on.titanos.ui.R.string.ui_nav_notifications)
+    val notesLabel = androidx.compose.ui.res.stringResource(R.string.workspace_notes)
     if (live) {
-        LaunchedEffect(state) {
+        LaunchedEffect(state, photosLabel, notificationsLabel, notesLabel) {
             state.store.load()
             val recent = state.settings.recent(state.user)
             if (recent.isNotEmpty()) state.store.change { it.copy(recent = recent) }
@@ -100,7 +101,7 @@ fun Workspace(
                 when (id) {
                     "photos" -> photosLabel
                     "notifications" -> notificationsLabel
-                    "notes" -> context.getString(R.string.workspace_notes)
+                    "notes" -> notesLabel
                     "nod" -> "Nod"
                     else -> context.webText("desktop.app.$id").replace("­", "")
                 }
