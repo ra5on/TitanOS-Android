@@ -81,6 +81,7 @@ internal class Shell(tab: Tab = Tab.Home, admin: String? = null, compute: String
     var tab by mutableStateOf(tab)
     var admin by mutableStateOf(admin)
     var compute by mutableStateOf(compute)
+    var ownedApp by mutableStateOf<String?>(null)
     var watchPair by mutableStateOf(false)
     var drawer by mutableStateOf(false)
 
@@ -127,7 +128,9 @@ internal fun MainShell(graph: AppGraph) {
     // Je Kopplung (und Cluster-Knoten) ein eigenes Modell, sonst behielte es nach neuem Koppeln die alte Verbindung.
     val home: HomeModel = viewModel(key = "home-" + graph.activeId + "-" + pairing.device + "-" + pairing.node) {
         val compute = io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
-        HomeModel(api, { graph.sessions.user?.role ?: "user" }, pairing.nodeName.ifBlank { pairing.hostname }) { kind ->
+        HomeModel(api, { graph.sessions.user?.role ?: "user" }, pairing.nodeName.ifBlank { pairing.hostname }, directNas = pairing.node.isEmpty(), ownApps = {
+            ownApps(compute, direct = pairing.node.isEmpty())
+        }) { kind ->
             // Widgets „Container“ und „VMs“ mit denselben Listen wie am Arbeitsplatz.
             val data = io.github.ra5on.titanos.workspace.DeskData(compute)
             if (kind == "docker") {
@@ -157,7 +160,10 @@ internal fun MainShell(graph: AppGraph) {
             }
             override fun drop(key: String, slot: Int) {
                 shell.dockSlot = null
-                shell.draft?.let { shell.draft = io.github.ra5on.titanos.home.dockInsert(it, currentEntries, key, slot) }
+                shell.draft?.let {
+                    val updated = io.github.ra5on.titanos.home.dockInsert(it, currentEntries, key, slot)
+                    if (updated != it) shell.draft = updated.copy(dock = updated.dock.copy(bar = io.github.ra5on.titanos.home.BAR_DOCK))
+                }
             }
         }
     }
@@ -182,6 +188,7 @@ internal fun MainShell(graph: AppGraph) {
         saveDraft()
         shell.admin = null
         shell.compute = null
+        shell.ownedApp = null
         shell.watchPair = false
         shell.drawer = false
         shell.nasSheet = false
@@ -215,6 +222,10 @@ internal fun MainShell(graph: AppGraph) {
 
     /** Ein Programm wie von der Startseite öffnen. */
     fun openProgram(id: String) {
+        if (programs.any { it.id == id && it.ownedApp != null }) {
+            shell.ownedApp = id
+            return
+        }
         // Zuletzt geöffnete Programme als Kurzbefehle am App-Symbol.
         if (id in ADMIN_PROGRAMS || id in PROGRAMS || id in COMPUTE_PROGRAMS) Shortcuts.opened(context, id)
         when (id) {
@@ -241,6 +252,7 @@ internal fun MainShell(graph: AppGraph) {
             pageOpen -> null
             shell.admin != null -> shell.admin?.let(::programKey)
             shell.compute != null -> shell.compute?.let(::programKey)
+            shell.ownedApp != null -> shell.ownedApp
             graph.openProgram != null -> graph.openProgram?.let { if (it in PROGRAMS || it in SETTINGS_PROGRAMS) programKey(it) else null }
             else -> when (shell.tab) {
                 Tab.Home -> DOCK_HOME
@@ -277,20 +289,42 @@ internal fun MainShell(graph: AppGraph) {
             DOCK_FILES -> shell.tab = Tab.Files
             DOCK_PHOTOS -> shell.tab = Tab.Photos
             DOCK_NOTIFICATIONS -> shell.tab = Tab.Notifications
-            else -> programIdOf(key)?.let { openProgram(it) }
+            else -> (programIdOf(key) ?: programs.firstOrNull { it.ownedApp?.key == key }?.id)?.let { openProgram(it) }
         }
     }
 
     // Ungelesene Mitteilungen als Zahl am Platz „Mitteilungen“.
     val changes by NotifyRuntime.changes.collectAsStateWithLifecycle()
     val unread = remember(changes, graph.activeId) { runCatching { Inbox.unread(NotifyRuntime.inbox(context).snapshot()) }.getOrDefault(0) }
-    val choices = dockChoices(programs).associateBy { it.key }
-    val dockItems = entries.mapNotNull { k -> choices[k]?.let { DockItem(k, it.label, it.icon, if (k == DOCK_NOTIFICATIONS) unread else 0) } }
-    val dock = @Composable { DockBar(dockItems, active, shown.dock.labels, ::onDock, dropSlot = shell.dockSlot, geometry = dockGeometry) }
+    val choices = dockChoices(programs, graph).associateBy { it.key }
+    val dockItems = entries.mapNotNull { k -> choices[k]?.let { DockItem(k, it.label, it.icon, if (k == DOCK_NOTIFICATIONS) unread else 0, it.appIcon) } }
+    val editDock: (() -> Unit)? = if (store.loaded && home.state.problem == null) ({
+        if (shell.draft == null) {
+            closeAll()
+            shell.tab = Tab.Home
+            if (shown.useWeb) graph.openHomeSettings = true else startEditing(shell, store, home)
+        }
+    }) else null
+    val dock = @Composable {
+        DockBar(dockItems, active, shown.dock.labels, ::onDock, dropSlot = shell.dockSlot, geometry = dockGeometry,
+            opacity = (shell.draft ?: shown).dock.opacity, editing = shell.draft != null, onEdit = editDock,
+            onReorder = { key, position ->
+                val slot = dockGeometry.slotAt(position, reach)
+                val before = currentEntries.indexOf(key)
+                if (before >= 0 && slot != null) {
+                    val target = slot.coerceAtMost(currentEntries.lastIndex)
+                    if (before != target) shell.draft?.let { shell.draft = io.github.ra5on.titanos.home.dockInsert(it, currentEntries, key, target) }
+                }
+            },
+            onRemove = { key ->
+                shell.draft?.let { shell.draft = io.github.ra5on.titanos.home.dockRemove(it, currentEntries, key) }
+            },
+        )
+    }
 
     // 1.04 (PLAN §148 C11, Inhaber 01.12.2026: „wie im Web“): die Leiste Start · Apps · Dateien · Konto,
     // schwebend; im Querformat links (B3). Das eigene Dock bleibt in den Einstellungen wählbar.
-    val webBar = shown.dock.bar == io.github.ra5on.titanos.home.BAR_WEB
+    val webBar = shown.dock.bar == io.github.ra5on.titanos.home.BAR_WEB && shell.draft == null
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     val landscape = conf.screenWidthDp > conf.screenHeightDp && conf.screenHeightDp < 600
 
@@ -310,7 +344,7 @@ internal fun MainShell(graph: AppGraph) {
 
     fun onBar(key: String) {
         val current = barKey()
-        val inside = shell.admin != null || shell.compute != null || graph.openProgram != null ||
+        val inside = shell.admin != null || shell.compute != null || shell.ownedApp != null || graph.openProgram != null ||
             graph.openNasList || graph.openAbout || graph.openVpn || graph.openAppSettings || graph.openHomeSettings || shell.watchPair
         if (key == current && !inside) {
             // Zweites Tippen: an den Anfang (Startseite Seite 1, Dateien oben).
@@ -343,7 +377,10 @@ internal fun MainShell(graph: AppGraph) {
     val shellDock = !ime && (webBar || shown.dock.always || onHome)
     val tabNav: @Composable () -> Unit = if (webBar || shown.dock.always) ({}) else dock
     val content = @Composable {
-        ShellContent(graph, shell, home, store, files, photos, tabNav, ::openProgram, ::closeAll, toastLater, dockDrop, showMenu = !webBar, onTransfers = ::showTransfers)
+        androidx.compose.runtime.CompositionLocalProvider(io.github.ra5on.titanos.home.LocalOwnAppIcon provides
+            { app, size -> PhoneOwnAppIcon(graph, app, size) }) {
+            ShellContent(graph, shell, home, store, files, photos, tabNav, ::openProgram, ::closeAll, toastLater, dockDrop, showMenu = !webBar, onTransfers = ::showTransfers)
+        }
     }
 
     Box(Modifier.fillMaxSize().then(if (onHome) Modifier.wallpaper(Titan.colors.dark) else Modifier.background(Titan.colors.bg))) {
@@ -523,6 +560,15 @@ private fun ShellContent(
     }
     // Innere Seiten (Ordner, Übertragungen) haben eigene Zurück-Handler, die zuerst greifen.
     if (shell.tab != Tab.Home) BackHandler { shell.tab = Tab.Home }
+    shell.ownedApp?.let { key ->
+        val app = home.state.programs.firstOrNull { it.ownedApp?.key == key }?.ownedApp
+        if (app != null) {
+            key(shell.epoch(key)) { OwnedAppLauncher(graph, app) { shell.ownedApp = null } }
+            return
+        } else {
+            LaunchedEffect(key) { shell.ownedApp = null }
+        }
+    }
     // Ablage und Werkzeuge (Speicher, Freigaben, Benutzer, Plugins, Werkzeuge): eigene Seiten über der Leiste (Admin.kt).
     shell.admin?.let { id ->
         key(shell.epoch(programKey(id))) { AdminProgram(id, graph) { shell.admin = null } }

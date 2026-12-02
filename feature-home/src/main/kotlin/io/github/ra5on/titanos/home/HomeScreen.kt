@@ -71,6 +71,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun programLabel(id: String): String = stringResource(programLabelRes(id))
 
+@Composable
+fun programLabel(program: Program): String = program.ownedApp?.label ?: programLabel(program.id)
+
 /** Text-Ressource des Programmnamens (auch ohne Compose, z. B. für Kurzbefehle am App-Symbol). */
 fun programLabelRes(id: String): Int = (
     when (id) {
@@ -85,6 +88,8 @@ fun programLabelRes(id: String): Int = (
         "calendar" -> R.string.app_calendar
         "contacts" -> R.string.app_contacts
         "agent" -> R.string.app_agent
+        "notes" -> R.string.app_notes
+        "nod" -> R.string.app_nod
         "backup" -> R.string.app_backup
         "nvr" -> R.string.app_nvr
         "terminal" -> R.string.app_terminal
@@ -194,7 +199,7 @@ fun HomeScreen(
             // Seite ohne Scrollen: oben 6, unten 16 dp Rand, 18 dp zwischen den Zeilen.
             val rows = homeRows(area, minRow)
             // Querformat, Tablet und große Schrift: der Reihe nach in mehr bzw. weniger Spalten, über Seiten verteilt.
-            val allLabels = programs.map { programLabel(it.id) } + prefs.folders.map { it.name }
+            val allLabels = programs.map { programLabel(it) } + prefs.folders.map { it.name }
             val widest = rememberWidestWord(allLabels.flatMap { io.github.ra5on.titanos.ui.hyphenPieces(it) }, TitanType.appLabel)
             val inner = with(density) { (maxWidth - 32.dp).toPx() }
             val maxColumns = if (maxWidth > maxHeight || maxWidth > 600.dp) maxOf(4, ((maxWidth - 32.dp) / 104.dp).toInt()) else PHONE_COLUMNS

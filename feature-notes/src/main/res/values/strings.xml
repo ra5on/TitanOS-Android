@@ -1,0 +1,29 @@
+<resources>
+    <string name="notes_title">Notizen</string>
+    <string name="notes_back">Zurück</string>
+    <string name="notes_new">Neue Notiz</string>
+    <string name="notes_refresh">Erneut laden</string>
+    <string name="notes_content">Notiztext</string>
+    <string name="notes_save">Speichern</string>
+    <string name="notes_edit">Bearbeiten</string>
+    <string name="notes_search">Notizen durchsuchen</string>
+    <string name="notes_folder">Ordner</string>
+    <string name="notes_shared">Geteilt von %1$s</string>
+    <string name="notes_locked_short">Gesperrt</string>
+    <string name="notes_locked">Diese Notiz ist verschlüsselt. Entsperre sie in TitanOS im Browser.</string>
+    <string name="notes_unavailable">Notizen ist auf diesem NAS nicht installiert.</string>
+    <string name="notes_conflict">Die Notiz wurde woanders geändert. Dein Entwurf wurde nicht überschrieben.</string>
+    <string name="notes_readonly">Das Konto hat nur Lesezugriff.</string>
+    <string name="notes_cluster">Notizen sind nur direkt am jeweiligen NAS verfügbar. Wechsle zur entsprechenden Kopplung.</string>
+    <string name="notes_error">Notizen konnten nicht geladen oder gespeichert werden.</string>
+    <string name="notes_attachments">Anhänge speichern</string>
+    <string name="notes_untitled">Ohne Titel</string>
+    <string name="notes_empty">Hier sind noch keine Notizen.</string>
+    <string name="notes_no_results">Keine passenden Notizen.</string>
+    <string name="notes_discard">Entwurf verwerfen?</string>
+    <string name="notes_discard_yes">Verwerfen</string>
+    <string name="notes_keep">Weiter bearbeiten</string>
+    <string name="notes_web_blocks">Zeichnungen und andere Spezialblöcke sind in TitanOS im Browser verfügbar.</string>
+    <string name="notes_downloaded">Anhang gespeichert.</string>
+    <string name="notes_search_failed">Suche nicht verfügbar.</string>
+</resources>

@@ -4,6 +4,11 @@ import io.github.ra5on.titanos.ui.theme.glassSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +37,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -50,7 +57,7 @@ import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanType
 
 /** Ein Platz im Dock: Schlüssel, Name, Strichsymbol und wahlweise eine Zahl (ungelesene Mitteilungen). */
-data class DockItem(val key: String, val label: String, val icon: ImageVector, val badge: Int = 0)
+data class DockItem(val key: String, val label: String, val icon: ImageVector, val badge: Int = 0, val appIcon: (@Composable () -> Unit)? = null)
 
 /**
  * Wie die Namen im Dock stehen: in normaler oder kleiner Schrift, oder gar
@@ -83,8 +90,9 @@ class DockGeometry {
     fun slotAt(window: androidx.compose.ui.geometry.Offset, reach: Float): Int? {
         if (rect.width <= 0f) return null
         if (window.x < rect.left || window.x > rect.right || window.y < rect.top - reach || window.y > rect.bottom + reach) return null
-        val per = rect.width / DOCK_PER_PAGE
-        val i = ((window.x - rect.left) / per).toInt().coerceIn(0, DOCK_PER_PAGE - 1)
+        val cells = if (count > DOCK_PER_PAGE) DOCK_PER_PAGE else count.coerceAtLeast(1)
+        val per = rect.width / cells
+        val i = ((window.x - rect.left) / per).toInt().coerceIn(0, cells - 1)
         return (page * DOCK_PER_PAGE + i).coerceAtMost(count)
     }
 }
@@ -108,6 +116,11 @@ fun DockBar(
     modifier: Modifier = Modifier,
     dropSlot: Int? = null,
     geometry: DockGeometry? = null,
+    opacity: Int = 100,
+    editing: Boolean = false,
+    onEdit: (() -> Unit)? = null,
+    onReorder: ((String, Offset) -> Unit)? = null,
+    onRemove: ((String) -> Unit)? = null,
 ) {
     val c = Titan.colors
     val measurer = rememberTextMeasurer()
@@ -123,7 +136,7 @@ fun DockBar(
         BoxWithConstraints(
             Modifier.widthIn(max = 560.dp).fillMaxWidth()
                 .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = .3f), spotColor = Color.Black.copy(alpha = .3f))
-                .glassSurface(shape)
+                .glassSurface(shape, c.surface.copy(alpha = opacity.coerceIn(30, 100) / 100f))
                 .then(if (geometry != null) Modifier.onGloballyPositioned { geometry.rect = it.boundsInWindow(); geometry.count = items.size } else Modifier)
                 .padding(horizontal = 4.dp, vertical = 6.dp),
         ) {
@@ -140,7 +153,14 @@ fun DockBar(
                         if (item.key == DROP_KEY) {
                             DropSlot(Modifier.weight(1f))
                         } else {
-                            DockTab(item, item.key == selected, style, fit != DockLabels.None, Modifier.weight(1f)) { onSelect(item.key) }
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                DockTab(item, item.key == selected, style, fit != DockLabels.None, Modifier.fillMaxWidth(),
+                                    onEdit, onReorder, { if (!editing) onSelect(item.key) })
+                                if (editing && onRemove != null && item.key != "app:home") {
+                                    IconButton(io.github.ra5on.titanos.ui.theme.TitanIcons.x,
+                                        stringResource(R.string.ui_dock_remove, item.label), { onRemove(item.key) }, size = 17.dp)
+                                }
+                            }
                         }
                     }
                     if (paged) repeat(DOCK_PER_PAGE - list.size) { Box(Modifier.weight(1f)) }
@@ -180,14 +200,32 @@ private fun DropSlot(modifier: Modifier) {
 }
 
 @Composable
-private fun DockTab(item: DockItem, on: Boolean, style: TextStyle, showLabel: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun DockTab(
+    item: DockItem, on: Boolean, style: TextStyle, showLabel: Boolean, modifier: Modifier,
+    onEdit: (() -> Unit)?, onReorder: ((String, Offset) -> Unit)?, onClick: () -> Unit,
+) {
     val c = Titan.colors
     val unread = if (item.badge > 0) pluralStringResource(R.plurals.ui_unread, item.badge, item.badge) else null
+    val editLabel = stringResource(R.string.ui_dock_edit)
+    val origin = remember(item.key) { arrayOf(Offset.Zero) }
+    val edit = rememberUpdatedState(onEdit)
+    val reorder = rememberUpdatedState(onReorder)
+    val gesture = if (onEdit == null && onReorder == null) Modifier else Modifier
+        .onGloballyPositioned { origin[0] = it.boundsInWindow().topLeft }
+        .pointerInput(item.key) {
+            var start = Offset.Zero
+            var moved = Offset.Zero
+            detectDragGesturesAfterLongPress(
+                onDragStart = { start = origin[0] + it; moved = Offset.Zero; edit.value?.invoke() },
+                onDragEnd = { if (moved.getDistance() > 5f) reorder.value?.invoke(item.key, start + moved) },
+            ) { change, amount -> moved += amount; change.consume() }
+        }
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Tab, onClick = onClick)
+        modifier.then(gesture).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Tab, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = item.label.replace(io.github.ra5on.titanos.ui.SOFT_HYPHEN.toString(), "")
                 selected = on
+                if (onEdit != null) customActions = listOf(CustomAccessibilityAction(editLabel) { onEdit(); true })
                 stateDescription = listOfNotNull(if (on) "✓" else null, unread).joinToString(", ")
             }
             .heightIn(min = 48.dp).padding(top = 4.dp, bottom = 2.dp),
@@ -195,7 +233,8 @@ private fun DockTab(item: DockItem, on: Boolean, style: TextStyle, showLabel: Bo
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Box(Modifier.size(40.dp, 28.dp), contentAlignment = Alignment.Center) {
-            Icon(item.icon, null, tint = if (on) c.text else c.muted, modifier = Modifier.size(24.dp))
+            if (item.appIcon != null) item.appIcon.invoke()
+            else Icon(item.icon, null, tint = if (on) c.text else c.muted, modifier = Modifier.size(24.dp))
             if (item.badge > 0) {
                 Box(
                     Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).heightIn(min = 18.dp).widthIn(min = 18.dp)

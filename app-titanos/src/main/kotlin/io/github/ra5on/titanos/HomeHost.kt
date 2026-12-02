@@ -114,7 +114,8 @@ internal fun dockIcon(key: String): ImageVector = when (key) {
         "mail" -> TitanIcons.mail
         "calendar", "planner" -> TitanIcons.cal
         "contacts", "users", "account" -> TitanIcons.user
-        "agent" -> TitanIcons.sparkle
+        "agent", "nod" -> TitanIcons.sparkle
+        "notes" -> TitanIcons.file
         "storage" -> TitanIcons.hdd
         "shares" -> TitanIcons.share
         "backup" -> TitanIcons.archive
@@ -129,7 +130,7 @@ internal fun dockIcon(key: String): ImageVector = when (key) {
 
 /** Alle möglichen Plätze im Dock: Start, Dateien, Fotos, Mitteilungen und die Programme, die das Konto öffnen darf. */
 @Composable
-internal fun dockChoices(programs: List<Program>): List<DockChoice> {
+internal fun dockChoices(programs: List<Program>, graph: AppGraph? = null): List<DockChoice> {
     val fixed = listOf(
         DockChoice(DOCK_HOME, stringResource(UiR.string.ui_nav_home), TitanIcons.home),
         DockChoice(DOCK_FILES, stringResource(UiR.string.ui_nav_files), TitanIcons.folder),
@@ -137,7 +138,11 @@ internal fun dockChoices(programs: List<Program>): List<DockChoice> {
         DockChoice(DOCK_NOTIFICATIONS, stringResource(UiR.string.ui_nav_notifications), TitanIcons.bell),
     )
     return fixed + programs.filter { it.id != "files" && it.id != "photos" }.map { p ->
-        DockChoice(programKey(p.id), programLabel(p.id), dockIcon(programKey(p.id)))
+        val app = p.ownedApp
+        val image: (@Composable () -> Unit)? = if (app != null && graph != null) {
+            { PhoneOwnAppIcon(graph, app, 28.dp) }
+        } else null
+        DockChoice(programKey(p.id), programLabel(p), dockIcon(programKey(p.id)), image)
     }
 }
 
@@ -147,7 +152,7 @@ internal fun HomeDockSettingsHost(graph: AppGraph, store: HomeLayoutStore, progr
     val context = LocalContext.current
     HomeDockSettingsPage(
         prefs = store.own,
-        choices = dockChoices(programs),
+        choices = dockChoices(programs, graph),
         onNas = store.onNas,
         onChange = { saveHome(context, graph, store, it) },
         onEdit = onEdit,

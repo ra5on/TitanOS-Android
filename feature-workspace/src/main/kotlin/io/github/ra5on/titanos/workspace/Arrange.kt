@@ -152,3 +152,25 @@ fun menuMove(shown: List<String>, key: String, before: String?): List<String> {
     if (at < 0) out += key else out.add(at, key)
     return out
 }
+
+/** Drag from the centre of a pinned item; crossing the edge only unpins it. */
+internal fun dockDragResult(
+    pinned: List<String>,
+    key: String,
+    centres: Map<String, Float>,
+    along: Float,
+    across: Float,
+    icon: Float,
+): List<String> {
+    val index = pinned.indexOf(key)
+    if (index < 0) return pinned
+    if (kotlin.math.abs(across) >= icon + 12f) return pinned - key
+    val current = centres[key] ?: return pinned
+    val target = current + along
+    return if (along >= 0f) {
+        moveItem(pinned, index, pinned.indexOfLast { (centres[it] ?: Float.POSITIVE_INFINITY) <= target }.coerceAtLeast(index))
+    } else {
+        val to = pinned.indexOfFirst { (centres[it] ?: Float.NEGATIVE_INFINITY) >= target }
+        moveItem(pinned, index, if (to < 0) index else to.coerceAtMost(index))
+    }
+}

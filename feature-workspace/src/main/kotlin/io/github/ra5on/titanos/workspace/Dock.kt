@@ -7,6 +7,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +59,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.ra5on.titanos.compute.t
-import io.github.ra5on.titanos.ui.components.AppIcon
 import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanIcons
 import kotlin.math.PI
@@ -81,6 +83,7 @@ internal fun BoxScope.DockBar(state: WorkspaceState) {
     if (!dock.show) return
     val wm = state.wm
     val pinned = dockPinned(prefs, state.known)
+    val latestPinned by rememberUpdatedState(pinned)
     val running = wm.windows.map { it.app }.distinct().filter { it !in pinned }
     val vertical = dock.position != "bottom"
     val density = LocalDensity.current
@@ -141,10 +144,38 @@ internal fun BoxScope.DockBar(state: WorkspaceState) {
                                 }
                             }
                         }
-                        .pointerInput(key) {
+                        .pointerInput(key, key in pinned, vertical, iconDp) {
+                            if (key !in latestPinned) return@pointerInput
+                            var movement = Offset.Zero
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    movement = Offset.Zero
+                                    state.editDock = true
+                                },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    movement += amount / density.density
+                                },
+                                onDragCancel = { state.editDock = false },
+                                onDragEnd = {
+                                    val along = if (vertical) movement.y else movement.x
+                                    val across = if (vertical) movement.x else movement.y
+                                    state.editDock = false
+                                    if (abs(along) < 6f && abs(across) < 6f) {
+                                        state.menu = DeskMenu(0f, 0f, DeskMenu.Kind.Icon, key, dock = true).placed(state, key)
+                                    } else {
+                                        val next = dockDragResult(latestPinned, key, centres, along, across, iconDp.toFloat())
+                                        if (next != latestPinned) state.setPinned(next)
+                                    }
+                                },
+                            )
+                        }
+                        .pointerInput(key, key in pinned) {
                             detectTapGestures(
-                                onLongPress = { state.menu = DeskMenu(0f, 0f, DeskMenu.Kind.Icon, key, dock = true).placed(state, key) },
-                                onTap = { dockClick(state, key) },
+                                onLongPress = if (key in latestPinned) null else ({
+                                    state.menu = DeskMenu(0f, 0f, DeskMenu.Kind.Icon, key, dock = true).placed(state, key)
+                                }),
+                                onTap = { if (state.menu == null) dockClick(state, key) },
                             )
                         }
                         // TalkBack und Tastatur (Tab, Enter) wie ein Knopf.
@@ -167,7 +198,7 @@ internal fun BoxScope.DockBar(state: WorkspaceState) {
                         .focusable(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (p != null && p.glyph.isNotEmpty()) AppIcon(p.glyph, p.gradient, iconDp.dp) else LetterIcon(p?.letter() ?: "?", p?.gradient ?: "blue", iconDp.dp)
+                    WorkspaceProgramIcon(state, p, iconDp.dp)
                 }
                 // Offene Fenster: ein Punkt darunter (bzw. daneben).
                 Box(Modifier.padding(2.dp).size(5.dp).clip(CircleShape).background(if (windows.isNotEmpty()) Titan.colors.text.copy(alpha = .85f) else Color.Transparent))

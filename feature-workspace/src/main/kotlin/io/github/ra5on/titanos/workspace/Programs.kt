@@ -12,7 +12,15 @@ import kotlinx.serialization.json.booleanOrNull
  * „docker:immich“, „webapp:tword“), Name, Symbol und Art (`system`,
  * `docker`, `webapp`, `android`).
  */
-data class Program(val key: String, val label: String, val glyph: String, val gradient: String, val kind: String)
+data class Program(
+    val key: String,
+    val label: String,
+    val glyph: String,
+    val gradient: String,
+    val kind: String,
+    val image: String = "",
+    val path: String? = null,
+)
 
 /** SYSTEM_APPS im Web (apps.ts): Kennung, Glyphe, Verlauf, nur Admins, Dienst, nur wenn eingeschaltet. */
 data class SystemApp(val id: String, val glyph: String, val gradient: String, val admin: Boolean, val service: String? = null, val optIn: Boolean = false)
@@ -23,6 +31,8 @@ val SYSTEM_APPS = listOf(
     SystemApp("appcenter", "store", "pink", true), SystemApp("backup", "backup", "green", true), SystemApp("nvr", "nvr", "red", true),
     SystemApp("mail", "mail", "blue", false, optIn = true), SystemApp("calendar", "calendar", "violet", false, optIn = true),
     SystemApp("contacts", "contacts", "green", false, optIn = true), SystemApp("agent", "agent", "ember", false, optIn = true),
+    SystemApp("notes", "notes", "yellow", false, optIn = true),
+    SystemApp("nod", "agent", "teal", false, optIn = true),
     SystemApp("monitor", "monitor", "dark", true), SystemApp("logs", "logs", "grey", true), SystemApp("planner", "planner", "teal", true),
     SystemApp("terminal", "terminal", "dark", true), SystemApp("users", "users", "blue", true), SystemApp("security", "shield", "green", true),
     SystemApp("account", "account", "grey", false), SystemApp("settings", "settings", "grey", false),
@@ -33,6 +43,9 @@ val ANDROID_APPS = listOf(
     SystemApp("photos", "photos", "pink", false),
     SystemApp("notifications", "bell", "orange", false),
 )
+
+private val APP_ID = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}")
+private val VERSION = Regex("[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,62}")
 
 private val LETTER_GRADIENTS = listOf("blue", "violet", "teal", "green", "orange", "pink", "red", "yellow")
 
@@ -61,7 +74,7 @@ private fun JsonObject.b(key: String): Boolean = (this[key] as? JsonPrimitive)?.
  * Docker-Apps (`/apps/mine`), Web-Apps (`/webapps`). [label] holt den Namen
  * eines Systemprogramms (`desktop.app.<id>`).
  */
-suspend fun loadPrograms(access: ComputeAccess, role: String, label: (String) -> String): List<Program> {
+suspend fun loadPrograms(access: ComputeAccess, role: String, label: (String) -> String, directNas: Boolean = true): List<Program> {
     val services = HashMap<String, Boolean>()
     runCatching { access.tree("GET", "/services/state") as? JsonObject }.getOrNull()?.forEach { (k, v) ->
         // Docker und VMs kommen als Objekt mit „enabled“, die übrigen als Wahrheitswert.
@@ -69,15 +82,22 @@ suspend fun loadPrograms(access: ComputeAccess, role: String, label: (String) ->
         on?.let { services[k] = it }
     }
     runCatching { access.tree("GET", "/mail/access") as? JsonObject }.getOrNull()?.let { services["mail"] = it.b("enabled") }
+    services["nod"] = directNas && (runCatching { access.tree("GET", "/nod/mine") }.getOrNull() as? JsonObject)?.get("nod") is JsonObject
     val out = allowedApps(role, services).map { Program("app:" + it.id, label(it.id), it.glyph, it.gradient, "system") }.toMutableList()
     runCatching { access.tree("GET", "/apps/mine") }.getOrNull().list("apps").let { mine ->
-        out += mine.filter { it.s("app").isNotEmpty() }
-            .map { m -> Program("docker:" + m.s("app"), m.s("title").ifEmpty { m.s("app") }, "", "blue", "docker") }
+        out += mine.filter { APP_ID.matches(it.s("app")) && it.s("stream") != "nod" && (it.s("webui").isNotEmpty() || it.s("url").isNotEmpty()) }
+            .map { m -> Program("docker:" + m.s("app"), m.s("title").ifEmpty { m.s("app") }, "", "blue", "docker", image = m.s("icon")) }
             .sortedBy { it.label.lowercase() }
     }
-    runCatching { access.tree("GET", "/webapps") }.getOrNull().list("apps").let { apps ->
-        out += apps.filter { it.b("installed") && it.s("state") == "ready" && it.s("url").isNotEmpty() }
-            .map { w -> Program("webapp:" + w.s("id"), w.s("name").ifEmpty { w.s("id") }, "", letterGradient(w.s("id")), "webapp") }
+    if (directNas) runCatching { access.tree("GET", "/webapps") }.getOrNull().list("apps").let { apps ->
+        out += apps.mapNotNull { w ->
+            val id = w.s("id")
+            val version = w.s("version")
+            val path = "/webapps/$id/$version/"
+            if (!w.b("installed") || w.s("state") != "ready" || !APP_ID.matches(id) ||
+                !VERSION.matches(version) || w.s("url") != path) null
+            else Program("webapp:$id", w.s("name").ifEmpty { id }, "", letterGradient(id), "webapp", image = w.s("icon"), path = path)
+        }
     }
     return out
 }

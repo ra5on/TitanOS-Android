@@ -18,7 +18,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Ein Programm im Raster (Entwurf 10); welche erscheinen, entscheidet [visiblePrograms] wie appAllowed() im Web. */
-data class Program(val id: String, val glyph: String, val gradient: String)
+data class Program(val id: String, val glyph: String, val gradient: String, val ownedApp: OwnedApp? = null)
 
 val ALL_PROGRAMS = listOf(
     Program("shares", "shares", "yellow"),
@@ -29,6 +29,8 @@ val ALL_PROGRAMS = listOf(
     Program("mail", "mail", "blue"),
     Program("calendar", "calendar", "violet"),
     Program("contacts", "contacts", "green"),
+    Program("notes", "notes", "yellow"),
+    Program("nod", "agent", "teal"),
     // KI-Agent in der TitanOS-App wie im Web (nur, wenn das NAS ihn anbietet).
     Program("agent", "agent", "ember"),
     Program("backup", "backup", "green"),
@@ -54,7 +56,7 @@ val ALL_PROGRAMS = listOf(
 fun visiblePrograms(role: String, services: Map<String, Boolean>): List<Program> {
     val admin = role == "owner" || role == "admin"
     val adminOnly = setOf("shares", "storage", "docker", "vms", "lxc", "backup", "terminal", "users", "security")
-    val optIn = setOf("mail", "calendar", "contacts", "agent")
+    val optIn = setOf("mail", "calendar", "contacts", "agent", "notes", "nod")
     val service = mapOf("docker" to "docker", "vms" to "vms", "lxc" to "lxc")
     return ALL_PROGRAMS.filter { p ->
         when {
@@ -111,6 +113,8 @@ class HomeModel(
     private val role: () -> String,
     hostname: String,
     /** Listen für die Widgets „docker“ und „vms“ (über die App, sie kennt die Rechenprogramme); null: keine. */
+    private val directNas: Boolean = true,
+    private val ownApps: (suspend () -> List<OwnedApp>)? = null,
     private val lists: (suspend (String) -> List<WidgetItem>?)? = null,
 ) : ViewModel() {
     /** Welche Widgets gerade auf dem Startbildschirm stehen; nur deren Daten werden geholt. */
@@ -142,6 +146,8 @@ class HomeModel(
         try {
             val system = viewModelScope.async { api.system() }
             val services = viewModelScope.async { runCatching { api.services() }.getOrDefault(emptyMap()) }
+            val nod = viewModelScope.async { directNas && api.hasNod() }
+            val own = viewModelScope.async { ownApps?.invoke().orEmpty() }
             val storage = viewModelScope.async {
                 try {
                     api.storage().volumes
@@ -159,7 +165,8 @@ class HomeModel(
                 hostname = s.hostname.ifBlank { state.hostname },
                 uptimeSeconds = s.uptimeSeconds,
                 volumes = storage.await(),
-                programs = visiblePrograms(role(), services.await()),
+                programs = visiblePrograms(role(), services.await() + ("nod" to nod.await())) +
+                    own.await().map { Program(it.key, if (it.docker) "docker" else "store", if (it.docker) "blue" else "teal", it) },
                 loading = false,
                 problem = null,
             )
@@ -169,6 +176,7 @@ class HomeModel(
             val cert = e.certificateChange() != null
             state = state.copy(
                 loading = false,
+                programs = state.programs.filter { it.ownedApp == null },
                 problem = when {
                     cert -> HomeProblem.Certificate
                     e is SessionLockedException -> HomeProblem.Locked

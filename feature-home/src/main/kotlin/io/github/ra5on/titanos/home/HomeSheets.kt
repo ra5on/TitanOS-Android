@@ -70,7 +70,7 @@ internal fun BoxScope.ItemSheet(
     val title = when {
         isFolder -> folders.firstOrNull { "folder:" + it.id == key }?.name.orEmpty()
         widget != null -> stringResource(widgetTitleRes(widget.kind))
-        else -> byKey[key]?.let { programLabel(it.id) }.orEmpty()
+        else -> byKey[key]?.let { programLabel(it) }.orEmpty()
     }
     val folderName = stringResource(R.string.home_folder_default)
     fun apply(next: PhonePrefs) {
@@ -143,9 +143,9 @@ internal fun BoxScope.ItemSheet(
                     for (other in pages.flatten().filterNotNull().filter { it != key && byKey[it] != null }) {
                         val p = byKey[other] ?: continue
                         ListRow(
-                            stringResource(R.string.home_folder_with, programLabel(p.id)),
+                            stringResource(R.string.home_folder_with, programLabel(p)),
                             modifier = Modifier.padding(start = 24.dp),
-                            icon = { AppIcon(p.glyph, p.gradient, 30.dp) },
+                            icon = { ProgramIcon(p, 30.dp) },
                             divider = true,
                             onClick = { apply(combine(draft, key, other, folderName, newId("f"))) },
                         )
@@ -198,8 +198,8 @@ internal fun BoxScope.FolderSheet(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        AppIcon(p.glyph, p.gradient, 52.dp)
-                        io.github.ra5on.titanos.ui.HyphenText(programLabel(p.id), TitanType.appLabel, c.text, textAlign = TextAlign.Center)
+                        ProgramIcon(p, 52.dp)
+                        io.github.ra5on.titanos.ui.HyphenText(programLabel(p), TitanType.appLabel, c.text, textAlign = TextAlign.Center)
                         if (editing) {
                             SmallButton(stringResource(R.string.home_folder_take_out), { onChange { outOfFolder(it, key, folder.id) } })
                         }
@@ -274,10 +274,10 @@ internal fun BoxScope.AddSheet(
             } else {
                 Card(background = c.bg) {
                     off.forEachIndexed { i, p ->
-                        val label = programLabel(p.id)
+                        val label = programLabel(p)
                         ListRow(
                             label,
-                            icon = { AppIcon(p.glyph, p.gradient, 40.dp) },
+                            icon = { ProgramIcon(p, 40.dp) },
                             right = {
                                 val addLabel = stringResource(R.string.home_add_named, label)
                                 SmallButton(stringResource(R.string.home_add_do), {

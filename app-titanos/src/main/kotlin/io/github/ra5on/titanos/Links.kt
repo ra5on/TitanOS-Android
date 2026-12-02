@@ -42,6 +42,7 @@ private fun normalize(path: String): String {
     return when (first) {
         "backups" -> "/settings/backups$rest"
         "logs" -> "/tools/logs$rest"
+        "notizen" -> "/notes$rest"
         "apps" -> "/docker/catalog"
         else -> path
     }

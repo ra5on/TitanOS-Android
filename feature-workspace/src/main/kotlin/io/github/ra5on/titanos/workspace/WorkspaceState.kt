@@ -29,6 +29,7 @@ class WorkspaceState(
     val user: String,
     private val roleOf: () -> String,
     val scope: CoroutineScope,
+    val directNas: Boolean = true,
 ) {
     val store = DesktopStore(access ?: ComputeAccess(emptyList(), null), settings, scope, user)
     val wm = Wm()

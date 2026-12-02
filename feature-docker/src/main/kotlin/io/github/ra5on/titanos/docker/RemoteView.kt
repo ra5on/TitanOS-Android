@@ -358,7 +358,7 @@ internal fun domCode(keyCode: Int): String? = when (keyCode) {
 /** Die Fernansicht als Seite der Docker-App: Bild, Leiste mit Tastatur, Zwischenablage, Ton, Neu verbinden. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RemoteViewPage(access: ComputeAccess, app: String, onClose: () -> Unit) {
+fun RemoteViewPage(access: ComputeAccess, app: String, onClose: () -> Unit) {
     val ui = LocalComputeUi.current
     val context = LocalContext.current
     val density = LocalDensity.current

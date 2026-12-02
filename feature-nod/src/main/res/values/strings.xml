@@ -1,0 +1,21 @@
+<resources>
+    <string name="nod_title">Nod</string>
+    <string name="nod_name">Dein persönlicher Nod</string>
+    <string name="nod_back">Zurück</string>
+    <string name="nod_checking">Nod-Status wird geladen …</string>
+    <string name="nod_unassigned">Für dieses Konto ist kein Nod eingerichtet. Du findest die Freigabe in TitanOS unter Benutzerverwaltung → Konto → Programme → Eigener Nod.</string>
+    <string name="nod_ready">Dein Nod ist bereit. Öffne ihn über den HTTPS-Namen deines NAS.</string>
+    <string name="nod_open">Nod öffnen</string>
+    <string name="nod_browser">Im Browser öffnen</string>
+    <string name="nod_refresh">Status erneut prüfen</string>
+    <string name="nod_starting">Nod wird gerade eingerichtet oder neu gestartet. Prüfe den Status gleich noch einmal.</string>
+    <string name="nod_stopped">Nod läuft derzeit nicht. Prüfe seinen Status in der Benutzerverwaltung auf dem NAS.</string>
+    <string name="nod_address">Das NAS hat derzeit keinen erreichbaren HTTPS-Namen für Nod. Prüfe den App-Proxy und die Namensauflösung deines NAS.</string>
+    <string name="nod_unsupported">Dieses NAS stellt Nod noch nicht bereit. Nod benötigt TitanOS 1.71 oder neuer.</string>
+    <string name="nod_forbidden">Die aktuelle TitanOS-Sitzung darf Nod nicht öffnen. Prüfe, ob dein Konto und die Sitzung freigeschaltet sind.</string>
+    <string name="nod_load_error">Nod konnte nicht geladen werden. Prüfe die Verbindung zum NAS und versuche es erneut.</string>
+    <string name="nod_tls">Das HTTPS-Zertifikat von Nod wird hier nicht als vertrauenswürdig erkannt. Öffne Nod in einem Browser, der der TitanOS-Zertifizierungsstelle vertraut, und melde dich dort bei TitanOS an.</string>
+    <string name="nod_unreachable">Der HTTPS-Name von Nod ist in diesem Netz nicht erreichbar. Verbinde dich mit dem Heimnetz oder prüfe die Verbindung zum NAS.</string>
+    <string name="nod_pass_denied">Der Zugang zu Nod ist abgelaufen oder wurde abgelehnt. Öffne Nod erneut, um einen neuen Zugang zu erhalten.</string>
+    <string name="nod_no_browser">Auf diesem Gerät ist kein Browser verfügbar.</string>
+</resources>
