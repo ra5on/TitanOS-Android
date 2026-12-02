@@ -8,6 +8,15 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = "VendoredAndroidSvg"
+                    url = uri("third-party/maven")
+                }
+            }
+            filter { includeModule("com.caverock", "androidsvg-aar") }
+        }
         google()
         mavenCentral()
     }
