@@ -28,6 +28,8 @@ object TitanIcons {
     val back: ImageVector by lazy { line("back", "m15 6-6 6 6 6") }
     val chev: ImageVector by lazy { line("chev", "m9 6 6 6-6 6") }
     val down: ImageVector by lazy { line("down", "m6 9 6 6 6-6") }
+    val up: ImageVector by lazy { line("up", "M12 20V4M5 11l7-7 7 7") }
+    val keyboard: ImageVector by lazy { line("keyboard", "M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8") }
     val plus: ImageVector by lazy { line("plus", "M12 5v14M5 12h14") }
     val search: ImageVector by lazy { line("search", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4.2-4.2") }
     val bell: ImageVector by lazy { line("bell", "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15ZM10 20a2 2 0 0 0 4 0") }

@@ -52,4 +52,6 @@
     <string name="vms_sha_invalid">64 hexadecimal characters (0–9, a–f).</string>
     <string name="vms_resize_rejected">The guest rejected the resolution. The display is scaled to fit.</string>
     <string name="vms_pad_help">Tap to click. Use two fingers to scroll or right-click. Double-tap and hold to drag.</string>
+    <string name="vm_preview_back">Back to overview</string>
+    <string name="vm_preview_tools">Special keys</string>
 </resources>

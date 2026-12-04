@@ -321,7 +321,8 @@ class MobileConsoleTest {
         ui.waitUntil(5000) { fixture.pointers.any { it[1].toInt() == 1 } && fixture.pointers.last()[1].toInt() == 0 }
         val click = fixture.pointers.first { it[1].toInt() == 1 }
         org.junit.Assert.assertTrue(((click[2].toInt() and 255) * 256 + (click[3].toInt() and 255)) > 160)
-        ui.onNodeWithText("Tastatur").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Tastatur").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Sondertasten").performClick()
         ui.onNode(hasClickAction() and hasText("Trackpad")).performClick()
         pad.assertDoesNotExist()
         ui.onNodeWithText("Direkt").performClick()

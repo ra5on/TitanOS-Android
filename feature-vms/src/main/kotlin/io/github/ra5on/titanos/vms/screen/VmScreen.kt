@@ -12,6 +12,12 @@ import android.provider.MediaStore
 import android.view.KeyEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.sp
+import io.github.ra5on.titanos.ui.components.IconButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -214,7 +220,7 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
             val window = context.findActivity()?.window
             val controller = window?.let { WindowCompat.getInsetsController(it, view) }
             controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller?.hide(WindowInsetsCompat.Type.systemBars())
+            controller?.hide(WindowInsetsCompat.Type.navigationBars())
             onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
         }
     }
@@ -300,6 +306,13 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
         else -> min(box.width.toFloat() / fw, box.height.toFloat() / fh)
     }
     fun scaleNow() = baseScale() * zoom
+    // Preserve the guest coordinate across all intermediate IME animation frames.
+    var anchor by remember(vm.name) { mutableStateOf<Offset?>(null) }
+    fun position(next: Offset) {
+        pan = next
+        anchor = if (zoom > 1f && scaleNow() > 0f)
+            (next + Offset(box.width / 2f, box.height / 2f)) / scaleNow() else null
+    }
     fun origin(): Offset {
         val sc = scaleNow()
         val cw = fw * sc
@@ -338,7 +351,7 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
             if (sy - py > box.height - margin) py = sy - box.height + margin
             py = py.coerceIn(0f, ch - box.height)
         }
-        pan = Offset(px, py)
+        position(Offset(px, py))
     }
 
     val currentPointer by rememberUpdatedState(pointer)
@@ -354,14 +367,37 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
     }
     val screenBg = Color(0xFF0B0F14)
 
+    val base = if (Titan.colors.dark) Color(0xFF101621) else Color(0xFFF9FAFD)
+    val surface = if (Titan.colors.dark) Color(0xFF1C2635) else Color(0xFFEAF0F8)
+    fun toggleZoom(point: Offset) {
+        if (zoom > 1.01f) { zoom = 1f; position(Offset.Zero); return }
+        val (x, y) = toFb(point)
+        zoom = 2.5f
+        position(Offset(x * scaleNow() - box.width / 2f, y * scaleNow() - box.height / 2f))
+    }
     var more by remember { mutableStateOf(false) }
     val toolbar: @Composable () -> Unit = {
+        if (full) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            IconButton(TitanIcons.back, s(R.string.vm_preview_back), onFull)
+            Box(Modifier.size(7.dp).background(if (phase == ScreenPhase.Connected) Color(0xFF49DBA4) else Titan.colors.muted, RoundedCornerShape(8.dp)))
+            Text(vm.label, Modifier.weight(1f).horizontalScroll(rememberScrollState()), color = Titan.colors.text, style = TitanType.rowTitle)
+            if (phase == ScreenPhase.Connected) Row(
+                Modifier.padding(end = 8.dp).clip(RoundedCornerShape(20.dp)).background(surface)
+                    .clickable { toggleZoom(Offset(box.width / 2f, box.height / 2f)) }
+                    .padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(TitanIcons.search, s(R.string.vms_touch_zoom_hint), Modifier.size(16.dp), tint = Titan.colors.accent)
+                Text(java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(zoom) + "×",
+                    color = Titan.colors.text, fontSize = 14.sp)
+            }
+        }
         if (!full || more) Toolbar(
             vm = vm,
             shownMode = shownMode,
             resizable = resizable,
             connected = phase == ScreenPhase.Connected,
-            onMode = { fit = false; mode = it; prefs.mode = it; zoom = 1f; pan = Offset.Zero },
+            onMode = { fit = false; mode = it; prefs.mode = it; zoom = 1f; position(Offset.Zero) },
             onCombo = { session.rfb?.keys(it) },
             onPaste = { pasting = true },
             onType = { typing = true },
@@ -460,12 +496,12 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
                                 val o = origin()
                                 val fx = (centroid.x - o.x) / oldScale
                                 val fy = (centroid.y - o.y) / oldScale
-                                pan = Offset((fx * newScale - centroid.x).coerceAtLeast(0f), (fy * newScale - centroid.y).coerceAtLeast(0f))
+                                position(Offset((fx * newScale - centroid.x).coerceAtLeast(0f), (fy * newScale - centroid.y).coerceAtLeast(0f)))
                             } else if (twoMoved > 10 * density.density) {
                                 gesture = "scroll"
                                 val bigger = fw * scaleNow() > box.width + 1 || fh * scaleNow() > box.height + 1
                                 if (bigger && !pad) {
-                                    pan = Offset(pan.x - delta.x, pan.y - delta.y)
+                                    position(Offset(pan.x - delta.x, pan.y - delta.y))
                                 } else if (rfb != null) {
                                     wheelAcc += delta
                                     val step = 30 * density.density
@@ -541,19 +577,42 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
         }
     val pad: @Composable () -> Unit = {
         val hint = s(R.string.vms_pad_help)
-        Box(Modifier.fillMaxSize().padding(8.dp).clip(RoundedCornerShape(18.dp))
-            .background(Titan.colors.surface).semantics { contentDescription = hint }.then(touch(true)),
+        val dots = Titan.colors.muted
+        val store = remember { context.getSharedPreferences("vm-gestures", 0) }
+        var explain by remember { mutableStateOf(!store.getBoolean("seen", false)) }
+        LaunchedEffect(explain) {
+            if (explain) { store.edit().putBoolean("seen", true).apply(); kotlinx.coroutines.delay(5500); explain = false }
+        }
+        Box(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, bottom = 12.dp).clip(RoundedCornerShape(22.dp))
+            .background(surface).semantics { contentDescription = hint }.then(touch(true)),
             contentAlignment = Alignment.Center) {
-            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(t("vms.touch.trackpad"), style = TitanType.body, color = Titan.colors.text)
-                Text(hint, style = TitanType.small, color = Titan.colors.muted)
+            if (explain) Text(hint, Modifier.padding(20.dp), style = TitanType.small, color = dots)
+            else Canvas(Modifier.size(28.dp)) {
+                for (x in -1..1) for (y in -1..1) drawCircle(dots.copy(alpha = .55f), 1.6.dp.toPx(),
+                    center + Offset(x * 9.dp.toPx(), y * 9.dp.toPx()))
             }
+        }
+    }
+    val viewGestures = Modifier.pointerInput(session, box, fw, fh, shownMode) {
+        detectTapGestures(onDoubleTap = ::toggleZoom, onTap = {
+            val (x, y) = toFb(it)
+            cursorAt = Offset(x.toFloat(), y.toFloat())
+            session.rfb?.click(x, y, 0)
+        })
+    }.pointerInput(session, box, fw, fh, shownMode) {
+        detectTransformGestures { center, drag, change, _ ->
+            val pos = (center - origin()) / scaleNow()
+            zoom = (zoom * change).coerceIn(1f, 5f)
+            position(pos * scaleNow() - center - drag)
         }
     }
     val screen: @Composable () -> Unit = {
         Box(
             Modifier.fillMaxSize().clip(RoundedCornerShape(if (full) 0.dp else 10.dp)).background(screenBg)
-                .onSizeChanged { box = it }
+                .onSizeChanged {
+                    box = it
+                    anchor?.let { point -> pan = point * scaleNow() - Offset(it.width / 2f, it.height / 2f) }
+                }
                 .semantics {
                     contentDescription = label
                     stateDescription = phaseText
@@ -594,7 +653,7 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
                         }
                     }
                 }
-                .then(touch(false)),
+                .then(if (full && pointer == PointerMode.Trackpad) viewGestures else touch(false)),
         ) {
             val frame = session.frame
             Canvas(Modifier.fillMaxSize()) {
@@ -651,7 +710,23 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
     }
     val keys: @Composable () -> Unit = {
         if ((keyBar || full) && phase == ScreenPhase.Connected) {
-            KeyBar(
+            if (full) Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.background(surface, RoundedCornerShape(15.dp))) {
+                    IconButton(TitanIcons.keyboard, t("vms.touch.keyboard"), { if (keyboardOpen) hideKeyboard() else showKeyboard() }, tint = Titan.colors.accent)
+                }
+                for ((title, sym, direction) in listOf(
+                    Triple("←", Keysyms.LEFT, "left"), Triple("↑", Keysyms.UP, "up"),
+                    Triple("↓", Keysyms.DOWN, "down"), Triple("→", Keysyms.RIGHT, "right"))) {
+                    val description = t("vms.touch." + direction)
+                    Box(Modifier.weight(1f).height(46.dp).clickable { press(sym) }
+                        .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+                        Text(title, fontSize = 23.sp, color = Titan.colors.text)
+                    }
+                }
+                IconButton(if (more) TitanIcons.x else TitanIcons.more, s(R.string.vm_preview_tools), { more = !more })
+            }
+            if (!full || more) KeyBar(
                 keyboardOpen = keyboardOpen,
                 onKeyboard = { if (keyboardOpen) hideKeyboard() else showKeyboard() },
                 mods = mods,
@@ -665,7 +740,7 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
                 pointer = pointer,
                 onPointer = { pointer = it; prefs.pointer = it },
                 zoomed = zoom > 1.01f,
-                onZoomReset = { zoom = 1f; pan = Offset.Zero },
+                onZoomReset = { zoom = 1f; position(Offset.Zero) },
                 compact = full,
                 onMore = { more = !more },
             )
@@ -690,7 +765,7 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
                 if (split) Box(Modifier.fillMaxWidth().heightIn(min = 180.dp)) { pad() }
             }
         },
-        modifier = Modifier.fillMaxSize().imePadding(),
+        modifier = Modifier.fillMaxSize().then(if (full) Modifier.background(base).safeDrawingPadding() else Modifier).imePadding(),
         book = false,
     ) { a, _ ->
         Column(Modifier.fillMaxSize()) {
@@ -702,9 +777,9 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
                 }
                 keys()
             } else {
-                Box(Modifier.weight(if (split) 0.60f else 1f).fillMaxWidth()) { a() }
+                Box(Modifier.weight(1f).fillMaxWidth()) { a() }
                 keys()
-                if (split) Box(Modifier.weight(0.40f).fillMaxWidth()) { pad() }
+                if (split) Box(Modifier.height((config.screenHeightDp * .34f).coerceIn(150f, 320f).dp).fillMaxWidth()) { pad() }
             }
         }
     }

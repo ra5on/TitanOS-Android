@@ -52,4 +52,6 @@
     <string name="vms_sha_invalid">64 Hexadezimalzeichen (0–9, a–f).</string>
     <string name="vms_resize_rejected">Der Gast hat die Auflösung abgelehnt. Das Bild wird eingepasst.</string>
     <string name="vms_pad_help">Tippen klickt. Zwei Finger scrollen oder öffnen das Kontextmenü. Zum Ziehen zweimal tippen und halten.</string>
+    <string name="vm_preview_back">Zur Übersicht</string>
+    <string name="vm_preview_tools">Sondertasten</string>
 </resources>

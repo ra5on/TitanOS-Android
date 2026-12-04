@@ -169,6 +169,7 @@ fun ProgramShell(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     pageTitle: String? = null,
+    ownHeader: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -178,7 +179,7 @@ fun ProgramShell(
     val back = stringResource(UiR.string.ui_back)
     CompositionLocalProvider(LocalComputeUi provides ui) {
         Box(Modifier.fillMaxSize().background(Titan.colors.bg).statusBarsPadding()) {
-            if (width.sidebar && sections.size > 1) {
+            if (ownHeader) content() else if (width.sidebar && sections.size > 1) {
                 Row(Modifier.fillMaxSize()) {
                     SideBar(title, glyph, gradient, sections, selected, onSelect, onBack, back)
                     Box(Modifier.fillMaxHeight().width(1.dp).background(Titan.colors.border))

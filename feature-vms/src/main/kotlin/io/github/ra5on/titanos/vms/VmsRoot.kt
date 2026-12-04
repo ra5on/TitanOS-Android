@@ -118,7 +118,7 @@ internal fun VmsProgram(env: ComputeEnv, state: VmsState, onBack: () -> Unit, in
     if ((fullScreen || (phone && section == "machines" && state.detailOpen && state.tab == VmTab.Screen)) && current != null && current.running) {
         val close = { fullScreen = false; state.tabChosen = VmTab.Overview }
         BackHandler(onBack = close)
-        ProgramShell(current.label, "vm", "violet", emptyList(), "", {}, close) {
+        ProgramShell(current.label, "vm", "violet", emptyList(), "", {}, close, ownHeader = true) {
             VmScreenTab(env, state, current, full = true, onFull = close, preset = preload?.screen)
         }
         return
