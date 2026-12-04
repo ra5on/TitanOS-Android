@@ -52,7 +52,7 @@ class PersonalEntryTest {
             }
             ui.waitUntil(15_000) { ui.onAllNodesWithText(question).fetchSemanticsNodes().isNotEmpty() }
             assertTrue(sent.none { it.method == "POST" })
-            ui.onNodeWithText("Senden").performClick()
+            ui.onNodeWithContentDescription("Senden").performClick()
             ui.waitUntil(15_000) { ui.onAllNodesWithText("Das sind 42.").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("Das sind 42.").assertIsDisplayed()
             val post = sent.single { it.url.encodedPath.endsWith("/jobs") }

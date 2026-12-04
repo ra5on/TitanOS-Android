@@ -8,6 +8,7 @@ import okhttp3.Request
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.util.UUID
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /** The public OpenAPI catalog omits browser/session-only routes. Absence there
  * is not a denial. Use the release boundary and verify the actual state route. */
@@ -19,6 +20,10 @@ fun usesPersonalAgent(version: String): Boolean? {
 }
 
 enum class PersonalRoute(val method: String, val path: String) {
+    Approvals("GET", "approvals"),
+    Decision("POST", "approvals/{id}/{action}"),
+    Halt("POST", "kill"),
+    Resume("POST", "kill/resume"),
     Attachment("POST", "attachments"),
     State("GET", "state"),
     Ask("POST", "jobs"),
@@ -65,6 +70,16 @@ data class AgentJob(
 }
 
 @Serializable
+data class AgentApproval(
+    val id: String, val jobId: String, val state: String, val taskTitle: String = "",
+    val title: String = "", val expires: String = "", val sensitive: Boolean = false,
+    val waits: List<String>? = null, val halted: Boolean = false, val job: AgentJob? = null,
+) {
+    fun canApprove() = state == "pending" && !halted && waits.isNullOrEmpty() && job?.id == jobId &&
+        job.approvable && runCatching { java.time.Instant.parse(expires).isAfter(java.time.Instant.now()) }.getOrDefault(false)
+}
+
+@Serializable
 data class PersonalState(
     val chats: List<AgentConversation> = emptyList(),
     val jobs: List<AgentJob> = emptyList(),
@@ -76,6 +91,8 @@ class PersonalAgent(private val nas: NasConnection) {
     private val json = Json(TitanJson) { coerceInputValues = true }
     // Bound discovery caching so a NAS upgrade cannot strand a long-lived client on old routes.
     @Volatile private var personal: Pair<Long, Boolean>? = null
+    @Volatile var supportsAutonomy = false
+        private set
     var onSubmitted: (AgentJob) -> Unit = {}
 
     suspend fun supported(): Boolean {
@@ -85,6 +102,9 @@ class PersonalAgent(private val nas: NasConnection) {
             ""
         }
         val current = usesPersonalAgent(version) ?: discover()
+        val parts = version.removePrefix("v").split('.', '-', '+')
+        val major = parts.firstOrNull()?.toIntOrNull() ?: 0
+        supportsAutonomy = major > 1 || (major == 1 && (parts.getOrNull(1)?.toIntOrNull() ?: 0) >= 83)
         personal = System.nanoTime() to current
         return current
     }
@@ -106,10 +126,44 @@ class PersonalAgent(private val nas: NasConnection) {
         }
     }
 
+    fun workspaceKey(user: String): String = UUID.nameUUIDFromBytes(
+        (nas.endpoints.first().base.toString() + "|" + user).encodeToByteArray()
+    ).toString()
+
+    suspend fun workspaceUser() = requireNotNull(TitanApi(nas).publicSession().user)
+
+    class Reply(val status: Int, val headers: Map<String, String>, val bytes: ByteArray)
+
+    suspend fun workspaceRequest(method: String, path: String, mime: String, bytes: ByteArray,
+        record: Boolean, play: Boolean): Reply = withContext(Dispatchers.IO) {
+        require(AgentRoutes.allows(method, path))
+        val limit = 20L * 1024 * 1024
+        require(bytes.size <= limit && mime in setOf("", "application/json", "application/pdf", "audio/wav"))
+        val body = if (method == "GET" || method == "DELETE" && bytes.isEmpty()) null
+            else bytes.toRequestBody(mime.ifBlank { "application/json" }.toMediaType())
+        nas.execute { base ->
+            Request.Builder().url(requireNotNull(base.resolve(path))).method(method, body).apply {
+                if (record && path.substringBefore('?').endsWith("/voice")) header("X-TitanOS-Use-Recording", "yes")
+                if (play && path.substringBefore('?').endsWith("/speech")) header("X-TitanOS-Play-Reply", "yes")
+            }.build()
+        }.use { response ->
+            require(!response.isRedirect && !response.body.source().request(limit + 1))
+            val data = response.body.bytes()
+            val headers = listOf("Content-Type", "Retry-After", "Content-Disposition").mapNotNull { key ->
+                response.header(key)?.let { key to it }
+            }.toMap()
+            if (response.isSuccessful && method == "POST" && path == "/api/v1/personal-agent/jobs") {
+                runCatching { json.decodeFromString<AgentJob>(data.decodeToString()) }.getOrNull()?.let(onSubmitted)
+            }
+            Reply(response.code, headers, data)
+        }
+    }
+
     suspend fun call(route: PersonalRoute, body: JsonObject = JsonObject(emptyMap()), id: String = "", action: String = ""): JsonElement =
         withContext(Dispatchers.IO) {
             nas.execute { base ->
                 val url = base.newBuilder().encodedPath("/api/v1/personal-agent/").apply {
+                    if (route == PersonalRoute.Approvals) addQueryParameter("state", "pending")
                     for (part in route.path.split('/')) {
                         val segment = when (part) { "{id}" -> id; "{action}" -> action; else -> part }
                         require(segment.isNotBlank() && segment != "." && segment != ".." && '/' !in segment && '\\' !in segment)
@@ -123,6 +177,17 @@ class PersonalAgent(private val nas: NasConnection) {
                 if (text.isBlank()) JsonNull else json.parseToJsonElement(text)
             }
         }
+
+    suspend fun approvals(): List<AgentApproval> =
+        if (supportsAutonomy) json.decodeFromJsonElement(call(PersonalRoute.Approvals)) else emptyList()
+
+    suspend fun decide(card: AgentApproval, approve: Boolean, reason: String) {
+        require(supportsAutonomy && card.state == "pending" && (!approve || card.canApprove()))
+        call(PersonalRoute.Decision, buildJsonObject {
+            if (approve) put("token", requireNotNull(card.job).token)
+            else put("reason", reason)
+        }, card.id, if (approve) "approve" else "reject")
+    }
 
     suspend fun state(): PersonalState = json.decodeFromJsonElement(call(PersonalRoute.State))
     suspend fun job(id: String): AgentJob = json.decodeFromJsonElement(call(PersonalRoute.Job, id = id))

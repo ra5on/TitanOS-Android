@@ -1,0 +1,4 @@
+
+# Preserve whitespace inside generated JavaScript template strings.
+feature-agent/src/main/assets/agent183/agent.js -diff linguist-generated=true
+feature-agent/src/main/assets/agent183/agent.css -diff linguist-generated=true

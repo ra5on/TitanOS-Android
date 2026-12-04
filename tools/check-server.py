@@ -18,6 +18,9 @@ if len(sys.argv) > 2:
 
 personal = re.findall(r'\("(' + methods + r')", "([^"]+)"\)', (net / "PersonalAgent.kt").read_text().split("@Serializable")[0])
 assert len(personal) >= 16
+# The optional personal-agent calls were introduced together in 1.83.
+if not (server / "personal_approvals.go").exists():
+    personal = [(m, p) for m, p in personal if p.split("/")[0] not in {"approvals", "kill"}]
 required = {(method, "personal-agent/" + path) for method, path in personal}
 required.update((verb.upper(), path.replace("$id", "{id}"))
                 for verb, path in re.findall(r'\b(get|post)(?:<[^>]+>)?\("([^"]+)"', (net / "TitanApi.kt").read_text()))
@@ -28,6 +31,10 @@ required.update(watch)
 required.update({("GET", "openapi.json"), ("GET", "notifications"), ("POST", "notifications/read"),
                  ("POST", "notifications/dismiss"), ("POST", "apps/{app}/window"), ("GET", "certs/{file}")})
 allowed = set(re.findall(r'"(' + methods + r') /api/v1/([^"]+)":\s*true', (server / "appwatch_rights.go").read_text()))
+if (server / "personal_approvals.go").exists():
+    bridge = set(re.findall(r'^(' + methods + r') /api/v1/(.+)$', (net / "AgentRoutes.kt").read_text(), re.M))
+    assert len([p for _, p in bridge if p.startswith("personal-agent/")]) >= 76
+    required.update(bridge)
 missing = required - routes | (watch - allowed)
 if missing:
     sys.exit("Missing TitanOS methods: " + repr(sorted(missing)))

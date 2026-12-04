@@ -324,6 +324,7 @@ internal fun AgentWindow(graph: AppGraph, href: String = "", onClose: (() -> Uni
     val model = remember(pairing) { graph.agentModel() } ?: return
     var open by remember(href) { mutableStateOf(if (href.contains("chat=")) href.substringAfter("chat=").substringBefore('&') else null) }
     io.github.ra5on.titanos.agent.app.AgentEntry(model.api.personal, ask = graph.pendingAsk,
+        href = href, navigate = { openLink(context, graph, it) { graph.paletteLink = it } },
         close = onClose, taken = { graph.pendingAsk = null }, open = open, opened = { open = null }, jobId = android.net.Uri.parse(href).getQueryParameter("job")) {
     AgentRoot(
         model,
