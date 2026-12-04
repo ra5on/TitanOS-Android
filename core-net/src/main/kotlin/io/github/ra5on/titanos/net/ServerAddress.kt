@@ -69,8 +69,15 @@ enum class AddressKind {
                     else -> OTHER
                 }
             }
-            if (h.endsWith(".local") || h.endsWith(".lan") || h.endsWith(".home.arpa") || h.startsWith("fd") || h.startsWith("fe80:")) return LAN
-            if (h.startsWith("fd7a:115c:a1e0:")) return TAILSCALE
+            if (h.endsWith(".local") || h.endsWith(".lan") || h.endsWith(".home.arpa")) return LAN
+            if (':' in h) {
+                val ip = runCatching { java.net.InetAddress.getByName(h) }.getOrNull() as? java.net.Inet6Address
+                if (ip != null) {
+                    val bytes = ip.address.map { it.toInt() and 255 }
+                    if (bytes.take(6) == listOf(0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0)) return TAILSCALE
+                    if (bytes.first() in 0xfc..0xfd || ip.isLinkLocalAddress) return LAN
+                }
+            }
             return OTHER
         }
     }

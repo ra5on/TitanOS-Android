@@ -75,12 +75,14 @@ object TitanGlass {
     /** Unschärfe hinter dem Glas in dp (--desk-blur); 0 bei „Transparenz aus“. */
     fun blurDp(glass: Int, blur: Int): Int = if (isFlat(glass, blur)) 0 else (blur * BLUR_FACTOR).roundToInt()
 
-    /** Deckkraft des dunklen Glastons: max(0.55; deskAlpha). */
+    /** Android keeps contrast across the full opacity range. */
+    fun lightToneAlpha(glass: Int): Float = (1f - glass / 200f).coerceIn(0.55f, 1f)
+
     fun darkToneAlpha(glass: Int, blur: Int): Float = max(DARK_TONE_MIN_ALPHA, deskAlpha(glass, blur, dark = true))
 
     /**
      * Der eine Glaston aller Flächen oben auf einer Handy-Seite (ios.css
-     * --phone-glass): dunkel [darkTone], hell die Fläche zu 62 %. [reduced] für
+     * --phone-glass): dunkel [darkTone], hell die Fläche je nach Regler. [reduced] für
      * „Transparenz reduzieren“ oder „mehr Kontrast“ des Systems. Bei
      * „Transparenz aus“ gibt es kein Glas: die feste Fläche (--surface).
      */
@@ -89,7 +91,7 @@ object TitanGlass {
         colors.dark && reduced -> reducedDarkTone
         colors.dark -> darkTone.copy(alpha = darkToneAlpha(glass, blur))
         reduced -> colors.surface
-        else -> colors.surface.copy(alpha = LIGHT_SURFACE_ALPHA)
+        else -> colors.surface.copy(alpha = lightToneAlpha(glass))
     }
 
     /**

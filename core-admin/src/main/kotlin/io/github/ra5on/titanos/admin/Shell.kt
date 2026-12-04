@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -245,15 +246,23 @@ fun ListDetail(
     listWidth: Dp = 360.dp,
     empty: @Composable BoxScope.() -> Unit = {},
 ) {
-    val width = currentWidth()
-    if (!width.twoPanes) {
-        Box(modifier.fillMaxSize()) { if (detail != null) detail() else list() }
-        return
-    }
-    Row(modifier.fillMaxSize()) {
-        Box(Modifier.width(if (width == Width.Split) 320.dp else listWidth).fillMaxHeight(), content = list)
-        Box(Modifier.width(1.dp).fillMaxHeight().background(Titan.colors.border))
-        Box(Modifier.weight(1f).fillMaxHeight()) { if (detail != null) detail() else empty() }
+    // Measure the content remaining beside the sidebar. Compose both panes in
+    // the parent tree so the first, asynchronous storage result redraws the list.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var widthPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    Box(modifier.fillMaxSize().onSizeChanged { widthPx = it.width }) {
+        if (widthPx == 0) return@Box
+        val maxWidth = with(density) { widthPx.toDp() }
+        if (maxWidth < 720.dp) {
+            Box(Modifier.fillMaxSize()) { if (detail != null) detail() else list() }
+        } else {
+            val pane = (maxWidth * 0.42f).coerceIn(300.dp, listWidth.coerceAtLeast(300.dp))
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.width(pane).fillMaxHeight(), content = list)
+                Box(Modifier.width(1.dp).fillMaxHeight().background(Titan.colors.border))
+                Box(Modifier.weight(1f).fillMaxHeight()) { if (detail != null) detail() else empty() }
+            }
+        }
     }
 }
 

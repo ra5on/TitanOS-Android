@@ -141,4 +141,5 @@
     <string name="w_complication_title">NAS</string>
     <string name="w_complication_none">not paired</string>
     <string name="w_complication_storage">storage %1$d %% used</string>
+    <string name="w_agent_unavailable">This agent feature is unavailable. Check the app and TitanOS versions.</string>
 </resources>

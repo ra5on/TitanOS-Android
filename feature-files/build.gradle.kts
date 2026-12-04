@@ -33,6 +33,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.webkit:webkit:1.14.0")
     lintChecks(project(":lint-rules"))
     implementation(project(":core-ui"))
     implementation(project(":core-net"))

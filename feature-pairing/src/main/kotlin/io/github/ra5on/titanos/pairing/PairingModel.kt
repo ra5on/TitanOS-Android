@@ -117,7 +117,8 @@ class PairingModel(
         viewModelScope.launch {
             manual = try {
                 val seen = withContext(Dispatchers.IO) { CertificateProbe.probe(address) }
-                manual.copy(probing = false, probed = seen, probedFor = manual.address.trim())
+                if (ServerAddress.parse(manual.address) == address) manual.copy(probing = false, probed = seen, probedFor = manual.address.trim())
+                else manual.copy(probing = false)
             } catch (e: Exception) {
                 manual.copy(probing = false, error = errorOf(e))
             }
@@ -145,7 +146,7 @@ class PairingModel(
     // ---------- QR-Code oder App-Link ----------
 
     fun startFromLink(link: PairLink) {
-        start(link.addresses.map { PinnedAddress(it.address.server, it.spki, publicCert = it.address.hasPublicName) }, link.code)
+        start(link.addresses.map { PinnedAddress(it.address.server, it.spki, publicCert = it.publicCert || it.address.hasPublicName) }, link.code)
     }
 
     private fun start(addresses: List<PinnedAddress>, pairCode: String) {
@@ -219,7 +220,10 @@ class PairingModel(
                         val device = r.device.orEmpty()
                         if (user.isEmpty() || device.isEmpty()) throw IOException("confirmed without device")
                         // confirmed kommt nur einmal: sofort festhalten, dann weiter.
-                        val pairing = Pairing(user, device, pinned, confirm.hostname.orEmpty())
+                        val addresses = withContext(Dispatchers.IO) {
+                            pinned.map { p -> async { CertificateProbe.classify(p) } }.awaitAll()
+                        }
+                        val pairing = Pairing(user, device, addresses, confirm.hostname.orEmpty())
                         withContext(Dispatchers.IO) { store.save(pairing) }
                         confirm = confirm.copy(user = user)
                         onPaired(pairing)

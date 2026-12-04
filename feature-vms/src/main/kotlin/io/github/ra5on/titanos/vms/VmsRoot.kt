@@ -71,7 +71,17 @@ import kotlinx.coroutines.launch
 fun VmsRoot(env: ComputeEnv, select: String? = null, onBack: () -> Unit) {
     val api = remember(env.access) { VmApi(env.access) }
     // `/vms?vm=<name>` (Befehlspalette, Links): diese VM gleich offen.
-    val state = remember(api) { VmsState(api).apply { if (!select.isNullOrEmpty()) { selected = select; detailOpen = true } } }
+    val saver = androidx.compose.runtime.saveable.listSaver<VmsState, String>(
+        save = { listOf(it.selected.orEmpty(), it.detailOpen.toString(), it.tabChosen?.name.orEmpty(), it.search, it.filter) },
+        restore = { values -> VmsState(api).apply {
+            selected = values[0].ifBlank { null }
+            detailOpen = values[1].toBoolean()
+            tabChosen = VmTab.entries.find { it.name == values[2] }
+            search = values[3]
+            filter = values[4]
+        } },
+    )
+    val state = rememberSaveable(api, select, saver = saver) { VmsState(api).apply { if (!select.isNullOrEmpty()) { selected = select; detailOpen = true } } }
     VmsProgram(env, state, onBack)
 }
 
@@ -89,7 +99,7 @@ internal fun VmsProgram(env: ComputeEnv, state: VmsState, onBack: () -> Unit, in
     val api = state.api
     var section by rememberSaveable { mutableStateOf(initialSection) }
     var editing by remember { mutableStateOf<Vm?>(null) }
-    var fullScreen by remember { mutableStateOf(false) }
+    var fullScreen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val sections = listOf(
         Section("machines", s(R.string.vms_section_machines), TitanIcons.monitor),
         Section("new", t("vms.create"), TitanIcons.plus),
@@ -104,10 +114,12 @@ internal fun VmsProgram(env: ComputeEnv, state: VmsState, onBack: () -> Unit, in
     }
     val scope = rememberCoroutineScope()
     val current = state.current
-    if (fullScreen && current != null && current.running) {
-        BackHandler { fullScreen = false }
-        ProgramShell(current.label, "vm", "violet", emptyList(), "", {}, { fullScreen = false }) {
-            VmScreenTab(env, state, current, full = true, onFull = { fullScreen = false }, preset = preload?.screen)
+    val phone = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600
+    if ((fullScreen || (phone && section == "machines" && state.detailOpen && state.tab == VmTab.Screen)) && current != null && current.running) {
+        val close = { fullScreen = false; state.tabChosen = VmTab.Overview }
+        BackHandler(onBack = close)
+        ProgramShell(current.label, "vm", "violet", emptyList(), "", {}, close) {
+            VmScreenTab(env, state, current, full = true, onFull = close, preset = preload?.screen)
         }
         return
     }

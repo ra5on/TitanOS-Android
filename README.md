@@ -2,7 +2,7 @@
 
 Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS-Betriebssystem, das vom USB-Stick bootet und im RAM läuft. Alles, was TitanOS im Browser kann, geht auch in der App, im selben Stil wie die Weboberfläche und mit dem, was nur eine App kann: Foto-Sicherung im Hintergrund, Kontakte und Kalender in den Apps des Handys, Mitteilungen ohne Google, eigenes VPN, Widgets.
 
-**Version 1.04.** Sie braucht ein NAS mit **TitanOS 1.19**.
+**Version 1.06** für Android und Wear OS. Die Basisfunktionen setzen TitanOS 1.19 voraus. Für TitanOS ab 1.68 verwendet die App den persönlichen Agenten. Referenz für diese Version ist TitanOS 1.81.
 
 <p>
 <img src="docs/screenshots/01-willkommen-dunkel.png" width="200" alt="Willkommen">
@@ -88,11 +88,28 @@ Die App hat ein eigenes VPN mit dem WireGuard-Server von TitanOS, ohne Tailscale
 
 - **Die App ist eine Sitzung wie der Browser, kein API-Token.** Es gelten genau die Rechte deines Kontos.
 - **Eigener Schlüssel je Gerät:** ECDSA P-256, erzeugt im Android-Schlüsselspeicher, nicht auslesbar. Das NAS kennt nur den öffentlichen Teil. Passwort und 2FA kommen beim Koppeln nie aufs Handy.
-- **Festgehaltenes Zertifikat (SPKI-Pinning):** Zeigt das NAS plötzlich ein anderes Zertifikat, fragt die App, statt still weiterzumachen. Namen mit öffentlichem Zertifikat (Let's Encrypt, `*.ts.net`) prüft sie zusätzlich ganz normal. Auch die eingebetteten Office- und Agent-Seiten laufen über die festgehaltene Verbindung.
+- **Zertifikate.** Bei öffentlich bestätigten Adressen prüft die App Zertifikatskette und Hostname auch nach einem Schlüsselwechsel. Private Zertifikate bleiben an den bestätigten Fingerabdruck gebunden. Bei einer Warnung den neuen Fingerabdruck direkt am NAS über einen vertrauten Zugang vergleichen. Über **Zertifikat prüfen › Neu koppeln** eine neue Kopplung am NAS bestätigen. Die alte bleibt erhalten.
 
 Einzelheiten zur Schnittstelle stehen in [`docs/ANDROID-APP.md`](https://github.com/ra5on/TitanOS/blob/main/docs/ANDROID-APP.md) im Repo TitanOS.
 
+## VM-Bildschirm auf dem Handy
+
+Unter **Apps › Virtuelle Maschinen** öffnet eine laufende VM ihren Bildschirm. Das Bild wird mit unverändertem Seitenverhältnis eingepasst. Darunter liegt ein Trackpad, im Querformat rechts daneben. Tippen klickt, zwei Finger scrollen oder öffnen das Kontextmenü. Zum Ziehen zweimal tippen und halten. **Tastatur** öffnet die Android-Tastatur, **Trackpad** wechselt zur direkten Bedienung. Weitere Werkzeuge liegen unter **⋯**. Zurück öffnet die VM-Übersicht.
+
+<p>
+<img src="docs/screenshots/vm-trackpad.png" width="200" alt="VM mit Trackpad im Hochformat">
+<img src="docs/screenshots/vm-keyboard.png" width="200" alt="VM mit Android-Tastatur">
+</p>
+
+[Querformat mit Trackpad](docs/screenshots/vm-landscape.png). Die Bilder zeigen einen simulierten Gast im Android-Emulator.
+
 ## KI-Agent
+
+Ab TitanOS 1.68 öffnet **Apps › KI-Agent** die Gespräche des persönlichen Agenten. Der Agent verwendet die Darstellung der App. Aufträge lassen sich prüfen, freigeben, pausieren und abbrechen. Dazu kommen geplante Aufgaben, Gedächtnis, Skills, die lokale Modellwahl und persönliche Berechtigungen. Voraussetzung sind ein eingebundenes Datenvolume und die Freigabe des Modells am NAS. Geteilter Text und ein PDF bis 10 MiB bleiben bis zum Senden im Entwurf. Lokale Bilder kann die neue NAS-Schnittstelle nicht übernehmen.
+
+### Frühere TitanOS-Versionen
+
+Die folgende Beschreibung und die Bilder gelten für die bisherige Agent-Schnittstelle.
 
 Die TitanOS-App bringt den KI-Agenten deines NAS aufs Handy, in der Gestaltung der Handy-Seite des Agenten im Web. Nötig ist der eingeschaltete KI-Agent, freigegeben für dein Konto. Bis 1.00 gab es dafür eine eigene Agent-App; sie wird nicht mehr weiterentwickelt.
 

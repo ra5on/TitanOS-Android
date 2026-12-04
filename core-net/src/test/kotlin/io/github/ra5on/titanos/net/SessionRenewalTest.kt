@@ -95,6 +95,22 @@ class SessionRenewalTest {
         server.close()
     }
 
+    @Test fun oneShotBodyIsNotReplayedAfter401() = runBlocking {
+        api.storage()
+        fake.validToken = null
+        var writes = 0
+        val body = object : okhttp3.RequestBody() {
+            override fun contentType(): okhttp3.MediaType? = null
+            override fun isOneShot() = true
+            override fun writeTo(sink: okio.BufferedSink) { writes++; sink.writeUtf8("once") }
+        }
+        NasConnection(listOf(Endpoint(server.url("/"), OkHttpClient())), sessions).execute {
+            okhttp3.Request.Builder().url(it.resolve("/api/v1/storage")!!).post(body).build()
+        }.use { assertEquals(401, it.code) }
+        assertEquals(1, writes)
+        assertEquals(1, fake.sessions.get())
+    }
+
     @Test
     fun firstRequestFetchesASessionAndSendsItAsCookie() = runBlocking {
         val info = api.storage()

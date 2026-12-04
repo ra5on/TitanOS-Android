@@ -293,7 +293,7 @@ private fun PimWindow(graph: AppGraph, id: String, href: String, close: () -> Un
 internal fun agentModelFor(app: android.app.Application, nasId: String, pairing: io.github.ra5on.titanos.net.Pairing, shared: okhttp3.OkHttpClient, sessions: io.github.ra5on.titanos.net.SessionManager, scope: kotlinx.coroutines.CoroutineScope): AgentModel {
     val stream = AgentApi.streamClient(shared)
     return AgentModel(
-        AgentApi(NasConnection.forPairing(shared, pairing, sessions), NasConnection.forPairing(stream, pairing, sessions)),
+        AgentApi(NasConnection.toPairedNas(shared, pairing, sessions), NasConnection.toPairedNas(stream, pairing, sessions)),
         ChatCache(File(app.filesDir, "agent-titanos-$nasId.json")),
         scope,
         prefs = SharedDevicePrefs(app),
@@ -318,11 +318,13 @@ internal const val EXTRA_AGENT_CHAT = "chat"
  * die Agent-App wird nicht weiterentwickelt. [href] `/agent?chat=<id>` öffnet einen Chat.
  */
 @Composable
-internal fun AgentWindow(graph: AppGraph, href: String = "") {
+internal fun AgentWindow(graph: AppGraph, href: String = "", onClose: (() -> Unit)? = null) {
     val pairing = graph.pairing ?: return
     val context = LocalContext.current
     val model = remember(pairing) { graph.agentModel() } ?: return
     var open by remember(href) { mutableStateOf(if (href.contains("chat=")) href.substringAfter("chat=").substringBefore('&') else null) }
+    io.github.ra5on.titanos.agent.app.AgentEntry(model.api.personal, ask = graph.pendingAsk,
+        close = onClose, taken = { graph.pendingAsk = null }, open = open, opened = { open = null }, jobId = android.net.Uri.parse(href).getQueryParameter("job")) {
     AgentRoot(
         model,
         // „Agent fragen“ von außen (Teilen, Widget, Kurzbefehl): nur ins Eingabefeld eines neuen Chats.
@@ -335,4 +337,5 @@ internal fun AgentWindow(graph: AppGraph, href: String = "") {
         user = pairing.user,
         onUnpair = { graph.forget() },
     )
+    }
 }

@@ -45,7 +45,7 @@ fun ApprovalsRoute() {
         val pending = chat.pending ?: return@ApprovalsScreen
         busy = chat.id
         scope.launch {
-            runCatching { api.decide(chat.id, pending.id, approve) }.onFailure { problem = R.string.w_err_reach }
+            runCatching { api.decide(chat.id, pending, approve) }.onFailure { problem = R.string.w_err_reach }
             busy = null
             load()
         }

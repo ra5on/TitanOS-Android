@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -122,7 +124,7 @@ enum class PointerMode(val key: String) { Trackpad("trackpad"), Direct("direct")
 class ScreenPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("vms_screen", Context.MODE_PRIVATE)
     var mode: ScaleMode
-        get() = ScaleMode.entries.firstOrNull { it.key == prefs.getString("mode", null) } ?: ScaleMode.Remote
+        get() = ScaleMode.entries.firstOrNull { it.key == prefs.getString("mode", null) } ?: ScaleMode.Scale
         set(v) = prefs.edit().putString("mode", v.key).apply()
     var pointer: PointerMode
         get() = if (prefs.getString("pointer", null) == "direct") PointerMode.Direct else PointerMode.Trackpad
@@ -200,9 +202,11 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
     var pasting by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val resizable = vm.template == "linux"
-    val shownMode = if (mode == ScaleMode.Remote && !resizable) ScaleMode.Scale else mode
+    var fit by remember(full) { mutableStateOf(full) }
+    val shownMode = if (fit || (mode == ScaleMode.Remote && !resizable)) ScaleMode.Scale else mode
     val phase = session.phase
-    val keyboardOpen = WindowInsets.isImeVisible
+    // A hardware keyboard can report a visible IME with an empty frame.
+    val keyboardOpen = WindowInsets.isImeVisible && WindowInsets.ime.getBottom(density) > 0
 
     // Vollbild: Leisten des Systems ausblenden, solange der Bildschirm groß ist.
     if (full) {
@@ -350,13 +354,14 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
     }
     val screenBg = Color(0xFF0B0F14)
 
+    var more by remember { mutableStateOf(false) }
     val toolbar: @Composable () -> Unit = {
-        if (!full) Toolbar(
+        if (!full || more) Toolbar(
             vm = vm,
             shownMode = shownMode,
             resizable = resizable,
             connected = phase == ScreenPhase.Connected,
-            onMode = { mode = it; prefs.mode = it; zoom = 1f; pan = Offset.Zero },
+            onMode = { fit = false; mode = it; prefs.mode = it; zoom = 1f; pan = Offset.Zero },
             onCombo = { session.rfb?.keys(it) },
             onPaste = { pasting = true },
             onType = { typing = true },
@@ -375,7 +380,175 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
             },
             onReconnect = { attempt++ },
         )
-        if (session.resizeFailed != 0) NoticeBox(NoticeLevel.Warn, t("vms.size.failed"), Modifier.padding(horizontal = 8.dp))
+        if (shownMode == ScaleMode.Remote && session.resizeFailed != 0) NoticeBox(NoticeLevel.Warn, s(R.string.vms_resize_rejected), Modifier.padding(horizontal = 8.dp))
+    }
+    val split = full && !keyboardOpen && pointer == PointerMode.Trackpad && phase == ScreenPhase.Connected
+    fun touch(pad: Boolean): Modifier = Modifier
+        // Finger: Trackpad oder direkt, zwei Finger Rechtsklick/Scrollen, Spreizen zoomt.
+        .pointerInput(session, fw, fh, box, shownMode, pad, split) {
+            val slop = 8 * density.density
+            awaitEachGesture {
+                val first = awaitFirstDown(requireUnconsumed = false)
+                if (first.type == PointerType.Mouse || first.type == PointerType.Stylus) return@awaitEachGesture
+                val rfb = session.rfb
+                val trackpad = pad || (!split && currentPointer == PointerMode.Trackpad)
+                val started = first.uptimeMillis
+                var gesture = if (trackpad && started - lastTap.first < 320 && hypot(first.position.x - lastTap.second, first.position.y - lastTap.third) < 40 * density.density) "drag" else "one"
+                var moved = 0f
+                var dragging = false
+                var last = first.position
+                var lastTime = started
+                var startSpan = 0f
+                var startZoom = zoom
+                var lastCentroid = Offset.Zero
+                var wheelAcc = Offset.Zero
+                var twoMoved = 0f
+                var twoFingers = false
+                var upTime = started
+                if (trackpad && cursorAt.x < 0) cursorAt = Offset(fw / 2f, fh / 2f)
+                if (!trackpad && rfb != null) {
+                    val (x, y) = toFb(first.position)
+                    cursorAt = Offset(x.toFloat(), y.toFloat())
+                    rfb.pointer(x, y, 0)
+                }
+                first.consume()
+                try {
+                    while (true) {
+                        val waitLong = !trackpad && !twoFingers && !dragging && moved < slop && gesture == "one"
+                        val remaining = started + 520 - upTime
+                        val ev = if (waitLong) {
+                            if (remaining <= 0) null else withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                        } else {
+                            awaitPointerEvent()
+                        }
+                        if (ev == null) {
+                            // Direkt: lange drücken = Rechtsklick.
+                            val (x, y) = toFb(last)
+                            rfb?.click(x, y, 2)
+                            gesture = "done"
+                            continue
+                        }
+                        upTime = ev.changes.maxOf { it.uptimeMillis }
+                        val down = ev.changes.filter { it.pressed }
+                        ev.changes.forEach { it.consume() }
+                        if (down.isEmpty()) break
+                        if (gesture == "done") continue
+                        if (down.size >= 2) {
+                            if (!twoFingers) {
+                                twoFingers = true
+                                if (dragging) {
+                                    dragging = false
+                                    val (x, y) = cursorAt.x.toInt() to cursorAt.y.toInt()
+                                    rfb?.pointer(x, y, 0)
+                                }
+                                startSpan = hypot(down[0].position.x - down[1].position.x, down[0].position.y - down[1].position.y)
+                                startZoom = zoom
+                                lastCentroid = Offset((down[0].position.x + down[1].position.x) / 2, (down[0].position.y + down[1].position.y) / 2)
+                                gesture = "two"
+                            }
+                            val centroid = Offset((down[0].position.x + down[1].position.x) / 2, (down[0].position.y + down[1].position.y) / 2)
+                            val span = hypot(down[0].position.x - down[1].position.x, down[0].position.y - down[1].position.y)
+                            val delta = centroid - lastCentroid
+                            lastCentroid = centroid
+                            twoMoved += delta.getDistance()
+                            if (!pad && gesture != "zoom" && startSpan > 0 && abs(span / startSpan - 1f) > 0.12f) gesture = "zoom"
+                            if (gesture == "zoom" && startSpan > 0) {
+                                val oldScale = scaleNow()
+                                zoom = (startZoom * span / startSpan).coerceIn(1f, 8f)
+                                val newScale = baseScale() * zoom
+                                // Der Punkt unter den Fingern bleibt stehen.
+                                val o = origin()
+                                val fx = (centroid.x - o.x) / oldScale
+                                val fy = (centroid.y - o.y) / oldScale
+                                pan = Offset((fx * newScale - centroid.x).coerceAtLeast(0f), (fy * newScale - centroid.y).coerceAtLeast(0f))
+                            } else if (twoMoved > 10 * density.density) {
+                                gesture = "scroll"
+                                val bigger = fw * scaleNow() > box.width + 1 || fh * scaleNow() > box.height + 1
+                                if (bigger && !pad) {
+                                    pan = Offset(pan.x - delta.x, pan.y - delta.y)
+                                } else if (rfb != null) {
+                                    wheelAcc += delta
+                                    val step = 30 * density.density
+                                    val (x, y) = if (trackpad) cursorAt.x.toInt() to cursorAt.y.toInt() else toFb(centroid)
+                                    val dir = if (currentNatural) -1 else 1
+                                    while (abs(wheelAcc.y) >= step) {
+                                        rfb.wheel(x, y, 0, if (wheelAcc.y > 0) -dir else dir)
+                                        wheelAcc = wheelAcc.copy(y = wheelAcc.y - if (wheelAcc.y > 0) step else -step)
+                                    }
+                                    while (abs(wheelAcc.x) >= step) {
+                                        rfb.wheel(x, y, if (wheelAcc.x > 0) -dir else dir, 0)
+                                        wheelAcc = wheelAcc.copy(x = wheelAcc.x - if (wheelAcc.x > 0) step else -step)
+                                    }
+                                }
+                            }
+                            continue
+                        }
+                        if (twoFingers) continue
+                        val ch = down[0]
+                        val d = ch.position - last
+                        val dt = ch.uptimeMillis - lastTime
+                        last = ch.position
+                        lastTime = ch.uptimeMillis
+                        moved += d.getDistance()
+                        if (rfb == null) continue
+                        if (trackpad) {
+                            if (moved < 4 * density.density) continue
+                            val sc = scaleNow()
+                            cursorAt = Offset(
+                                (cursorAt.x + accelerate(d.x, dt) * currentSpeed / sc).coerceIn(0f, max(0, fw - 1).toFloat()),
+                                (cursorAt.y + accelerate(d.y, dt) * currentSpeed / sc).coerceIn(0f, max(0, fh - 1).toFloat()),
+                            )
+                            follow(cursorAt.x, cursorAt.y)
+                            if (gesture == "drag" && !dragging) {
+                                dragging = true
+                                rfb.pointer(cursorAt.x.toInt(), cursorAt.y.toInt(), 1)
+                            }
+                            rfb.pointer(cursorAt.x.toInt(), cursorAt.y.toInt(), if (dragging) 1 else 0)
+                        } else {
+                            if (moved < slop) continue
+                            val (x, y) = toFb(ch.position)
+                            cursorAt = Offset(x.toFloat(), y.toFloat())
+                            if (!dragging) {
+                                dragging = true
+                                val (sx, sy) = toFb(first.position)
+                                rfb.pointer(sx, sy, 1)
+                            }
+                            rfb.pointer(x, y, 1)
+                        }
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    if (dragging) rfb?.pointer(cursorAt.x.toInt(), cursorAt.y.toInt(), 0)
+                    throw e
+                }
+                val quick = upTime - started < 300
+                when {
+                    gesture == "done" -> Unit
+                    twoFingers -> if (gesture == "two" && twoMoved < 10 * density.density) {
+                        val (x, y) = if (trackpad) cursorAt.x.toInt() to cursorAt.y.toInt() else toFb(lastCentroid)
+                        rfb?.click(x, y, 2)
+                    }
+                    dragging -> {
+                        val (x, y) = if (trackpad) cursorAt.x.toInt() to cursorAt.y.toInt() else toFb(last)
+                        rfb?.pointer(x, y, 0)
+                    }
+                    moved < slop && quick -> {
+                        val (x, y) = if (trackpad) cursorAt.x.toInt() to cursorAt.y.toInt() else toFb(last)
+                        rfb?.click(x, y, 0)
+                        if (trackpad) lastTap = Triple(lastTime, last.x, last.y)
+                    }
+                }
+            }
+        }
+    val pad: @Composable () -> Unit = {
+        val hint = s(R.string.vms_pad_help)
+        Box(Modifier.fillMaxSize().padding(8.dp).clip(RoundedCornerShape(18.dp))
+            .background(Titan.colors.surface).semantics { contentDescription = hint }.then(touch(true)),
+            contentAlignment = Alignment.Center) {
+            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(t("vms.touch.trackpad"), style = TitanType.body, color = Titan.colors.text)
+                Text(hint, style = TitanType.small, color = Titan.colors.muted)
+            }
+        }
     }
     val screen: @Composable () -> Unit = {
         Box(
@@ -421,156 +594,7 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
                         }
                     }
                 }
-                // Finger: Trackpad oder direkt, zwei Finger Rechtsklick/Scrollen, Spreizen zoomt.
-                .pointerInput(session, fw, fh, box, shownMode) {
-                    val slop = 8 * density.density
-                    awaitEachGesture {
-                        val first = awaitFirstDown(requireUnconsumed = false)
-                        if (first.type == PointerType.Mouse || first.type == PointerType.Stylus) return@awaitEachGesture
-                        val rfb = session.rfb
-                        val trackpad = currentPointer == PointerMode.Trackpad
-                        val started = first.uptimeMillis
-                        var gesture = if (trackpad && started - lastTap.first < 320 && hypot(first.position.x - lastTap.second, first.position.y - lastTap.third) < 40 * density.density) "drag" else "one"
-                        var moved = 0f
-                        var dragging = false
-                        var last = first.position
-                        var lastTime = started
-                        var startSpan = 0f
-                        var startZoom = zoom
-                        var lastCentroid = Offset.Zero
-                        var wheelAcc = Offset.Zero
-                        var twoMoved = 0f
-                        var twoFingers = false
-                        var upTime = started
-                        if (trackpad && cursorAt.x < 0) cursorAt = Offset(fw / 2f, fh / 2f)
-                        if (!trackpad && rfb != null) {
-                            val (x, y) = toFb(first.position)
-                            cursorAt = Offset(x.toFloat(), y.toFloat())
-                            rfb.pointer(x, y, 0)
-                        }
-                        first.consume()
-                        while (true) {
-                            val waitLong = !trackpad && !twoFingers && !dragging && moved < slop && gesture == "one"
-                            val remaining = started + 520 - upTime
-                            val ev = if (waitLong) {
-                                if (remaining <= 0) null else withTimeoutOrNull(remaining) { awaitPointerEvent() }
-                            } else {
-                                awaitPointerEvent()
-                            }
-                            if (ev == null) {
-                                // Direkt: lange drücken = Rechtsklick.
-                                val (x, y) = toFb(last)
-                                rfb?.click(x, y, 2)
-                                gesture = "done"
-                                continue
-                            }
-                            upTime = ev.changes.maxOf { it.uptimeMillis }
-                            val down = ev.changes.filter { it.pressed }
-                            ev.changes.forEach { it.consume() }
-                            if (down.isEmpty()) break
-                            if (gesture == "done") continue
-                            if (down.size >= 2) {
-                                if (!twoFingers) {
-                                    twoFingers = true
-                                    if (dragging) {
-                                        dragging = false
-                                        val (x, y) = toFb(last)
-                                        rfb?.pointer(x, y, 0)
-                                    }
-                                    startSpan = hypot(down[0].position.x - down[1].position.x, down[0].position.y - down[1].position.y)
-                                    startZoom = zoom
-                                    lastCentroid = Offset((down[0].position.x + down[1].position.x) / 2, (down[0].position.y + down[1].position.y) / 2)
-                                    gesture = "two"
-                                }
-                                val centroid = Offset((down[0].position.x + down[1].position.x) / 2, (down[0].position.y + down[1].position.y) / 2)
-                                val span = hypot(down[0].position.x - down[1].position.x, down[0].position.y - down[1].position.y)
-                                val delta = centroid - lastCentroid
-                                lastCentroid = centroid
-                                twoMoved += delta.getDistance()
-                                if (gesture != "zoom" && startSpan > 0 && abs(span / startSpan - 1f) > 0.12f) gesture = "zoom"
-                                if (gesture == "zoom" && startSpan > 0) {
-                                    val oldScale = scaleNow()
-                                    zoom = (startZoom * span / startSpan).coerceIn(1f, 8f)
-                                    val newScale = baseScale() * zoom
-                                    // Der Punkt unter den Fingern bleibt stehen.
-                                    val o = origin()
-                                    val fx = (centroid.x - o.x) / oldScale
-                                    val fy = (centroid.y - o.y) / oldScale
-                                    pan = Offset((fx * newScale - centroid.x).coerceAtLeast(0f), (fy * newScale - centroid.y).coerceAtLeast(0f))
-                                } else if (twoMoved > 10 * density.density) {
-                                    gesture = "scroll"
-                                    val bigger = fw * scaleNow() > box.width + 1 || fh * scaleNow() > box.height + 1
-                                    if (bigger) {
-                                        pan = Offset(pan.x - delta.x, pan.y - delta.y)
-                                    } else if (rfb != null) {
-                                        wheelAcc += delta
-                                        val step = 30 * density.density
-                                        val (x, y) = if (trackpad) cursorAt.x.toInt() to cursorAt.y.toInt() else toFb(centroid)
-                                        val dir = if (currentNatural) -1 else 1
-                                        while (abs(wheelAcc.y) >= step) {
-                                            rfb.wheel(x, y, 0, if (wheelAcc.y > 0) -dir else dir)
-                                            wheelAcc = wheelAcc.copy(y = wheelAcc.y - if (wheelAcc.y > 0) step else -step)
-                                        }
-                                        while (abs(wheelAcc.x) >= step) {
-                                            rfb.wheel(x, y, if (wheelAcc.x > 0) -dir else dir, 0)
-                                            wheelAcc = wheelAcc.copy(x = wheelAcc.x - if (wheelAcc.x > 0) step else -step)
-                                        }
-                                    }
-                                }
-                                continue
-                            }
-                            if (twoFingers) continue
-                            val ch = down[0]
-                            val d = ch.position - last
-                            val dt = ch.uptimeMillis - lastTime
-                            last = ch.position
-                            lastTime = ch.uptimeMillis
-                            moved += d.getDistance()
-                            if (rfb == null) continue
-                            if (trackpad) {
-                                if (moved < 4 * density.density) continue
-                                val sc = scaleNow()
-                                cursorAt = Offset(
-                                    (cursorAt.x + accelerate(d.x, dt) * currentSpeed / sc).coerceIn(0f, max(0, fw - 1).toFloat()),
-                                    (cursorAt.y + accelerate(d.y, dt) * currentSpeed / sc).coerceIn(0f, max(0, fh - 1).toFloat()),
-                                )
-                                follow(cursorAt.x, cursorAt.y)
-                                if (gesture == "drag" && !dragging) {
-                                    dragging = true
-                                    rfb.pointer(cursorAt.x.toInt(), cursorAt.y.toInt(), 1)
-                                }
-                                rfb.pointer(cursorAt.x.toInt(), cursorAt.y.toInt(), if (dragging) 1 else 0)
-                            } else {
-                                if (moved < slop) continue
-                                val (x, y) = toFb(ch.position)
-                                cursorAt = Offset(x.toFloat(), y.toFloat())
-                                if (!dragging) {
-                                    dragging = true
-                                    val (sx, sy) = toFb(first.position)
-                                    rfb.pointer(sx, sy, 1)
-                                }
-                                rfb.pointer(x, y, 1)
-                            }
-                        }
-                        val quick = upTime - started < 300
-                        when {
-                            gesture == "done" -> Unit
-                            twoFingers -> if (gesture == "two" && twoMoved < 10 * density.density) {
-                                val (x, y) = if (trackpad) cursorAt.x.toInt() to cursorAt.y.toInt() else toFb(lastCentroid)
-                                rfb?.click(x, y, 2)
-                            }
-                            dragging -> {
-                                val (x, y) = if (trackpad) cursorAt.x.toInt() to cursorAt.y.toInt() else toFb(last)
-                                rfb?.pointer(x, y, 0)
-                            }
-                            moved < slop && quick -> {
-                                val (x, y) = if (trackpad) cursorAt.x.toInt() to cursorAt.y.toInt() else toFb(last)
-                                rfb?.click(x, y, 0)
-                                if (trackpad) lastTap = Triple(lastTime, last.x, last.y)
-                            }
-                        }
-                    }
-                },
+                .then(touch(false)),
         ) {
             val frame = session.frame
             Canvas(Modifier.fillMaxSize()) {
@@ -587,8 +611,8 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
                     nc.restore()
                     // Der Zeiger: im Trackpad immer, sonst an der letzten Stelle.
                     val cur = session.cursor
-                    if (cursorAt.x >= 0) {
-                        val p = fbToBox(cursorAt.x, cursorAt.y)
+                    if (cursorAt.x >= 0 || split) {
+                        val p = if (cursorAt.x < 0) fbToBox(fw / 2f, fh / 2f) else fbToBox(cursorAt.x, cursorAt.y)
                         if (cur != null) {
                             val (hx, hy) = session.cursorHot
                             nc.save()
@@ -623,15 +647,10 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
                     }
                 }
             }
-            if (full) {
-                Row(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                    io.github.ra5on.titanos.ui.components.IconButton(TitanIcons.x, t("vms.touch.fullClose"), onFull, tint = Color.White)
-                }
-            }
         }
     }
     val keys: @Composable () -> Unit = {
-        if (keyBar && phase == ScreenPhase.Connected) {
+        if ((keyBar || full) && phase == ScreenPhase.Connected) {
             KeyBar(
                 keyboardOpen = keyboardOpen,
                 onKeyboard = { if (keyboardOpen) hideKeyboard() else showKeyboard() },
@@ -648,6 +667,7 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
                 zoomed = zoom > 1.01f,
                 onZoomReset = { zoom = 1f; pan = Offset.Zero },
                 compact = full,
+                onMore = { more = !more },
             )
         }
         if (!full) {
@@ -667,15 +687,25 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 toolbar()
                 keys()
+                if (split) Box(Modifier.fillMaxWidth().heightIn(min = 180.dp)) { pad() }
             }
         },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().imePadding(),
         book = false,
     ) { a, _ ->
         Column(Modifier.fillMaxSize()) {
             toolbar()
-            Box(Modifier.weight(1f).fillMaxWidth()) { a() }
-            keys()
+            if (full && config.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    Box(Modifier.weight(0.65f)) { a() }
+                    if (split) Box(Modifier.weight(0.35f)) { pad() }
+                }
+                keys()
+            } else {
+                Box(Modifier.weight(if (split) 0.60f else 1f).fillMaxWidth()) { a() }
+                keys()
+                if (split) Box(Modifier.weight(0.40f).fillMaxWidth()) { pad() }
+            }
         }
     }
 
@@ -763,7 +793,8 @@ private fun Toolbar(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Lane(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    if (io.github.ra5on.titanos.ui.currentWidth() == io.github.ra5on.titanos.ui.Width.Phone) {
+    if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600 ||
+        io.github.ra5on.titanos.ui.currentWidth() == io.github.ra5on.titanos.ui.Width.Phone) {
         Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { content() }
     } else {
         FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
@@ -788,6 +819,7 @@ private fun KeyBar(
     onPointer: (PointerMode) -> Unit,
     zoomed: Boolean,
     onZoomReset: () -> Unit,
+    onMore: () -> Unit = {},
     compact: Boolean,
 ) {
     val held = t("vms.touch.held")
@@ -798,28 +830,38 @@ private fun KeyBar(
     ) {
         Lane {
             KeyButton(t("vms.touch.keyboard"), onKeyboard, on = keyboardOpen, icon = TitanIcons.edit)
+            if (full) {
+                KeyButton(t("vms.touch." + pointer.key), {
+                    onPointer(if (pointer == PointerMode.Trackpad) PointerMode.Direct else PointerMode.Trackpad)
+                }, on = true)
+                KeyButton("⋯", onMore, description = t("common.more"))
+                if (zoomed) KeyButton(s(R.string.vms_zoom_reset), onZoomReset)
+                KeyButton("←", { onKey(Keysyms.LEFT) }, description = t("vms.touch.left"))
+                KeyButton("↑", { onKey(Keysyms.UP) }, description = t("vms.touch.up"))
+                KeyButton("↓", { onKey(Keysyms.DOWN) }, description = t("vms.touch.down"))
+                KeyButton("→", { onKey(Keysyms.RIGHT) }, description = t("vms.touch.right"))
+                KeyButton(t("vms.ctrlAltDel"), onCad)
+            }
             KeyButton(t("vms.touch.esc"), { onKey(Keysyms.ESCAPE) })
             KeyButton(t("vms.touch.tab"), { onKey(Keysyms.TAB) })
             KeyButton(t("shortcuts.ctrl"), { onMods(mods.copy(ctrl = !mods.ctrl)) }, on = mods.ctrl, extra = if (mods.ctrl) held else null)
             KeyButton(t("shortcuts.alt"), { onMods(mods.copy(alt = !mods.alt)) }, on = mods.alt, extra = if (mods.alt) held else null)
             KeyButton(s(R.string.vms_key_win), { onMods(mods.copy(win = !mods.win)) }, on = mods.win, extra = if (mods.win) held else null)
             KeyButton(t("vms.touch.fkeys"), onFkeys, on = fkeys)
+            if (full) NavigationKeys(onKey)
         }
         if (fkeys) {
             Lane {
                 for (n in 1..12) KeyButton("F$n", { onKey(Keysyms.f(n)) })
             }
         }
+        if (full) return@Column
         Lane {
             KeyButton("←", { onKey(Keysyms.LEFT) }, description = t("vms.touch.left"))
             KeyButton("↑", { onKey(Keysyms.UP) }, description = t("vms.touch.up"))
             KeyButton("↓", { onKey(Keysyms.DOWN) }, description = t("vms.touch.down"))
             KeyButton("→", { onKey(Keysyms.RIGHT) }, description = t("vms.touch.right"))
-            KeyButton(s(R.string.vms_key_home), { onKey(Keysyms.HOME) })
-            KeyButton(s(R.string.vms_key_end), { onKey(Keysyms.END) })
-            KeyButton(s(R.string.vms_key_pgup), { onKey(Keysyms.PAGE_UP) })
-            KeyButton(s(R.string.vms_key_pgdn), { onKey(Keysyms.PAGE_DOWN) })
-            KeyButton(s(R.string.vms_key_delete), { onKey(Keysyms.DELETE) })
+            NavigationKeys(onKey)
             KeyButton(t("vms.ctrlAltDel"), onCad)
             KeyButton(t(if (full) "vms.touch.fullClose" else "vms.touch.full"), onFull, on = full, icon = TitanIcons.grid)
             if (zoomed) KeyButton(s(R.string.vms_zoom_reset), onZoomReset, icon = TitanIcons.search)
@@ -846,6 +888,15 @@ private fun KeyBar(
             color = Titan.colors.muted,
         )
     }
+}
+
+@Composable
+private fun NavigationKeys(onKey: (Int) -> Unit) {
+    KeyButton(s(R.string.vms_key_home), { onKey(Keysyms.HOME) })
+    KeyButton(s(R.string.vms_key_end), { onKey(Keysyms.END) })
+    KeyButton(s(R.string.vms_key_pgup), { onKey(Keysyms.PAGE_UP) })
+    KeyButton(s(R.string.vms_key_pgdn), { onKey(Keysyms.PAGE_DOWN) })
+    KeyButton(s(R.string.vms_key_delete), { onKey(Keysyms.DELETE) })
 }
 
 @Composable

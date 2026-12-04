@@ -55,7 +55,7 @@ fun problemOf(e: Throwable, maxRuns: Int = 0): AgentProblem = when {
         "agent_nothing_pending" -> AgentProblem.NothingPending
         "too_large" -> AgentProblem.TooLarge
         "agent_unavailable" -> AgentProblem.Unavailable
-        else -> if (e.status == 413) AgentProblem.TooLarge else if (e.code.isNotEmpty()) AgentProblem.Code(e.code, e.status) else AgentProblem.Other("${e.status}")
+        else -> if (e.status == 413) AgentProblem.TooLarge else if (e.status == 404 || e.code.isNotEmpty()) AgentProblem.Code(e.code, e.status) else AgentProblem.Other("${e.status}")
     }
     e is javax.net.ssl.SSLException -> AgentProblem.Certificate
     e is IOException -> AgentProblem.Offline
@@ -619,6 +619,10 @@ class AgentModel(
         sending = true
         scope.launch {
             try {
+                if (api.personal.supported()) {
+                    api.personal.ask(id, text)
+                    return@launch
+                }
                 val chat = api.message(id, request(text, false))
                 started(chat)
                 opened++

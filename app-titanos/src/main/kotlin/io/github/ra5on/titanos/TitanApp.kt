@@ -180,7 +180,7 @@ class TitanApp : Application(), Configuration.Provider, SiblingHost, io.github.r
  * mit [link] das NAS, zu dem sie gehört.
  */
 class AppGraph(private val app: Application, val registry: NasRegistry) {
-    val shared = NasConnection.sharedClient()
+    val shared = NasConnection.sharedClient(app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty())
     val transfers = TransferStore(File(app.filesDir, "transfers.json"))
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val main = Handler(Looper.getMainLooper())
@@ -300,7 +300,16 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
         val p = l.pairing() ?: return null
         val tag = id + "/" + p.device
         agent?.takeIf { it.first == tag }?.let { return it.second }
-        return agentModelFor(app, id, p, shared, l.sessions, scope).also { agent = tag to it }
+        return agentModelFor(app, id, p, shared, l.sessions, scope).also { model ->
+            agent = tag to model
+            model.api.personal.onSubmitted = { job ->
+                scope.launch {
+                    io.github.ra5on.titanos.agent.system.AnswerNotifier.followPersonal(app, model.api.personal, job) {
+                        registry.active?.id == id && agent?.second === model
+                    }
+                }
+            }
+        }
     }
 
     /** Eine Verbindung zum gewählten NAS über [client] (Mail, Kalender, Kontakte, Abgleich); null ohne Kopplung. */
@@ -527,6 +536,20 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
         if (owner.id == registry.active?.id) rebuild() else profiles = registry.profiles
     }
 
+    /** Old QR codes stored even publicly trusted domains as pins. Compare
+     * before migrating, and never overwrite concurrent profile changes. */
+    suspend fun checkPublicCertificates() {
+        val profile = registry.active ?: return
+        val old = profile.pairing
+        val addresses = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            old.addresses.map { io.github.ra5on.titanos.net.CertificateProbe.classify(it) }
+        }
+        if (addresses == old.addresses || registry.active != profile) return
+        registry.update(profile.id) { if (it.pairing == old) it.copy(pairing = old.copy(addresses = addresses)) else it }
+        agent = null
+        rebuild()
+    }
+
     private val forgettingVpn = HashSet<String>()
 
     /**
@@ -535,6 +558,7 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
      * NAS bleiben. Am NAS beendet man das Gerät im Browser.
      */
     fun forget(id: String = activeId, byNas: Boolean = false) {
+        android.webkit.CookieManager.getInstance().removeSessionCookies(null)
         val profile = registry.profile(id) ?: return
         val vpnHere = vpnOwner()?.id == id && runCatching { io.github.ra5on.titanos.vpn.VpnRuntime.store.profile() != null }.getOrDefault(false)
         // Den WireGuard-Zugang am NAS zuerst entfernen, solange die Sitzung noch gilt (kurz versucht).

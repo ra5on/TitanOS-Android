@@ -191,7 +191,7 @@ class ScreenSession(private val api: VmApi, val vm: String) : RfbListener {
     }
 
     override fun onResizeResult(status: Int) {
-        if (status != 0) main.post { resizeFailed = status }
+        main.post { resizeFailed = status }
     }
 
     override fun onError(message: String) {

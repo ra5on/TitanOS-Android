@@ -526,6 +526,8 @@ private fun Unavailable(model: AgentModel) {
     val s = model.status
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
         val (title, text) = when {
+            s == null && (model.statusProblem as? io.github.ra5on.titanos.agent.chat.AgentProblem.Code)?.status == 404 ->
+                androidx.compose.ui.res.stringResource(io.github.ra5on.titanos.agent.chat.R.string.personal_missing) to ""
             s == null && model.statusProblem != null -> tr.t("agent.loadFailed").let { if (it == "agent.loadFailed") tr.t("error.internal") else it } to problemText(tr, model.statusProblem!!)
             s == null -> tr.t("agent.loading") to null
             !s.enabled -> tr.t("agent.offTitle") to if (s.admin) tr.t("agent.offAdmin") else tr.t("agent.offUser")

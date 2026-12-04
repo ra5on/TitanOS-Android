@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
 import io.github.ra5on.titanos.net.TitanJson
 import io.github.ra5on.titanos.vms.screen.ScreenSession
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -44,6 +45,7 @@ import java.util.TimeZone
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "de-w390dp-h844dp-xhdpi")
 class VmsScreenshotTest {
+    internal val pointers = java.util.concurrent.CopyOnWriteArrayList<ByteArray>()
     private lateinit var server: MockWebServer
 
     private val vmsJson = """{"kvm":true,"bridge":true,"networks":[],"host":{"cpus":8,"memoryBytes":16000000000,"usedMemoryBytes":5200000000,"availableMemoryBytes":9800000000,"cpuModel":"Intel N100"},
@@ -81,7 +83,7 @@ class VmsScreenshotTest {
         fun u16(v: Int) { out.write(v shr 8); out.write(v) }
         fun s32(v: Int) = out.write(ByteBuffer.allocate(4).putInt(v).array())
         out.write("RFB 003.008\n".toByteArray()); out.write(1); out.write(1); s32(0)
-        u16(w); u16(h); out.write(byteArrayOf(32, 24, 0, 1, 0, 255.toByte(), 0, 255.toByte(), 0, 255.toByte(), 16, 8, 0, 0, 0, 0)); s32(5); out.write("Gast".toByteArray())
+        u16(w); u16(h); out.write(byteArrayOf(32, 24, 0, 1, 0, 255.toByte(), 0, 255.toByte(), 0, 255.toByte(), 16, 8, 0, 0, 0, 0)); s32(4); out.write("Gast".toByteArray())
         out.write(0); out.write(0); u16(1); u16(0); u16(0); u16(w); u16(h); s32(0)
         for (y in 0 until h) for (x in 0 until w) {
             val inWindow = x in 20..140 && y in 110..170
@@ -113,6 +115,10 @@ class VmsScreenshotTest {
                 "/lxc" -> json(lxcJson)
                 "/lxc/pihole/snapshots" -> json("""{"snapshots":[{"id":"s1","created":"2026-11-20T03:00:00Z"}]}""")
                 "/vms/debian/screen" -> MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {
+                    override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
+                        if (bytes.size == 6 && bytes[0].toInt() == 5) pointers.add(bytes.toByteArray())
+                    }
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
                     override fun onOpen(webSocket: WebSocket, response: Response) {
                         val stream = rfbStream()
                         var i = 0
@@ -136,7 +142,7 @@ class VmsScreenshotTest {
     @After
     fun tearDown() = server.close()
 
-    private val env by lazy { ComputeEnv(ComputeAccess(listOf(Endpoint(server.url("/"), OkHttpClient())), null), { "owner" }) }
+    internal val env by lazy { ComputeEnv(ComputeAccess(listOf(Endpoint(server.url("/"), OkHttpClient())), null), { "owner" }) }
     private val api by lazy { VmApi(env.access) }
     private val status by lazy { TitanJson.decodeFromString<VmStatus>(vmsJson) }
     private val volumes = listOf(Volume("Data", "/mnt/Data", true, "ok", 4_000_000_000_000, 1_500_000_000_000))
@@ -145,7 +151,7 @@ class VmsScreenshotTest {
         SnapshotSchedule(true, "03:00", listOf(0, 1, 2, 3, 4, 5, 6), 7, false, false),
     )
 
-    private fun vms(selected: String? = null, tab: VmTab? = null) = VmsState(api).apply {
+    internal fun vms(selected: String? = null, tab: VmTab? = null) = VmsState(api).apply {
         status = this@VmsScreenshotTest.status
         volumes = this@VmsScreenshotTest.volumes
         this.selected = selected
@@ -284,5 +290,43 @@ class VmsScreenshotTest {
     @Test
     fun withoutRights() = shot("vms-ohne-rechte", both = false) {
         VmsRoot(ComputeEnv(env.access, { "user" })) {}
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "de-w390dp-h844dp-xhdpi", sdk = [35])
+class MobileConsoleTest {
+    @get:org.junit.Rule val ui = androidx.compose.ui.test.junit4.createComposeRule()
+    private val fixture = VmsScreenshotTest()
+    @Before fun start() = fixture.setUp()
+    @After fun stop() = fixture.tearDown()
+
+    @Test fun separatePadMovesAndClicksInTheGuest() {
+        val state = fixture.vms("debian", VmTab.Screen)
+        val hint = RuntimeEnvironment.getApplication().getString(R.string.vms_pad_help)
+        ui.setContent { TitanTheme(dark = false) { VmsProgram(fixture.env, state, {}) } }
+        try {
+            ui.waitUntil(20000) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                ui.onAllNodesWithContentDescription(hint).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (e: ComposeTimeoutException) {
+            throw AssertionError(ui.onRoot().printToString(), e)
+        }
+        val pad = ui.onNodeWithContentDescription(hint)
+        pad.assertIsDisplayed().performTouchInput {
+            swipe(center, center + androidx.compose.ui.geometry.Offset(100f, 0f), 350)
+            click(center)
+        }
+        ui.waitUntil(5000) { fixture.pointers.any { it[1].toInt() == 1 } && fixture.pointers.last()[1].toInt() == 0 }
+        val click = fixture.pointers.first { it[1].toInt() == 1 }
+        org.junit.Assert.assertTrue(((click[2].toInt() and 255) * 256 + (click[3].toInt() and 255)) > 160)
+        ui.onNodeWithText("Tastatur").assertIsDisplayed()
+        ui.onNode(hasClickAction() and hasText("Trackpad")).performClick()
+        pad.assertDoesNotExist()
+        ui.onNodeWithText("Direkt").performClick()
+        pad.assertIsDisplayed()
+        ui.runOnIdle { state.tabChosen = VmTab.Overview }
+        ui.waitForIdle()
     }
 }

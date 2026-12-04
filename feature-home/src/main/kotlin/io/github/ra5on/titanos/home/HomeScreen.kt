@@ -149,8 +149,10 @@ fun HomeScreen(
     node: String? = null,
     /** Knopf mit dem Namen: Auswahl von NAS und Cluster-Knoten (ohne: das Seitenmenü). */
     onNas: (() -> Unit)? = null,
+    onRepair: (() -> Unit)? = null,
     /** Punkt am Seitenmenü (eine neue Version der App ist da, 1.02). */
     menuBadge: Boolean = false,
+    bellBadge: Boolean = false,
     /** Hinweis unter der Leiste (neue Version), null: keiner. */
     banner: (@Composable () -> Unit)? = null,
     /** Das Dock als Ziel beim Ziehen im Bearbeiten (die App zeichnet es). */
@@ -254,7 +256,7 @@ fun HomeScreen(
                     if (editing) {
                         EditBar(onAdd = { adding = true }, onDone = ::finish)
                     } else {
-                        HomeTopBar(title, node, state.problem != HomeProblem.Offline, onMenu, onNas ?: onMenu, onSearch, onNotifications, menuBadge, showMenu)
+                        HomeTopBar(title, node, state.problem != HomeProblem.Offline, onMenu, onNas ?: onMenu, onSearch, onNotifications, menuBadge, showMenu, bellBadge)
                     }
                 }
                 if (!editing) banner?.invoke()
@@ -270,6 +272,9 @@ fun HomeScreen(
                         ),
                         Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                     )
+                }
+                if (state.problem == HomeProblem.Certificate && onRepair != null) {
+                    io.github.ra5on.titanos.ui.components.TitanButton(stringResource(R.string.home_repair), onRepair)
                 }
                 HorizontalPager(
                     pager,
@@ -387,7 +392,7 @@ internal fun editPages(draft: PhonePrefs, keys: List<String>): List<List<String?
 }
 
 @Composable
-private fun HomeTopBar(title: String, node: String?, online: Boolean, onMenu: () -> Unit, onNas: () -> Unit, onSearch: () -> Unit, onNotifications: () -> Unit, menuBadge: Boolean = false, showMenu: Boolean = true) {
+private fun HomeTopBar(title: String, node: String?, online: Boolean, onMenu: () -> Unit, onNas: () -> Unit, onSearch: () -> Unit, onNotifications: () -> Unit, menuBadge: Boolean = false, showMenu: Boolean = true, bellBadge: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 6.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -400,7 +405,10 @@ private fun HomeTopBar(title: String, node: String?, online: Boolean, onMenu: ()
         }
         Box(Modifier.weight(1f)) { NasPill(nasPillText(title, node), online, onNas) }
         IconButton(TitanIcons.search, stringResource(UiR.string.ui_search), onSearch)
-        IconButton(TitanIcons.bell, stringResource(R.string.home_notifications), onNotifications)
+        Box {
+            IconButton(TitanIcons.bell, stringResource(if (bellBadge) R.string.home_unread else R.string.home_notifications), onNotifications)
+            if (bellBadge) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(10.dp).clip(CircleShape).background(Titan.colors.accent))
+        }
     }
 }
 
@@ -529,7 +537,10 @@ internal fun StatusCard(state: HomeState, photos: String?, onPhotos: (() -> Unit
                         problems > 0 -> add(pluralStringResource(R.plurals.home_volumes_attention, problems, problems))
                         else -> add(stringResource(R.string.home_all_good_text))
                     }
-                    state.uptimeSeconds?.let { add(uptime(it)) }
+                    if (state.problem == null) state.uptimeSeconds?.let { add(uptime(it)) }
+                    else state.lastSeen?.let {
+                        add(stringResource(R.string.home_last_seen, java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it))))
+                    }
                 }
                 if (parts.isNotEmpty()) Text(parts.joinToString(" · "), style = TitanType.body, color = c.muted)
             }

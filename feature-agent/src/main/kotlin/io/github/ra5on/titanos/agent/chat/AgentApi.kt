@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicReference
  * langer Lesezeit für den Ereignisstrom (das NAS schickt alle 20 s ein Lebenszeichen).
  */
 class AgentApi(private val nas: NasConnection, private val stream: NasConnection = nas) {
+    val personal = io.github.ra5on.titanos.net.PersonalAgent(nas)
 
     /** Ein „?…“ im Pfad wird zur Abfrage (sonst kodiert OkHttp es als %3F in den Pfad). */
     private fun url(base: HttpUrl, path: String, query: List<Pair<String, String>> = emptyList()): HttpUrl =

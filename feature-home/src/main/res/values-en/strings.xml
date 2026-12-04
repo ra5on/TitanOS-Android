@@ -166,4 +166,9 @@
     <string name="hs_bar_web">Bar as on the web</string>
     <string name="hs_bar_web_sub">Home · Apps · Files · Account, floating; on the left in landscape. Off: your own dock with programs of your choice.</string>
     <string name="hs_opacity">Dock opacity</string>
+    <string name="home_last_seen">Last seen %1$s</string>
+    <string name="home_repair">Check certificate</string>
+    <string name="home_check_pin">New fingerprint\n%1$s\n\nCompare it on the NAS through a trusted connection. Pair again and confirm on the NAS only if it matches. The old pairing is kept.</string>
+    <string name="home_pair_again">Pair again</string>
+    <string name="home_unread">Unread notifications</string>
 </resources>

@@ -23,8 +23,8 @@ android {
         // Wie die Handy-Apps: ab Android 13, also Wear OS 4.
         minSdk = 33
         targetSdk = 37
-        versionCode = 105
-        versionName = "1.05"
+        versionCode = 106
+        versionName = "1.06"
     }
     signingConfigs {
         if (releaseKeystore != null && releasePassword != null) {

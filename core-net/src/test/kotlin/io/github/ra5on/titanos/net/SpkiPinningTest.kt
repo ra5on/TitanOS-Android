@@ -43,6 +43,37 @@ class SpkiPinningTest {
     private fun get(e: Endpoint) = e.client.newCall(Request.Builder().url(e.base.resolve("/api/v1/session")!!).build()).execute()
 
     @Test
+    fun renewedPublicKeysNeedTheSameHostnameAndRootEvenWhenOldPinMatches() {
+        val root = HeldCertificate.Builder().certificateAuthority(0).build()
+        val trust = HandshakeCertificates.Builder().addTrustedCertificate(root.certificate).build().trustManager
+        val keys = mutableSetOf<String>()
+        for (host in listOf("localhost", "localhost", "wrong.invalid")) {
+            val cert = HeldCertificate.Builder().addSubjectAlternativeName(host).signedBy(root).build()
+            MockWebServer().use { proxy ->
+                proxy.useHttps(HandshakeCertificates.Builder().heldCertificate(cert).build().sslSocketFactory())
+                proxy.start()
+                val result = CertificateProbe.probe(ServerAddress("localhost", proxy.port), system = trust)
+                assertEquals(host == "localhost", result.publiclyValid)
+                assertTrue(keys.add(result.spki))
+                assertEquals(0, proxy.requestCount)
+            }
+        }
+        try {
+            get(endpoint(Spki.of(nasCert.certificate), publicCert = true)).close()
+            fail("public address fell back to an untrusted old key")
+        } catch (_: IOException) { }
+    }
+
+    @Test
+    fun addressTypeAndPublicLink() {
+        assertEquals(AddressKind.OTHER, AddressKind.of("fdroid.example.org"))
+        assertEquals(AddressKind.TAILSCALE, AddressKind.of("fd7a:115c:a1e0::1"))
+        assertEquals(AddressKind.LAN, AddressKind.of("fd00::1"))
+        val pin = Spki.of(nasCert.certificate)
+        assertTrue(PairLink.parse("titanos://pair?v=1&c=ABC&a=nas.example.org!$pin!le")!!.addresses.single().publicCert)
+    }
+
+    @Test
     fun spkiIsBase64UrlSha256OfPublicKey() {
         val spki = Spki.of(nasCert.certificate)
         assertEquals(43, spki.length)

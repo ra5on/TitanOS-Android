@@ -159,6 +159,14 @@ fun AgentPanel(
     phone: Boolean = false,
     onOpenInApp: ((String) -> Unit)? = null,
 ) {
+    io.github.ra5on.titanos.agent.app.AgentEntry(api.personal, modifier = modifier, close = onClose) {
+        LegacyAgentPanel(api, app, context, onClose, modifier, phone, onOpenInApp)
+    }
+}
+
+@Composable
+private fun LegacyAgentPanel(api: AgentApi, app: String, context: JsonObject?, onClose: () -> Unit,
+    modifier: Modifier, phone: Boolean, onOpenInApp: ((String) -> Unit)?) {
     val ctx = LocalContext.current
     val tr = remember { Tr.load(ctx) }
     val scope = rememberCoroutineScope()

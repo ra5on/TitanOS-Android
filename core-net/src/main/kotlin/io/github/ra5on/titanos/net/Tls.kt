@@ -114,6 +114,15 @@ data class ProbedCertificate(
  * nach dem Lesen abgebrochen, über diese Verbindung geht also nie eine Anfrage.
  */
 object CertificateProbe {
+    /** Old QR links have no certificate type. Only migrate a verified, still matching key. */
+    fun classify(p: PinnedAddress): PinnedAddress {
+        val address = p.address ?: return p
+        if (p.publicCert || p.spki.isEmpty() || address.kind != AddressKind.OTHER ||
+            ':' in address.host || address.host.all { it.isDigit() || it == '.' }) return p
+        val cert = runCatching { probe(address) }.getOrNull() ?: return p
+        return if (cert.publiclyValid && cert.hash.contentEquals(Spki.decode(p.spki))) p.copy(publicCert = true) else p
+    }
+
     private class Seen(val chain: Array<out X509Certificate>) : CertificateException("probe done")
 
     fun probe(address: ServerAddress, timeoutMillis: Int = 5000, system: X509TrustManager? = PinnedTrustManager.systemTrustManager()): ProbedCertificate {
@@ -131,6 +140,11 @@ object CertificateProbe {
         val ctx = SSLContext.getInstance("TLS").apply { init(null, arrayOf(capture), null) }
         try {
             (ctx.socketFactory.createSocket() as SSLSocket).use { socket ->
+                if (':' !in address.host && !address.host.all { it.isDigit() || it == '.' }) {
+                    socket.sslParameters = socket.sslParameters.apply {
+                        serverNames = listOf(javax.net.ssl.SNIHostName(address.host.trimEnd('.')))
+                    }
+                }
                 socket.soTimeout = timeoutMillis
                 socket.connect(java.net.InetSocketAddress(address.host, address.port), timeoutMillis)
                 try {
@@ -144,7 +158,7 @@ object CertificateProbe {
         }
         val chain = seen ?: throw java.io.IOException("the NAS did not show a certificate")
         val leaf = chain.first()
-        val valid = system != null && address.hasPublicName && try {
+        val valid = system != null && try {
             // „UNKNOWN“ wie bei TLS 1.3: die Schlüsselverwendung prüft die normale Verbindung später selbst.
             system.checkServerTrusted(chain, "UNKNOWN")
             OkHostnameVerifier.verify(address.host, leaf)

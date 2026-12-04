@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.launch
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
@@ -160,7 +161,14 @@ class AssistActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val model = agentHost()?.agentModel()
-        setContent { AssistSheet(this, model, onClose = { finish() }, onOpen = { id -> agentHost()?.openAgent(this, id); finish() }) }
+        setContent {
+            val legacy: @androidx.compose.runtime.Composable () -> Unit = {
+                AssistSheet(this, model, onClose = { finish() }, onOpen = { id -> agentHost()?.openAgent(this, id); finish() })
+            }
+            if (model == null) legacy() else io.github.ra5on.titanos.ui.theme.TitanTheme {
+                io.github.ra5on.titanos.agent.app.AgentEntry(model.api.personal, close = { finish() }, legacy = legacy)
+            }
+        }
     }
 }
 
@@ -219,6 +227,28 @@ object AnswerNotifier {
      * Eine Antwort als Nachricht: MessagingStyle mit Frage und Antwort, „Antworten“
      * (RemoteInput, ohne Oberfläche – geht im Auto per Sprache) und „Gelesen“.
      */
+    suspend fun followPersonal(context: Context, api: io.github.ra5on.titanos.net.PersonalAgent,
+        initial: io.github.ra5on.titanos.net.AgentJob, active: () -> Boolean) {
+        if (!enabled(context) || !allowed(context)) return
+        var job = initial
+        var attempts = 0
+        while (job.active && attempts++ < 40 && active()) {
+            kotlinx.coroutines.delay(3000)
+            if (!active()) return
+            job = try { api.job(initial.id) } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) { return }
+        }
+        val chat = job.request.chatId
+        val answer = job.result?.text.orEmpty()
+        if (!active() || job.seen || chat.isEmpty() || answer.isBlank() ||
+            io.github.ra5on.titanos.agent.app.AgentVisible.shown(chat)) return
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        val open = PendingIntent.getActivity(context, chat.hashCode(), intent.putExtra(EXTRA_CHAT, chat),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        post(context, Tr.load(context), chat, job.request.prompt.take(64), job.request.prompt, answer, open)
+    }
+
     fun post(context: Context, tr: Tr, chatId: String, title: String, question: String?, answer: String, open: PendingIntent?) {
         if (!enabled(context) || !allowed(context)) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -291,8 +321,18 @@ class ReplyReceiver : BroadcastReceiver() {
             AnswerNotifier.ACTION_READ -> {
                 // Gelesen heißt nicht „zu sehen“: gleich wieder „nicht mehr“, sonst hielte das NAS
                 // den Chat 40 s für offen und die nächste Antwort ginge nirgends hin (1.03).
-                model.seen(chat, true)
-                if (!io.github.ra5on.titanos.agent.app.AgentVisible.shown(chat)) model.seen(chat, false)
+                model.scope.launch {
+                    runCatching {
+                        val personal = model.api.personal
+                        if (personal.supported()) {
+                            personal.state().jobs.filter { it.request.chatId == chat && !it.seen && it.status == "done" }
+                                .forEach { personal.act(it, "seen") }
+                        } else {
+                            model.seen(chat, true)
+                            if (!io.github.ra5on.titanos.agent.app.AgentVisible.shown(chat)) model.seen(chat, false)
+                        }
+                    }
+                }
                 AnswerNotifier.cancel(context, chat)
             }
             AnswerNotifier.ACTION_REPLY -> {

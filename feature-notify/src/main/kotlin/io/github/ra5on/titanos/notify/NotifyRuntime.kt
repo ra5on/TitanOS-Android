@@ -3,6 +3,7 @@ package io.github.ra5on.titanos.notify
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -157,8 +158,45 @@ object NotifyRuntime {
     /** Eine Mitteilung des NAS [nas] in der Liste als gelesen merken und aus der Leiste nehmen. */
     fun markRead(context: Context, nas: String, id: String) {
         val note = inbox(context, nas).update { s -> Inbox.markRead(s, listOf(id)) to s.items.firstOrNull { it.id == id } }
+        syncBellSoon(context, nas)
         note?.let { Poster.cancel(context, Poster.tagOf(nas, it)) }
         changed()
+    }
+
+    private val bellLock = Mutex()
+    private val bellScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    fun syncBellSoon(context: Context, nas: String, delayMs: Long = 0) {
+        val app = context.applicationContext
+        bellScope.launch {
+            kotlinx.coroutines.delay(delayMs)
+            syncBell(app, nas)
+        }
+    }
+
+    suspend fun syncBell(context: Context, nas: String) = bellLock.withLock {
+        val api = api(nas) ?: return@withLock
+        val store = inbox(context, nas)
+        try {
+            val bell = api.bell()
+            if (api(nas) == null) return@withLock
+            val now = System.currentTimeMillis()
+            val changedBell = store.update { old ->
+                val next = bell.reconcile(old, now)
+                next to (old != next)
+            }
+            if (changedBell) changed()
+            val state = store.snapshot()
+            val times = state.items.filter { it.id in state.read }.mapNotNull { it.bellTime }
+                .distinct().filterNot { it in bell.readTimes.orEmpty() }
+            if (times.isNotEmpty()) api.read(times)
+            // Numbers can change on reboot. Resolve them from this fresh account snapshot.
+            for (ids in bell.dismissed(state, now).chunked(100)) api.dismiss(ids)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Bell access is admin-only. Push and local state still work without it or offline.
+        }
     }
 
     fun listOpened() {

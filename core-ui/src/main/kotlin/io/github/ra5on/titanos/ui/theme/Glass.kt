@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
  * - Regler „Deckkraft“ 0 (durchsichtig) bis 100 (deckend): glass = 80 − 0,75·v,
  *   blur = 10 + 0,2·v.
  * - Deckkraft der Flächen max(1 − glass/150; 0,45 dunkel), am Handy dunkel der
- *   eine Glaston rgb(19 43 53) mit mindestens 0,55, hell die Fläche zu 62 %.
+ *   eine Glaston rgb(19 43 53) mit mindestens 0,55, hell mit einer Kontrastuntergrenze.
  *
  * Ab Werk folgt die App dem Konto (`/preferences › appearance` glass/blur);
  * je Gerät lässt sich alles überschreiben. „Liquid“ (nur App) macht die Flächen
@@ -98,14 +98,15 @@ object TitanGlass {
     val slider: Int
         get() = if (level >= 0) level else (((80f - accountGlass) / 0.75f / 5f).roundToInt() * 5).coerceIn(0, 100)
 
-    val glass: Float get() = if (level >= 0) 80f - 0.75f * level else accountGlass.takeIf { it > 0f } ?: 45f
-    val blur: Float get() = if (level >= 0) 10f + 0.2f * level else accountBlur.takeIf { it > 0f } ?: 18f
+    val glass: Float get() = if (level >= 0) 80f - 0.75f * level else if (mode == "on" && accountGlass == 0f && accountBlur == 0f) 45f else accountGlass
+    val blur: Float get() = if (level >= 0) 10f + 0.2f * level else if (mode == "on" && accountGlass == 0f && accountBlur == 0f) 18f else accountBlur
     val liquid: Boolean get() = style == "liquid"
 
     /** Deckkraft der Glasflächen: wie das Web, „Liquid“ etwas klarer. */
     fun alpha(dark: Boolean): Float {
         // Formeln und Werte aus dem Web (erzeugt von web/scripts/android-theme.mjs, ui/generated/TitanGlass.kt).
-        val web = if (dark) WebGlass.darkToneAlpha(glass.roundToInt(), blur.roundToInt()) else WebGlass.LIGHT_SURFACE_ALPHA
+        if (glass == 0f) return 1f
+        val web = if (dark) WebGlass.darkToneAlpha(glass.roundToInt(), blur.roundToInt()) else WebGlass.lightToneAlpha(glass.roundToInt())
         return if (liquid) (web - 0.14f).coerceAtLeast(if (dark) 0.40f else 0.45f) else web
     }
 
@@ -118,9 +119,9 @@ object TitanGlass {
             border = base.text.copy(alpha = 0.15f), text = base.text, muted = base.muted,
             track = base.text.copy(alpha = 0.12f), chip = base.text.copy(alpha = 0.10f),
             accent = base.accent, onAccent = base.onAccent,
-            warnBg = base.warnBg.copy(alpha = .88f), warnBorder = base.warnBorder, warnText = base.warnText,
-            errorBg = base.errorBg.copy(alpha = .88f), errorBorder = base.errorBorder, errorText = base.errorText,
-            okBg = base.okBg.copy(alpha = .88f), okBorder = base.okBorder, okText = base.okText,
+            warnBg = base.warnBg.copy(alpha = 0.7f + 0.3f * a), warnBorder = base.warnBorder, warnText = base.warnText,
+            errorBg = base.errorBg.copy(alpha = 0.7f + 0.3f * a), errorBorder = base.errorBorder, errorText = base.errorText,
+            okBg = base.okBg.copy(alpha = 0.7f + 0.3f * a), okBorder = base.okBorder, okText = base.okText,
         )
     }
 

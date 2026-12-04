@@ -18,6 +18,7 @@ data class Note(
     val tag: String? = null,
     val link: String? = null,
     val app: String = "titanos",
+    val bellTime: String? = null,
 ) {
     val kind: Category get() = Category.of(category)
 

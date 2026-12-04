@@ -62,6 +62,13 @@ fun WebPage(session: WebSession, path: String, title: String, onClose: () -> Uni
                     loadUrl(origin.origin + path)
                 }
             },
+            onRelease = { view ->
+                view.stopLoading()
+                view.destroy()
+                android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(null)
+                CookieManager.getInstance().setCookie(session.origin.origin,
+                    WebCookie.session(session.cookieName, "") + "; Max-Age=0")
+            },
             modifier = Modifier.weight(1f),
         )
     }

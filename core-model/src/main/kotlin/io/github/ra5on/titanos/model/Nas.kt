@@ -18,6 +18,7 @@ data class SystemInfo(
     val hostname: String = "",
     val version: String = "",
     val uptimeSeconds: Long = 0,
+    val notificationsLatest: Long = 0,
 )
 
 /** `GET /api/v1/storage` (Ausschnitt). */

@@ -168,4 +168,9 @@
     <string name="hs_bar_web">Leiste wie im Web</string>
     <string name="hs_bar_web_sub">Start · Apps · Dateien · Konto, schwebend; quer links. Aus: das eigene Dock mit frei wählbaren Programmen.</string>
     <string name="hs_opacity">Deckkraft des Docks</string>
+    <string name="home_last_seen">Zuletzt gesehen %1$s</string>
+    <string name="home_repair">Zertifikat prüfen</string>
+    <string name="home_check_pin">Neuer Fingerabdruck\n%1$s\n\nVergleiche ihn direkt am NAS über einen vertrauenswürdigen Zugang. Nur bei Übereinstimmung neu koppeln und am NAS bestätigen. Die alte Kopplung bleibt erhalten.</string>
+    <string name="home_pair_again">Neu koppeln</string>
+    <string name="home_unread">Ungelesene Mitteilungen</string>
 </resources>

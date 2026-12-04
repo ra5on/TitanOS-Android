@@ -2,6 +2,8 @@ package io.github.ra5on.titanos.watch.data
 
 import io.github.ra5on.titanos.model.StorageInfo
 import io.github.ra5on.titanos.model.SystemInfo
+import io.github.ra5on.titanos.net.AgentJob
+import io.github.ra5on.titanos.net.PersonalAgent
 import io.github.ra5on.titanos.net.ApiException
 import io.github.ra5on.titanos.net.NasConnection
 import io.github.ra5on.titanos.net.decode
@@ -33,7 +35,7 @@ data class AppNotification(
 data class AppNotifications(val epoch: String = "", val latest: String = "", val reset: Boolean = false, val items: List<AppNotification> = emptyList())
 
 @Serializable
-data class Pending(val id: String = "", val tool: String = "", val level: String = "normal", val summary: String = "", val why: String? = null)
+data class Pending(val id: String = "", val tool: String = "", val level: String = "normal", val summary: String = "", val why: String? = null, @kotlinx.serialization.Transient val job: AgentJob? = null)
 
 @Serializable
 data class Entry(val id: String = "", val role: String = "", val content: String? = null, val kind: String? = null)
@@ -131,17 +133,57 @@ class WatchApi(private val nas: NasConnection) {
     suspend fun notifications(since: String?): AppNotifications =
         get("app/notifications", since?.takeIf { it.isNotBlank() }?.let { listOf("since" to it) }.orEmpty())
 
-    // KI-Agent.
-    suspend fun chats(): List<ChatInfo> = get<ChatList>("agent/chats").chats
-    suspend fun chat(id: String): Chat = get("agent/chats/$id")
-    suspend fun ask(chatId: String?, text: String): Chat =
-        if (chatId == null) post("agent/chats", MessageRequest(text)) else post("agent/chats/$chatId/messages", MessageRequest(text))
-    suspend fun decide(chatId: String, pendingId: String, approve: Boolean) = postNoContent("agent/chats/$chatId/decide", DecideRequest(pendingId, approve))
+    private val personal = PersonalAgent(nas)
+
+    // A watch card represents one job. Never look up a newer approval token when tapped.
+    private fun card(job: AgentJob): Chat {
+        val pending = if (job.approvable) Pending(
+            id = job.id + "/" + job.updated, tool = job.request.tool, summary = job.preview!!.details(), job = job,
+        ) else null
+        val state = when {
+            job.active -> "running"
+            pending != null -> "waiting"
+            job.status == "failed" -> "error"
+            job.status == "done" -> "idle"
+            else -> "interrupted"
+        }
+        return Chat(job.id, job.request.prompt.ifBlank { job.request.tool }, state, job.error.ifBlank { null }, pending,
+            buildList {
+                add(Entry(job.id, "user", job.request.prompt))
+                job.result?.let { add(Entry(job.id + "/answer", "assistant", it.text.ifBlank { it.title })) }
+            })
+    }
+
+    suspend fun chats(): List<ChatInfo> = if (personal.supported()) personal.state().jobs.map {
+        val c = card(it)
+        ChatInfo(c.id, c.title, c.state, it.updated)
+    } else get<ChatList>("agent/chats").chats
+
+    suspend fun chat(id: String): Chat = if (personal.supported()) card(personal.job(id)) else get("agent/chats/$id")
+
+    suspend fun ask(chatId: String?, text: String): Chat {
+        if (personal.supported()) {
+            val thread = chatId?.let { id ->
+                try { personal.job(id).request.chatId } catch (e: ApiException) { if (e.status == 404) null else throw e }
+            }
+            return card(personal.ask(thread, text))
+        }
+        return if (chatId == null) post("agent/chats", MessageRequest(text)) else post("agent/chats/$chatId/messages", MessageRequest(text))
+    }
+
+    suspend fun decide(chatId: String, pending: Pending, approve: Boolean) {
+        val job = pending.job
+        if (job != null) {
+            require(job.id == chatId)
+            personal.act(job, if (approve) "approve" else "cancel")
+        } else postNoContent("agent/chats/$chatId/decide", DecideRequest(pending.id, approve))
+    }
 
     /** Whisper am NAS, WAV mit 16 kHz mono. */
     suspend fun transcribe(wav: ByteArray, lang: String): String = withContext(Dispatchers.IO) {
+        val path = if (personal.supported()) "agent/speech/hear" else "agent/transcribe"
         nas.execute {
-            Request.Builder().url(url(it, "agent/transcribe", listOf("lang" to lang))).post(wav.toRequestBody("audio/wav".toMediaType())).build()
+            Request.Builder().url(url(it, path, listOf("lang" to lang))).post(wav.toRequestBody("audio/wav".toMediaType())).build()
         }.decode<Transcript>().text.trim()
     }
 

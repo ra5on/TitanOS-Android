@@ -71,6 +71,14 @@ fun visiblePrograms(role: String, services: Map<String, Boolean>): List<Program>
 /** Programme von „Ablage und Werkzeuge“ nur für Besitzer/Administratoren (roles: ADMIN in apps.ts). */
 val ADMIN_TOOL_PROGRAMS = setOf("plugins", "monitor", "logs", "planner")
 
+@androidx.compose.runtime.Composable
+fun HomePolling(home: HomeModel, visible: Boolean, onResume: () -> Unit) {
+    androidx.lifecycle.compose.LifecycleResumeEffect(home, visible) {
+        if (visible) { home.start(); onResume() }
+        onPauseOrDispose { home.stop() }
+    }
+}
+
 enum class HomeProblem { Offline, NotReady, Locked, Certificate }
 
 /** Eine Zeile der Widgets „Container“ und „VMs“: Name und ob es läuft (in Worten angezeigt). */
@@ -92,6 +100,10 @@ data class HomeState(
     /** null: noch nicht geladen oder nicht erlaubt. */
     val volumes: List<Volume>? = null,
     val uptimeSeconds: Long? = null,
+    val lastSeen: Long? = null,
+    val changedPin: String? = null,
+    val notificationsLatest: Long = 0,
+    val version: String = "",
     val programs: List<Program> = emptyList(),
     /** Für die Widgets „Container“ und „VMs“ (nur geladen, wenn eines davon auf dem Startbildschirm steht); null: noch nicht. */
     val docker: List<WidgetItem>? = null,
@@ -139,31 +151,29 @@ class HomeModel(
 
     /** Ein Widget kam dazu: gleich neu laden statt bis zur nächsten Runde zu warten. */
     fun refresh() {
-        viewModelScope.launch { load() }
+        if (poll?.isActive == true) { stop(); start() }
     }
 
-    suspend fun load() {
+    suspend fun load() = kotlinx.coroutines.supervisorScope {
         try {
-            val system = viewModelScope.async { api.system() }
-            val services = viewModelScope.async { runCatching { api.services() }.getOrDefault(emptyMap()) }
-            val nod = viewModelScope.async { directNas && api.hasNod() }
-            val own = viewModelScope.async { ownApps?.invoke().orEmpty() }
-            val storage = viewModelScope.async {
-                try {
-                    api.storage().volumes
-                } catch (e: ApiException) {
-                    if (e.status == 403) null else throw e
-                }
-            }
+            val system = async { api.system() }
+            val services = async { runCatching { api.services() }.getOrDefault(emptyMap()) }
+            val nod = async { directNas && api.hasNod() }
+            val own = async { runCatching { ownApps?.invoke() }.getOrNull().orEmpty() }
+            val storage = async { runCatching { api.storage().volumes }.getOrNull() }
             val kinds = widgetKinds
-            val docker = viewModelScope.async { if ("docker" in kinds) runCatching { lists?.invoke("docker") }.getOrNull() else null }
-            val vms = viewModelScope.async { if ("vms" in kinds) runCatching { lists?.invoke("vms") }.getOrNull() else null }
+            val docker = async { if ("docker" in kinds) runCatching { lists?.invoke("docker") }.getOrNull() else null }
+            val vms = async { if ("vms" in kinds) runCatching { lists?.invoke("vms") }.getOrNull() else null }
             val s = system.await()
             state = state.copy(
                 docker = docker.await() ?: state.docker,
                 vms = vms.await() ?: state.vms,
                 hostname = s.hostname.ifBlank { state.hostname },
                 uptimeSeconds = s.uptimeSeconds,
+                version = s.version,
+                lastSeen = System.currentTimeMillis(),
+                changedPin = null,
+                notificationsLatest = s.notificationsLatest,
                 volumes = storage.await(),
                 programs = visiblePrograms(role(), services.await() + ("nod" to nod.await())) +
                     own.await().map { Program(it.key, if (it.docker) "docker" else "store", if (it.docker) "blue" else "teal", it) },
@@ -173,14 +183,16 @@ class HomeModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            val cert = e.certificateChange() != null
+            val cert = e.certificateChange()
             state = state.copy(
                 loading = false,
+                uptimeSeconds = null,
+                changedPin = cert?.seenSpki,
                 programs = state.programs.filter { it.ownedApp == null },
                 problem = when {
-                    cert -> HomeProblem.Certificate
+                    cert != null -> HomeProblem.Certificate
                     e is SessionLockedException -> HomeProblem.Locked
-                    e is NasNotReadyException -> HomeProblem.NotReady
+                    e is ApiException || e !is java.io.IOException -> HomeProblem.NotReady
                     else -> HomeProblem.Offline
                 },
             )

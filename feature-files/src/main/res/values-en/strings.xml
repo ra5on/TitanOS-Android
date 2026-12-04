@@ -116,4 +116,5 @@
         <item quantity="one">%1$d file · %2$s</item>
         <item quantity="other">%1$d files · %2$s</item>
     </plurals>
+    <string name="office_update_webview">Update Android System WebView to open Office securely.</string>
 </resources>

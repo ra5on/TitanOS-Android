@@ -106,7 +106,11 @@ fun AgentRoute() {
                 AgentView.Answer(question, chat)
             } catch (e: Exception) {
                 if (e is io.github.ra5on.titanos.net.ApiException && e.status == 404) g.settings.lastChat = null
-                AgentView.Failed(if (e.isHidden()) R.string.w_agent_err_rights else R.string.w_err_reach)
+                AgentView.Failed(when ((e as? io.github.ra5on.titanos.net.ApiException)?.status) {
+                    404 -> R.string.w_agent_unavailable
+                    403 -> R.string.w_agent_err_rights
+                    else -> R.string.w_err_reach
+                })
             }
         }
     }
@@ -118,7 +122,7 @@ fun AgentRoute() {
         view = AgentView.Working(question)
         job = scope.launch {
             view = try {
-                api.decide(chat.id, pending.id, approve)
+                api.decide(chat.id, pending, approve)
                 val next = awaitAgent(api, api.chat(chat.id), decided = pending.id)
                 if (g.settings.readAloud) speak(answerOf(next))
                 AgentView.Answer(question, next)

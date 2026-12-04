@@ -120,7 +120,7 @@ object WidgetRefresh {
                 if (e.status == 403) null else throw e
             }
             val sample = try {
-                api.monitoring(1).lastOrNull()
+                api.monitoring().lastOrNull()
             } catch (e: ApiException) {
                 null
             }

@@ -74,7 +74,7 @@ open class PinnedWebViewClient(
     @android.annotation.SuppressLint("WebViewClientOnReceivedSslError")
     override fun onReceivedSslError(view: android.webkit.WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) {
         val cert = error.certificate?.x509Certificate
-        if (origin.owns(error.url) && cert != null && Spki.matches(cert, origin.spki)) {
+        if (!origin.allowPublic && origin.owns(error.url) && cert != null && Spki.matches(cert, origin.spki)) {
             handler.proceed()
         } else {
             handler.cancel()

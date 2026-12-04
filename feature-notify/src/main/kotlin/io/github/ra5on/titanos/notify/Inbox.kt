@@ -11,7 +11,7 @@ data class InboxState(
     val marker: String = "",
     /** Älteste zuerst. */
     val items: List<Note> = emptyList(),
-    /** Gelesen (nur am Handy; das NAS kennt keine Gelesen-Marke). */
+    /** Gelesen. NAS-Meldungen werden über die Zeit in der Glocke abgeglichen. */
     val read: Set<String> = emptySet(),
     /** Einmal abgeglichen: erst danach wird Neues als Android-Mitteilung gezeigt. */
     val primed: Boolean = false,
@@ -81,7 +81,7 @@ object Inbox {
     fun markUnread(state: InboxState, ids: Collection<String>): InboxState =
         state.copy(read = state.read - ids.toSet(), keptUnread = state.keptUnread + ids.filter { id -> state.items.any { it.id == id } })
 
-    /** Am Handy löschen; das NAS kennt kein Löschen, deshalb merkt sich die App die Marke. */
+    /** Lokal löschen und die zugehörige Zeit für den Abgleich behalten. */
     fun delete(state: InboxState, ids: Collection<String>, now: Long): InboxState {
         val gone = state.items.filter { it.id in ids }
         if (gone.isEmpty()) return state
@@ -90,7 +90,8 @@ object Inbox {
             items = state.items.filter { it.id !in set },
             read = state.read - set,
             keptUnread = state.keptUnread - set,
-            deleted = state.deleted + gone.associate { it.id to (if (it.millis > 0) it.millis else now) },
+            deleted = state.deleted + gone.associate { it.id to (if (it.millis > 0) it.millis else now) } +
+                gone.mapNotNull { it.bellTime?.let { time -> "dismiss:$time" to now } }.toMap(),
         )
     }
 
@@ -102,7 +103,7 @@ object Inbox {
         return state.copy(
             items = (state.items + back).sortedBy { it.millis },
             read = state.read + back.map { it.id }.filter { it in read },
-            deleted = state.deleted - back.map { it.id }.toSet(),
+            deleted = state.deleted - back.map { it.id }.toSet() - back.map { "dismiss:${it.bellTime}" }.toSet(),
         )
     }
 

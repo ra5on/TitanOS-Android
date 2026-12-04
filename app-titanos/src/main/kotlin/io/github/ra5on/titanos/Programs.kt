@@ -60,7 +60,7 @@ private fun ProgramBody(graph: AppGraph, id: String, nas: io.github.ra5on.titano
         "agent" -> {
             // Zuerst angemeldet: die Zurück-Handler des Agenten (Chat, Menü) greifen vorher.
             androidx.activity.compose.BackHandler(onBack = onClose)
-            AgentWindow(graph, graph.programLink.orEmpty())
+            AgentWindow(graph, graph.programLink.orEmpty(), onClose)
         }
         else -> onClose()
     }
@@ -95,5 +95,5 @@ internal fun NodProgram(graph: AppGraph, onClose: () -> Unit) {
     val access = remember(pairing) {
         io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
     }
-    io.github.ra5on.titanos.nod.NodRoot(access, onClose)
+    io.github.ra5on.titanos.nod.NodRoot(access, onClose, pairing.addresses)
 }

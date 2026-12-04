@@ -1,6 +1,7 @@
 package io.github.ra5on.titanos.settings.common
 
 import io.github.ra5on.titanos.net.NasConnection
+import io.github.ra5on.titanos.net.PersonalAgent
 import io.github.ra5on.titanos.net.throwIfError
 import kotlinx.coroutines.Dispatchers
 import kotlin.coroutines.CoroutineContext
@@ -35,6 +36,8 @@ class SettingsApi(
      */
     val io: CoroutineContext = Dispatchers.IO,
 ) {
+
+    val personal = PersonalAgent(nas)
 
     private fun url(base: HttpUrl, path: String): HttpUrl {
         val clean = path.removePrefix("/")

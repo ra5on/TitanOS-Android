@@ -36,7 +36,7 @@ class WatchApp : Application() {
 
 class WatchGraph(private val app: Context, val store: PairingStore) {
     val key = KeystoreDeviceKey(KEY_ALIAS)
-    val shared = NasConnection.sharedClient()
+    val shared = NasConnection.sharedClient(app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty())
     val status = StatusStore(app)
     val settings = WatchSettings(app)
 

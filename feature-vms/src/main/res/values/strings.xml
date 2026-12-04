@@ -50,4 +50,6 @@
     <string name="vms_job_review">Das Ergebnis braucht eine Prüfung:</string>
     <string name="vms_pick_file">Datei wählen …</string>
     <string name="vms_sha_invalid">64 Hexadezimalzeichen (0–9, a–f).</string>
+    <string name="vms_resize_rejected">Der Gast hat die Auflösung abgelehnt. Das Bild wird eingepasst.</string>
+    <string name="vms_pad_help">Tippen klickt. Zwei Finger scrollen oder öffnen das Kontextmenü. Zum Ziehen zweimal tippen und halten.</string>
 </resources>

@@ -71,6 +71,21 @@ internal sealed interface OverviewDialog {
 
 /** Zustand der Übersicht (storage-page.svelte.ts), bleibt beim Wechsel der Seiten des Programms. */
 internal class OverviewState {
+    companion object {
+        val Saver = androidx.compose.runtime.saveable.listSaver<OverviewState, String>(
+            save = { listOf(it.tab, it.query, it.filter, it.volumeFilter, it.sort, it.selected, it.selectedDisk) },
+            restore = { values -> OverviewState().apply {
+                tab = values[0]
+                query = values[1]
+                filter = values[2]
+                volumeFilter = values[3]
+                sort = values[4]
+                selected = values[5]
+                selectedDisk = values[6]
+            } },
+        )
+    }
+
     var tab by mutableStateOf("volumes")
     var query by mutableStateOf("")
     var filter by mutableStateOf("all")

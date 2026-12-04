@@ -51,7 +51,7 @@ class VmsState(val api: VmApi) {
     private val loading = Mutex()
 
     val vms: List<Vm> get() = status?.vms.orEmpty()
-    val current: Vm? get() = vms.firstOrNull { it.name == selected } ?: vms.firstOrNull()
+    val current: Vm? get() = if (selected == null) vms.firstOrNull() else vms.firstOrNull { it.name == selected }
 
     /** Ohne Wahl: laufende VM → Bildschirm, ausgeschaltete → Übersicht. */
     val tab: VmTab get() = tabChosen ?: if (current?.running == true) VmTab.Screen else VmTab.Overview
@@ -85,6 +85,10 @@ class VmsState(val api: VmApi) {
         refreshing = true
         try {
             val next = api.status()
+            if (selected != null && next.vms.none { it.name == selected }) {
+                detailOpen = false
+                tabChosen = null
+            }
             status = next
             error = null
             refreshError = null

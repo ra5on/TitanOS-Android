@@ -4,9 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import android.net.http.SslError
+import io.github.ra5on.titanos.net.*
 import android.webkit.CookieManager
-import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -54,9 +53,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Opens only the Nod assigned to the currently paired TitanOS account. */
 @Composable
-fun NodRoot(access: ComputeAccess, onClose: () -> Unit) {
+fun NodRoot(access: ComputeAccess, onClose: () -> Unit, addresses: List<PinnedAddress> = emptyList()) {
     // Switching the connection removes the old view, cancels requests and creates clean status.
-    key(access) { NodProgram(remember(access) { NodApi(access) }, onClose) }
+    key(access) { NodProgram(remember(access) { NodApi(access, addresses) }, onClose) }
 }
 
 @Composable
@@ -67,6 +66,7 @@ private fun NodProgram(api: NodApi, onClose: () -> Unit) {
     var opening by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<Int?>(null) }
     var entry by remember { mutableStateOf<HttpUrl?>(null) }
+    var verified by remember { mutableStateOf<PinnedOrigin?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -98,7 +98,7 @@ private fun NodProgram(api: NodApi, onClose: () -> Unit) {
         )
         val target = entry
         if (target != null) {
-            NodPage(target, Modifier.weight(1f)) { error ->
+            NodPage(target, requireNotNull(verified), Modifier.weight(1f)) { error ->
                 entry = null
                 problem = error
             }
@@ -127,6 +127,7 @@ private fun NodProgram(api: NodApi, onClose: () -> Unit) {
                                 problem = null
                                 scope.launch {
                                     try {
+                                        verified = api.verify(origin)
                                         entry = api.open(current)
                                     } catch (e: CancellationException) {
                                         throw e
@@ -191,7 +192,7 @@ internal fun sameNodOrigin(entry: HttpUrl, url: String): Boolean =
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun NodPage(entry: HttpUrl, modifier: Modifier, onProblem: (Int) -> Unit) {
+private fun NodPage(entry: HttpUrl, pinned: PinnedOrigin, modifier: Modifier, onProblem: (Int) -> Unit) {
     AndroidView(
         modifier = modifier.fillMaxWidth(),
         factory = { context ->
@@ -204,7 +205,8 @@ private fun NodPage(entry: HttpUrl, modifier: Modifier, onProblem: (Int) -> Unit
                 settings.javaScriptCanOpenWindowsAutomatically = false
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-                webViewClient = object : WebViewClient() {
+                val proxy = PinnedWebProxy(pinned, cookies = WebViewCookies::read, cookieSink = WebViewCookies::write)
+                webViewClient = object : PinnedWebViewClient(context, pinned, proxy, { onProblem(R.string.nod_tls) }) {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                         !sameNodOrigin(entry, request.url.toString())
 
@@ -214,11 +216,6 @@ private fun NodPage(entry: HttpUrl, modifier: Modifier, onProblem: (Int) -> Unit
                             view.stopLoading()
                             onProblem(R.string.nod_unreachable)
                         }
-                    }
-
-                    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-                        handler.cancel()
-                        onProblem(R.string.nod_tls)
                     }
 
                     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -238,6 +235,7 @@ private fun NodPage(entry: HttpUrl, modifier: Modifier, onProblem: (Int) -> Unit
             view.stopLoading()
             view.webViewClient = WebViewClient()
             view.destroy()
+            WebViewCookies.write(pinned.origin, "__Host-titanos_app=; Path=/; Secure; HttpOnly; Max-Age=0")
         },
     )
 }

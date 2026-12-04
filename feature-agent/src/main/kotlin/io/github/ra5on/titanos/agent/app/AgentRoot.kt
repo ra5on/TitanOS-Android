@@ -148,7 +148,7 @@ fun AgentRoot(
     LaunchedEffect(model.listsReady) {
         if (model.listsReady) runCatching { io.github.ra5on.titanos.agent.core.Appearance.fromAccount(model.api.getJson("preferences") as kotlinx.serialization.json.JsonObject) }
     }
-    io.github.ra5on.titanos.agent.core.AgentTheme(model.look) {
+    androidx.compose.runtime.key(model) {
         AgentShell(model, nav, AppHooks(versionName, hostname, onUnpair, user), speech, tr)
     }
 }

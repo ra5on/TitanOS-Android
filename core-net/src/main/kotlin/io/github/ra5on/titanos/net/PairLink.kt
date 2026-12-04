@@ -3,7 +3,7 @@ package io.github.ra5on.titanos.net
 import java.net.URLDecoder
 
 /** Eine Adresse aus der Kopplung mit dem SPKI-Wert, den das NAS für sie meldet (leer: keiner bekannt). */
-data class LinkAddress(val address: ServerAddress, val spki: String)
+data class LinkAddress(val address: ServerAddress, val spki: String, val publicCert: Boolean = false)
 
 /** Inhalt von `titanos://pair?v=1&c=<code>&a=<server>!<spki>&a=…` (QR-Code oder „Auf diesem Handy öffnen“). */
 data class PairLink(val code: String, val addresses: List<LinkAddress>) {
@@ -28,12 +28,14 @@ data class PairLink(val code: String, val addresses: List<LinkAddress>) {
             val code = values.firstOrNull { it.first == "c" }?.second?.trim().orEmpty()
             if (code.isEmpty() || code.length > 128 || code.any { !(it.isLetterOrDigit() || it == '-' || it == '_') }) return null
             val addresses = values.filter { it.first == "a" }.mapNotNull { (_, a) ->
-                val bang = a.lastIndexOf('!')
-                val server = if (bang >= 0) a.substring(0, bang) else a
-                val spki = if (bang >= 0) a.substring(bang + 1) else ""
+                val fields = a.split('!')
+                val server = fields[0]
+                val spki = fields.getOrNull(1).orEmpty()
+                val type = fields.getOrNull(2).orEmpty()
+                if (fields.size > 3 || type !in setOf("", "le", "public", "letsencrypt", "self")) return@mapNotNull null
                 val address = ServerAddress.parse(server) ?: return@mapNotNull null
                 if (spki.isNotEmpty() && Spki.decode(spki) == null) return@mapNotNull null
-                LinkAddress(address, spki)
+                LinkAddress(address, spki, publicCert = type in setOf("le", "public", "letsencrypt"))
             }.distinctBy { it.address }
             if (addresses.isEmpty()) return null
             return PairLink(code, addresses)

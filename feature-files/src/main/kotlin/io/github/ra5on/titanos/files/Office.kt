@@ -9,7 +9,8 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
-import android.webkit.JavascriptInterface
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -129,7 +130,7 @@ private val ALLOWED_API = listOf("/api/v1/files/", "/api/v1/webapps", "/api/v1/p
  * Die Rahmenseite (assets/titanos-office.html) liegt unter dem Ursprung des
  * NAS, damit das Programm wie im Web eingebettet läuft.
  */
-@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: String?, onClose: () -> Unit, local: LocalDoc? = null) {
     val access = model.access ?: return
@@ -144,6 +145,7 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
     var current by remember { mutableStateOf(name) }
     var notice by remember { mutableStateOf<String?>(null) }
     var web by remember { mutableStateOf<WebView?>(null) }
+    val accessRule = remember(location, local, name) { OfficeRule(location.root.id, if (local == null) name?.let(location::full) else null) }
     val main = remember { Handler(Looper.getMainLooper()) }
     val texts = OfficeTexts(
         certificate = stringResource(R.string.office_certificate),
@@ -206,14 +208,14 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                         },
                         // Die Sitzung setzt der Client der App selbst (und erneuert sie bei 401); hier nur auffrischen.
                         renew = { runBlocking { runCatching { model.files?.webapps() } } },
-                        put = { target, b64 -> officePut(h, target, b64) },
+                        put = { target, b64 -> officePut(h, target, b64, accessRule) },
                         onAsk = { a -> main.post { askName = a.name; ask = a } },
                         onDirty = { d -> main.post { dirty = d } },
                         onError = { kind, code -> main.post { notice = String.format(errorText, kind, code) } },
                         onSaved = { path -> main.post { notice = texts.saved; current = path.substringAfterLast('/'); dirty = false; scope.launch { model.reload() } } },
                         onPick = { accept, _ -> main.post { pick.launch(acceptTypes(accept)) } },
                         onKeep = { n, b64 ->
-                            val ok = runCatching { keepOnPhone(context, n, Base64.decode(b64, Base64.DEFAULT)) }.isSuccess
+                            val ok = accessRule.consumeExport(n) && runCatching { keepOnPhone(context, n, Base64.decode(b64, Base64.DEFAULT)) }.isSuccess
                             main.post { notice = if (ok) texts.keptOnPhone else String.format(errorText, "phone", "") }
                         },
                     )
@@ -232,9 +234,22 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                             settings.setSupportMultipleWindows(false)
                             settings.javaScriptCanOpenWindowsAutomatically = false
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                            addJavascriptInterface(bridge, "TitanOffice")
+                            if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                                failed = ctx.getString(R.string.office_update_webview)
+                                return@apply
+                            }
+                            WebViewCompat.addWebMessageListener(this, "TitanOffice", setOf(h.origin)) { view, message, source, top, reply ->
+                                if (top && h.pinned.owns(source.toString()) && view.url == h.origin + HOST_PATH &&
+                                    message.type == androidx.webkit.WebMessageCompat.TYPE_STRING) {
+                                    val raw = message.data.orEmpty()
+                                    if (raw.length <= MAX_MESSAGE) scope.launch {
+                                        val response = withContext(Dispatchers.IO) { bridge.dispatch(raw) }
+                                        if (web === view && view.url == h.origin + HOST_PATH) reply.postMessage(response)
+                                    }
+                                }
+                            }
                             // Der Client des Service Workers gilt prozessweit: nur der Application-Kontext, keine Activity festhalten.
-                            val client = OfficeClient(ctx.applicationContext, h) { failed = texts.certificate; stopLoading() }
+                            val client = OfficeClient(ctx.applicationContext, h, accessRule) { failed = texts.certificate; stopLoading() }
                             // Ein Service Worker käme sonst am WebViewClient vorbei; /sw.js ist ohnehin gesperrt.
                             client.routeServiceWorkers()
                             webViewClient = client
@@ -253,7 +268,13 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                     },
                     modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(),
                 )
-                DisposableEffect(Unit) { onDispose { web?.destroy(); web = null } }
+                DisposableEffect(h) { onDispose {
+                    accessRule.close()
+                    android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(null)
+                    web?.stopLoading()
+                    web?.destroy()
+                    web = null
+                } }
             } else if (failed == null) {
                 Text(stringResource(UiR.string.ui_loading), style = TitanType.body, color = c.muted, modifier = Modifier.padding(16.dp))
             } else {
@@ -272,7 +293,20 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
             )
         }
         ask?.let { a ->
-            val done = { v: String? -> ask = null; answer(a.id, v) }
+            val done = { v: String? ->
+                ask = null
+                val selected = when (a.kind) {
+                    "created" -> if (v == "nas") a.name else null
+                    "exists" -> if (v == "replace") a.name else v?.removePrefix("name:")
+                    "saveas" -> v
+                    else -> null
+                }
+                if (selected != null && validOfficeName(selected) && local == null) {
+                    accessRule.confirm(location.full(selected), a.kind == "exists" && v == "replace")
+                }
+                if (v == "phone" && a.kind == "created" && validOfficeName(a.name)) accessRule.export(a.name)
+                answer(a.id, v)
+            }
             when (a.kind) {
                 "conflict" -> ConfirmDialog(
                     title = stringResource(R.string.office_conflict_title),
@@ -368,13 +402,17 @@ internal fun officeConfig(app: WebApp, location: Location, name: String?, author
  * jedes Gerät mit einem öffentlich gültigen Zertifikat für den Namen.
  * Liefert `{"status":…,"body":"…"}` für die Rahmenseite.
  */
-internal fun officePut(host: OfficeHost, target: String, b64: String): String {
+internal fun officePut(host: OfficeHost, target: String, b64: String, rule: OfficeRule): String {
     val url = host.pinned.base.resolve(target)
-    if (url == null || !host.pinned.owns(url) || url.encodedPath != PUT_PATH) return putResult(403, "")
+    if (url == null || !host.pinned.owns(url) || url.encodedPath != PUT_PATH || !rule.allows(url, true)) return putResult(403, "")
+    if (b64.length > MAX_MESSAGE) return putResult(413, "")
     return try {
         val bytes = Base64.decode(b64, Base64.DEFAULT)
         val request = Request.Builder().url(url).put(bytes.toRequestBody("application/octet-stream".toMediaType())).build()
-        host.client.newCall(request).execute().use { r -> putResult(r.code, r.body.string()) }
+        host.client.newCall(request).execute().use { r ->
+            if (r.isSuccessful) rule.written(url.queryParameter("path").orEmpty())
+            putResult(r.code, r.body.string())
+        }
     } catch (e: java.io.IOException) {
         putResult(503, "{\"error\":{\"code\":\"unreachable\"}}")
     } catch (e: IllegalArgumentException) {
@@ -383,6 +421,36 @@ internal fun officePut(host: OfficeHost, target: String, b64: String): String {
 }
 
 internal fun putResult(status: Int, body: String): String = buildJsonObject { put("status", status); put("body", body) }.toString()
+
+internal fun validOfficeName(name: String): Boolean =
+    name.isNotBlank() && name.length <= 255 && name != "." && name != ".." &&
+        name.none { it == '/' || it == '\\' || it.isISOControl() }
+
+/** A message cannot grant access. Only the native save dialog can confirm a second name. */
+internal class OfficeRule(private val root: String, private val original: String?) {
+    private var selected: String? = null
+    private var overwrite = false
+    private var exported: String? = null
+    private var closed = false
+
+    @Synchronized fun close() { closed = true }
+    @Synchronized fun confirm(path: String, replace: Boolean) { selected = path; overwrite = replace }
+    @Synchronized fun written(path: String) { if (path == selected) overwrite = true }
+    @Synchronized fun export(name: String) { exported = name }
+    @Synchronized fun consumeExport(name: String): Boolean {
+        if (closed || !validOfficeName(name) || name != exported) return false
+        exported = null
+        return true
+    }
+    @Synchronized fun allows(url: okhttp3.HttpUrl, write: Boolean): Boolean {
+        if (closed || url.username.isNotEmpty() || url.password.isNotEmpty() || url.fragment != null) return false
+        if (url.queryParameterNames.any { it !in setOf("root", "path", "expect") } ||
+            url.queryParameterNames.size != url.querySize || url.queryParameter("root") != root) return false
+        val path = url.queryParameter("path") ?: return false
+        if (!path.split('/').all(::validOfficeName)) return false
+        return path == original || (path == selected && (!write || overwrite || url.queryParameter("expect") == "none"))
+    }
+}
 
 private const val PUT_PATH = "/api/v1/files/content"
 
@@ -400,23 +468,34 @@ private class OfficeBridge(
     private val onPick: (String, Boolean) -> Unit,
     private val onKeep: (String, String) -> Unit,
 ) {
-    @JavascriptInterface fun config(): String = config
-    @JavascriptInterface fun readLocal(): String = runCatching { readLocal.invoke() }.getOrDefault("")
-    @JavascriptInterface fun writeLocal(data: String): String = runCatching { writeLocal.invoke(data) }.getOrDefault("error")
-    @JavascriptInterface fun ready() = Unit
-    @JavascriptInterface fun opened(@Suppress("UNUSED_PARAMETER") size: Long) = Unit
-    @JavascriptInterface fun renew(): Boolean = runCatching { renew.invoke() }.isSuccess
-    @JavascriptInterface fun put(target: String, data: String): String = runCatching { put.invoke(target, data) }.getOrDefault(putResult(503, ""))
-    @JavascriptInterface fun ask(kind: String, json: String, id: Int) {
-        val name = runCatching { (Json.parseToJsonElement(json) as JsonObject)["name"]?.let { (it as JsonPrimitive).contentOrNull } }.getOrNull().orEmpty()
-        onAsk(OfficeAsk(kind, name, id))
+    fun dispatch(raw: String): String {
+        val input = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return "{}"
+        val args = input.optJSONArray("args") ?: return "{}"
+        val response = org.json.JSONObject().put("id", input.optLong("id"))
+        try {
+            val value: Any = when (input.getString("method")) {
+                "config" -> config
+                "readLocal" -> readLocal()
+                "writeLocal" -> writeLocal(args.getString(0))
+                "renew" -> runCatching(renew).isSuccess
+                "put" -> put(args.getString(0), args.getString(1))
+                "ask" -> {
+                    val kind = args.getString(0)
+                    val name = org.json.JSONObject(args.getString(1)).optString("name")
+                    require(kind in setOf("created", "saveas", "conflict", "exists") && validOfficeName(name))
+                    onAsk(OfficeAsk(kind, name, args.getInt(2)))
+                }
+                "dirty" -> onDirty(args.getBoolean(0))
+                "error" -> onError(args.getString(0).take(80), args.getString(1).take(256))
+                "saved" -> onSaved(args.getString(0).take(4096))
+                "pick" -> onPick(args.getString(0).take(512), args.getBoolean(1))
+                "keepOnPhone" -> onKeep(args.getString(0), args.getString(1))
+                else -> Unit
+            }
+            if (value != Unit) response.put("value", value)
+        } catch (_: Exception) { response.put("error", true) }
+        return response.toString()
     }
-    @JavascriptInterface fun dirty(on: Boolean) = onDirty(on)
-    @JavascriptInterface fun error(kind: String, code: String) = onError(kind, code)
-    @JavascriptInterface fun saved(path: String) = onSaved(path)
-    @JavascriptInterface fun adopted(@Suppress("UNUSED_PARAMETER") path: String) = Unit
-    @JavascriptInterface fun pick(accept: String, multiple: Boolean) = onPick(accept, multiple)
-    @JavascriptInterface fun keepOnPhone(name: String, data: String) = onKeep(name, data)
 }
 
 /**
@@ -424,15 +503,20 @@ private class OfficeBridge(
  * über den gepinnten Client (GET); Anfragen mit Inhalt sperrt die WebView, das
  * Speichern geht über die Brücke ([officePut]). Fremde Seiten öffnet sie nicht.
  */
-private class OfficeClient(context: Context, private val host: OfficeHost, onBadCert: () -> Unit) :
+private class OfficeClient(context: Context, private val host: OfficeHost, private val rule: OfficeRule, onBadCert: () -> Unit) :
     PinnedWebViewClient(context, host.pinned, PinnedWebProxy(host.pinned, host.client), onBadCert) {
 
-    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = !origin.owns(request.url.toString())
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = !origin.owns(request.url.toString()) || (request.isForMainFrame && request.url.path != HOST_PATH)
 
     override fun route(request: WebResourceRequest): WebResourceResponse? {
         val uri = request.url
         if (!origin.owns(uri.toString())) return blocked()
         val path = uri.path.orEmpty()
+        if (request.isForMainFrame && path != HOST_PATH) return blocked()
+        if (path.startsWith("/api/v1/files/")) {
+            val url = origin.base.resolve(uri.toString()) ?: return blocked()
+            if (url.encodedPath !in setOf("/api/v1/files/download", "/api/v1/files/properties") || !rule.allows(url, false)) return blocked()
+        }
         if (path == HOST_PATH) {
             return WebResourceResponse("text/html", "utf-8", context.assets.open("titanos-office.html")).apply {
                 responseHeaders = mapOf("Cache-Control" to "no-store", "Content-Security-Policy" to "frame-ancestors 'none'; object-src 'none'")
@@ -452,7 +536,8 @@ private fun acceptTypes(accept: String): Array<String> {
 }
 
 private const val PICK_LIMIT = 50L * 1024 * 1024
-private const val LOCAL_LIMIT = 200L * 1024 * 1024
+private const val LOCAL_LIMIT = 16L * 1024 * 1024
+private const val MAX_MESSAGE = 24 * 1024 * 1024
 
 private fun readPicked(context: Context, uri: Uri): Pair<String, ByteArray>? {
     var name = "datei"

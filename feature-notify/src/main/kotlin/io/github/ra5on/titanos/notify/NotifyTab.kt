@@ -107,20 +107,24 @@ fun NotifyTab(nav: @Composable () -> Unit) {
         return
     }
 
-    val state = remember(changes) { NotifyRuntime.inbox(context).snapshot() }
+    val nas = NotifyRuntime.active()
+    val state = remember(changes, nas) { NotifyRuntime.inbox(context).snapshot() }
     // Was man in der Liste gesehen hat, gilt als gelesen; die Leiste wird leer.
     LaunchedEffect(changes) {
         if (Inbox.unread(state) > 0) {
             Poster.cancelAll(context)
         }
     }
-    DisposableEffect(Unit) {
+    DisposableEffect(nas) {
         onDispose {
-            val inbox = NotifyRuntime.inbox(context)
+            val inbox = NotifyRuntime.inbox(context, nas)
             // Bewusst als ungelesen Markiertes bleibt ungelesen (Wischen, Entwurf 10).
             inbox.update { s -> Inbox.markSeen(s) to Unit }
+            NotifyRuntime.changed()
+            NotifyRuntime.syncBellSoon(context, nas)
         }
     }
+    LaunchedEffect(nas, resumed, state.read) { NotifyRuntime.syncBell(context, nas) }
     var undo by remember { mutableStateOf<NoteUndo?>(null) }
     var actionsFor by remember { mutableStateOf<Note?>(null) }
     fun setRead(n: Note, read: Boolean) {
@@ -130,6 +134,7 @@ fun NotifyTab(nav: @Composable () -> Unit) {
         undo = NoteUndo(if (read) NoteUndo.Kind.Read else NoteUndo.Kind.Unread, listOf(n), if (read) emptySet() else setOf(n.id))
     }
     fun delete(n: Note) {
+        NotifyRuntime.syncBellSoon(context, nas, 11000L)
         val before = NotifyRuntime.inbox(context).snapshot()
         NotifyRuntime.inbox(context).update { s -> Inbox.delete(s, listOf(n.id), System.currentTimeMillis()) to Unit }
         Poster.cancel(context, Poster.tagOf(NotifyRuntime.active(), n))

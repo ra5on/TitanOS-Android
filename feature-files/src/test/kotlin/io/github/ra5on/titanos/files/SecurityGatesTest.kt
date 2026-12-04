@@ -77,7 +77,8 @@ class OfficePutTest {
             val host = OfficeHost(PinnedOrigin(nas.url("/"), OkHttpClient(), "", false), client)
             val b64 = Base64.encodeToString("Inhalt".toByteArray(), Base64.NO_WRAP)
 
-            val ok = officePut(host, "/api/v1/files/content?root=share%2FDocs&path=a.docx&expect=null", b64)
+            val rule = OfficeRule("share/Docs", "a.docx")
+            val ok = officePut(host, "/api/v1/files/content?root=share%2FDocs&path=a.docx&expect=null", b64, rule)
             assertEquals("{\"status\":200,\"body\":\"{\\\"mtime\\\":\\\"5\\\"}\"}", ok)
             val r = seen.single()
             assertEquals("PUT", r.method)
@@ -85,8 +86,11 @@ class OfficePutTest {
             assertEquals("titanos_session=abc", r.headers["Cookie"])
             assertEquals("share/Docs", r.url.queryParameter("root"))
 
-            for (bad in listOf("/api/v1/files/delete?root=x", "https://evil.example/api/v1/files/content", "//evil.example/api/v1/files/content", "/api/v1/session")) {
-                assertTrue(bad, officePut(host, bad, b64).startsWith("{\"status\":403"))
+            for (bad in listOf("/api/v1/files/content?root=share%2FDocs&path=b.docx",
+                "/api/v1/files/content?root=other&path=a.docx",
+                "/api/v1/files/content?root=share%2FDocs&path=a.docx&path=other",
+                "/api/v1/files/delete?root=x", "https://evil.example/api/v1/files/content", "//evil.example/api/v1/files/content", "/api/v1/session")) {
+                assertTrue(bad, officePut(host, bad, b64, rule).startsWith("{\"status\":403"))
             }
             assertEquals(1, seen.size)
         }

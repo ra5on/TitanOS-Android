@@ -50,6 +50,12 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check Android routes against TitanOS main
+        run: |
+          git clone --quiet --depth=1 --filter=blob:none --sparse https://github.com/ra5on/TitanOS.git "$RUNNER_TEMP/titan-contract"
+          git -C "$RUNNER_TEMP/titan-contract" sparse-checkout set backend/internal/api
+          python3 tools/check-server.py "$RUNNER_TEMP/titan-contract"
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin

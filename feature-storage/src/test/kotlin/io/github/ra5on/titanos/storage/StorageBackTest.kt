@@ -35,6 +35,17 @@ class StorageBackTest {
         shots.settle(400)
     }
 
+    @Test fun restoresDrivesSearchAndFilter() {
+        val restore = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        lateinit var state: OverviewState
+        restore.setContent {
+            state = androidx.compose.runtime.saveable.rememberSaveable(saver = OverviewState.Saver) { OverviewState() }
+        }
+        compose.runOnIdle { state.tab = "disks"; state.query = "wd"; state.filter = "free" }
+        restore.emulateSavedInstanceStateRestore()
+        compose.runOnIdle { assertEquals(listOf("disks", "wd", "free"), listOf(state.tab, state.query, state.filter)) }
+    }
+
     @Test fun backFromMenuPageReturnsToOverviewThenLeaves() {
         val env = nas.env()
         val nav = StorageNav(null)

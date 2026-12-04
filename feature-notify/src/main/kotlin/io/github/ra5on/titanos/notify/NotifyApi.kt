@@ -23,6 +23,20 @@ class NotifyApi(private val nas: NasConnection) {
     private fun url(base: HttpUrl, path: String, since: String): HttpUrl =
         base.newBuilder().encodedPath("/api/v1/$path").apply { if (since.isNotEmpty()) addQueryParameter("since", since) }.build()
 
+    suspend fun bell(): Bell = withContext(Dispatchers.IO) {
+        nas.execute { Request.Builder().url(url(it, "notifications", "")).build() }.decode<Bell>()
+    }
+
+    suspend fun read(times: List<String>) = withContext(Dispatchers.IO) {
+        nas.execute { Request.Builder().url(url(it, "notifications/read", ""))
+            .post(io.github.ra5on.titanos.net.jsonBody(mapOf("times" to times))).build() }.use { it.throwIfError() }
+    }
+
+    suspend fun dismiss(ids: List<Int>) = withContext(Dispatchers.IO) {
+        nas.execute { Request.Builder().url(url(it, "notifications/dismiss", ""))
+            .post(io.github.ra5on.titanos.net.jsonBody(mapOf("ids" to ids))).build() }.use { it.throwIfError() }
+    }
+
     /** Die Mitteilungen des Kontos nach der Marke [since], älteste zuerst. */
     suspend fun list(since: String): NoteList = withContext(Dispatchers.IO) {
         nas.execute { Request.Builder().url(url(it, "app/notifications", since)).build() }.decode<NoteList>()

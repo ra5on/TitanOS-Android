@@ -114,6 +114,12 @@ class DeskData(private val access: ComputeAccess?) {
 
     suspend fun agent() = access?.let { a ->
         runCatching {
+            if (io.github.ra5on.titanos.net.usesPersonalAgent(a.tree("GET", "/system").s("version")) == true) {
+                val state = a.tree("GET", "/personal-agent/state")
+                agentOn = true
+                agentChats = state.a("chats").map { AgentChat(it.s("id"), it.s("title"), "idle") }
+                return@runCatching
+            }
             val st = a.tree("GET", "/agent/status")
             agentOn = st.b("enabled") == true && st.b("allowed") != false
             if (agentOn == true) agentChats = a.tree("GET", "/agent/chats").a("chats").map { AgentChat(it.s("id"), it.s("title"), it.s("state")) }

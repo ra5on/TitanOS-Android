@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
         ).joinToString("\n\n").take(MAX_ASK_TEXT)
         val uri = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)
         val type = intent.type
-        if (uri == null || type?.startsWith("image/") != true) {
+        if (uri == null || (type?.startsWith("image/") != true && type != "application/pdf")) {
             open(io.github.ra5on.titanos.agent.chat.AskRequest(text = text))
             return
         }

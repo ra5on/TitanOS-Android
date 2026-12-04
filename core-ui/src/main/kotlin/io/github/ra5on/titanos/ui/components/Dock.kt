@@ -136,7 +136,7 @@ fun DockBar(
         BoxWithConstraints(
             Modifier.widthIn(max = 560.dp).fillMaxWidth()
                 .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = .3f), spotColor = Color.Black.copy(alpha = .3f))
-                .glassSurface(shape, c.surface.copy(alpha = opacity.coerceIn(30, 100) / 100f))
+                .glassSurface(shape, c.surface.copy(alpha = if (io.github.ra5on.titanos.ui.theme.LocalGlass.current == null) 1f else c.surface.alpha * opacity.coerceIn(30, 100) / 100f))
                 .then(if (geometry != null) Modifier.onGloballyPositioned { geometry.rect = it.boundsInWindow(); geometry.count = items.size } else Modifier)
                 .padding(horizontal = 4.dp, vertical = 6.dp),
         ) {

@@ -16,10 +16,27 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
 // (webapp-open), speichert, was es schickt (webapp-save), mit der
 // Änderungszeit als Schutz (PUT files/content?expect=…). Fragen stellt die
 // App selbst (TitanOffice.ask); Antworten kommen über titanAnswer().
-(() => {
-  const B = window.TitanOffice;
-  if (!B) return;
-  const cfg = JSON.parse(B.config());
+(async () => {
+  const channel = window.TitanOffice;
+  if (!channel) return;
+  let request = 0;
+  const replies = new Map();
+  channel.onmessage = ev => {
+    const result = JSON.parse(ev.data);
+    const callback = replies.get(result.id);
+    if (!callback) return;
+    replies.delete(result.id);
+    if (result.error) callback.reject(new Error('Office'));
+    else callback.resolve(result.value);
+  };
+  const B = new Proxy({}, {get: (_, method) => (...args) => new Promise((resolve, reject) => {
+    const id = ++request;
+    const msg = JSON.stringify({id, method, args});
+    if (msg.length > 24 * 1024 * 1024) { reject(new Error('413')); return; }
+    replies.set(id, {resolve, reject});
+    channel.postMessage(msg);
+  })});
+  const cfg = JSON.parse(await B.config());
   const frame = document.createElement('iframe');
   frame.src = cfg.src;
   frame.setAttribute('allow', 'fullscreen; clipboard-read; clipboard-write');
@@ -43,7 +60,7 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
   const same = (a, b) => a.normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase();
 
   function ask(kind, data) {
-    return new Promise((resolve) => { const id = ++seq; asks.set(id, resolve); B.ask(kind, JSON.stringify(data), id); });
+    return new Promise((resolve) => { const id = ++seq; asks.set(id, resolve); B.ask(kind, JSON.stringify(data), id).catch(() => { asks.delete(id); resolve(null); }); });
   }
   window.titanAnswer = (id, value) => { const r = asks.get(id); if (r) { asks.delete(id); r(value); } };
   window.titanCommand = (command) => post({ type: 'webapp-command', command });
@@ -78,7 +95,7 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
   // Eine Anfrage; nach 401 holt die App eine neue Sitzung und es geht einmal weiter.
   async function call(input, init) {
     let r = await fetch(input, Object.assign({ credentials: 'same-origin' }, init || {}));
-    if (r.status === 401 && B.renew()) r = await fetch(input, Object.assign({ credentials: 'same-origin' }, init || {}));
+    if (r.status === 401 && await B.renew()) r = await fetch(input, Object.assign({ credentials: 'same-origin' }, init || {}));
     return r;
   }
   async function errorCode(r) { try { return (await r.json()).error.code || String(r.status); } catch (e) { return String(r.status); } }
@@ -90,7 +107,7 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
   // Speichern über die App (gepinnter Client mit Sitzung); die WebView sendet keine Anfragen mit Inhalt.
   async function put(path, expect, bytes) {
     let res;
-    try { res = JSON.parse(B.put(url('files/content', { root: cfg.root, path, expect }), toB64(bytes))); } catch (e) { res = { status: 503, body: '' }; }
+    try { res = JSON.parse(await B.put(url('files/content', { root: cfg.root, path, expect }), toB64(bytes))); } catch (e) { res = { status: 503, body: '' }; }
     const status = res.status >= 200 && res.status <= 599 ? res.status : 503;
     return new Response([204, 205, 304].includes(status) ? null : (res.body || ''), { status, headers: { 'Content-Type': 'application/json' } });
   }
@@ -99,9 +116,9 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
   }
 
   // Datei aus einer anderen App (Öffnen mit): Inhalt und Speichern über die App.
-  function openLocal() {
+  async function openLocal() {
     try {
-      const bytes = fromB64(B.readLocal());
+      const bytes = fromB64(await B.readLocal());
       post({ type: 'webapp-open', name: cfg.name, bytes }, [bytes]);
       B.opened(bytes.byteLength);
     } catch (e) {
@@ -111,13 +128,13 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
   async function saveLocal(m) {
     const name = String(m.name || cfg.name);
     if (!m.saveAs && same(base(name), cfg.name) && cfg.writable) {
-      const r = B.writeLocal(toB64(m.bytes));
+      const r = await B.writeLocal(toB64(m.bytes));
       if (r === 'ok') B.saved(cfg.name);
       else B.error('save', r);
       post({ type: 'webapp-saved', ok: r === 'ok' });
       return;
     }
-    B.keepOnPhone(name, toB64(m.bytes));
+    if (await ask("created", {name}) === "phone") await B.keepOnPhone(name, toB64(m.bytes));
     post({ type: 'webapp-saved', ok: false });
   }
 
@@ -187,7 +204,8 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
       if (answer === 'overwrite') {
         try { return writeOriginal(bytes, mtimeNs((await props(doc.path)).modified) || 'none'); } catch (e) { B.error('save', String(e.message || e)); }
       } else if (answer === 'copy') {
-        const ok = await writeNew(copyName(base(doc.path)), bytes, true);
+        const copy = await ask("saveas", {name: copyName(base(doc.path))});
+        const ok = copy && await writeNew(copy, bytes, true);
         post({ type: 'webapp-saved', ok: false });
         return ok;
       }
@@ -225,7 +243,7 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
   }
 
   window.addEventListener('message', (ev) => {
-    if (ev.source !== frame.contentWindow) return;
+    if (ev.origin !== location.origin || ev.source !== frame.contentWindow) return;
     const m = ev.data || {};
     if (cfg.debug) console.log('titanos-office: ' + m.type);
     switch (m.type) {

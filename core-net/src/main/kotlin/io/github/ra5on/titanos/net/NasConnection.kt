@@ -20,7 +20,7 @@ class Endpoint(val base: HttpUrl, val client: OkHttpClient, val kind: AddressKin
             val address = pinned.address ?: return null
             val allowPublic = pinned.publicCert || address.hasPublicName
             if (pinned.spki.isEmpty() && !allowPublic) return null
-            val tls = PinnedTls(pinned.spki.ifEmpty { null }, allowPublic)
+            val tls = PinnedTls(if (allowPublic) null else pinned.spki, allowPublic)
             val client = shared.newBuilder()
                 .sslSocketFactory(tls.socketFactory, tls.trustManager)
                 .hostnameVerifier(tls.hostnameVerifier)
@@ -107,13 +107,13 @@ class NasConnection(
             (this is java.net.SocketTimeoutException && message?.contains("connect", ignoreCase = true) == true)
 
     companion object {
-        fun sharedClient(): OkHttpClient = OkHttpClient.Builder()
+        fun sharedClient(version: String = ""): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(4, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .followRedirects(false)
             .addInterceptor { chain ->
-                chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
+                chain.proceed(chain.request().newBuilder().header("User-Agent", if (version.isBlank()) USER_AGENT else "$USER_AGENT/$version").build())
             }
             .build()
 
@@ -131,6 +131,6 @@ class NasConnection(
         fun toPairedNas(shared: OkHttpClient, pairing: Pairing, sessions: SessionManager?): NasConnection =
             NasConnection(Endpoint.forPairing(shared, pairing.withoutNode()), sessions) { VpnRoute.owns(pairing) }
 
-        const val USER_AGENT = "TitanOS-Android/0.01"
+        const val USER_AGENT = "TitanOS-Android"
     }
 }

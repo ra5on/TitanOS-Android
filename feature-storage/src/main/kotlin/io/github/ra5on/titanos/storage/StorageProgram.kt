@@ -92,7 +92,7 @@ internal fun StorageProgram(
     onBack: () -> Unit,
     pollMs: Long = 4000,
     nav: StorageNav = remember(start) { StorageNav(start) },
-    overview: OverviewState = remember { OverviewState() },
+    overview: OverviewState = androidx.compose.runtime.saveable.rememberSaveable(start, saver = OverviewState.Saver) { OverviewState() },
 ) {
     val model = remember(env) { StorageModel(StorageApi(env.http)) }
     val smart = remember(start) { SmartSelection().also { it.disk = StorageNav.queryOf(start, "disk") } }
@@ -116,7 +116,6 @@ internal fun StorageProgram(
         SideGroup(t("desktop.side.settings"), listOf(SideEntry("memory", t("desktop.side.memory"), "chip"))),
     )
     val onUp: (() -> Unit)? = when {
-        width.twoPanes -> null
         nav.page == "overview" && overview.hasDetail(model.status) -> ({ overview.closeDetail() })
         nav.page == "smart" && smart.disk != null -> ({ smart.disk = null })
         else -> null

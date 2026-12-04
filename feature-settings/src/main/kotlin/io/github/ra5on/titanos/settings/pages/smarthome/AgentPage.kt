@@ -80,6 +80,13 @@ private val AREA_ICON = mapOf(
  */
 @Composable
 fun AgentPage(a: PageArgs) {
+    io.github.ra5on.titanos.agent.app.AgentEntry(LocalEnv.current.api.personal, settings = true) {
+        LegacyAgentPage(a)
+    }
+}
+
+@Composable
+private fun LegacyAgentPage(a: PageArgs) {
     val env = LocalEnv.current
     val tr = LocalTr.current
     val ov = LocalOverlays.current

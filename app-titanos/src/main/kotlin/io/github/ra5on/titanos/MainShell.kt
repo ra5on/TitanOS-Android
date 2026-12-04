@@ -90,6 +90,7 @@ internal class Shell(tab: Tab = Tab.Home, admin: String? = null, compute: String
 
     /** Beim Ziehen von der Startseite ins Dock: Platzhalter an dieser Stelle (1.02). */
     var dockSlot by mutableStateOf<Int?>(null)
+    var repairPin by mutableStateOf<String?>(null)
     var confirmUnpair by mutableStateOf(false)
 
     /** Startbildschirm im Bearbeiten (null: nicht). */
@@ -116,6 +117,7 @@ internal class Shell(tab: Tab = Tab.Home, admin: String? = null, compute: String
 @Composable
 internal fun MainShell(graph: AppGraph) {
     // Systemsteuerung: Darstellung des Kontos (auch am Arbeitsplatz).
+    LaunchedEffect(graph.activeId) { graph.checkPublicCertificates() }
     AppearanceSync(graph)
     // Arbeitsplatz wie im Web (feature-workspace, WorkspaceHost.kt): am Monitor und in breiten Fenstern.
     if (workspaceFirst(graph)) return
@@ -126,7 +128,7 @@ internal fun MainShell(graph: AppGraph) {
     val photos = graph.photos ?: return
     val pairing = graph.pairing ?: return
     // Je Kopplung (und Cluster-Knoten) ein eigenes Modell, sonst behielte es nach neuem Koppeln die alte Verbindung.
-    val home: HomeModel = viewModel(key = "home-" + graph.activeId + "-" + pairing.device + "-" + pairing.node) {
+    val home: HomeModel = viewModel(key = "home-" + graph.activeId + "-" + pairing.device + "-" + pairing.node + "-" + pairing.addresses.hashCode()) {
         val compute = io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
         HomeModel(api, { graph.sessions.user?.role ?: "user" }, pairing.nodeName.ifBlank { pairing.hostname }, directNas = pairing.node.isEmpty(), ownApps = {
             ownApps(compute, direct = pairing.node.isEmpty())
@@ -295,6 +297,10 @@ internal fun MainShell(graph: AppGraph) {
 
     // Ungelesene Mitteilungen als Zahl am Platz „Mitteilungen“.
     val changes by NotifyRuntime.changes.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(graph.activeId, home.state.notificationsLatest) {
+        if (home.state.notificationsLatest > 0) NotifyRuntime.syncBellSoon(context, graph.activeId)
+        onPauseOrDispose { }
+    }
     val unread = remember(changes, graph.activeId) { runCatching { Inbox.unread(NotifyRuntime.inbox(context).snapshot()) }.getOrDefault(0) }
     val choices = dockChoices(programs, graph).associateBy { it.key }
     val dockItems = entries.mapNotNull { k -> choices[k]?.let { DockItem(k, it.label, it.icon, if (k == DOCK_NOTIFICATIONS) unread else 0, it.appIcon) } }
@@ -374,7 +380,7 @@ internal fun MainShell(graph: AppGraph) {
     // Dock immer (ab Werk) auch in Programmen; aus: nur auf der Startseite, und wie in 1.00 auf den
     // ersten Seiten von Dateien, Fotos und Mitteilungen (die zeichnen es dann selbst).
     val ime = WindowInsets.isImeVisible
-    val shellDock = !ime && (webBar || shown.dock.always || onHome)
+    val shellDock = shell.compute == null && !ime && (webBar || shown.dock.always || onHome)
     val tabNav: @Composable () -> Unit = if (webBar || shown.dock.always) ({}) else dock
     val content = @Composable {
         androidx.compose.runtime.CompositionLocalProvider(io.github.ra5on.titanos.home.LocalOwnAppIcon provides
@@ -384,17 +390,17 @@ internal fun MainShell(graph: AppGraph) {
     }
 
     Box(Modifier.fillMaxSize().then(if (onHome) Modifier.wallpaper(Titan.colors.dark) else Modifier.background(Titan.colors.bg))) {
-        if (webBar && landscape) {
-            Row(Modifier.fillMaxSize()) {
-                if (!ime) tabBar()
-                Box(Modifier.weight(1f).fillMaxHeight()) { content() }
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxWidth().then(if (shellDock) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
+        // Keep ShellContent at the same composition path across rotations.
+        // Moving it between branches changes the keys of nested rememberSaveable state.
+        val rail = webBar && landscape
+        Row(Modifier.fillMaxSize()) {
+            if (shellDock && rail) tabBar()
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                val bottom = shellDock && !rail
+                Box(Modifier.weight(1f).fillMaxWidth().then(if (bottom) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
                     content()
                 }
-                if (shellDock) if (webBar) tabBar() else dock()
+                if (bottom) if (webBar) tabBar() else dock()
             }
         }
         if (shell.nasSheet) NasSheet(graph) { shell.nasSheet = false }
@@ -422,6 +428,20 @@ internal fun MainShell(graph: AppGraph) {
                 ),
                 onDismiss = { if (files.saved == t) files.saved = null },
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (shellDock) 88.dp else 16.dp),
+            )
+        }
+        shell.repairPin?.let { pin ->
+            val fingerprint = io.github.ra5on.titanos.net.Spki.decode(pin)?.let {
+                io.github.ra5on.titanos.net.Spki.displayLines(it).joinToString("\n")
+            } ?: pin
+            ConfirmDialog(
+                title = stringResource(HomeR.string.home_repair),
+                text = stringResource(HomeR.string.home_check_pin, fingerprint),
+                actions = listOf(
+                    DialogAction(stringResource(HomeR.string.home_pair_again)) { shell.repairPin = null; graph.beginAdd() },
+                    DialogAction(stringResource(UiR.string.ui_cancel)) { shell.repairPin = null },
+                ),
+                onDismiss = { shell.repairPin = null },
             )
         }
         if (shell.confirmUnpair) {
@@ -502,16 +522,8 @@ private fun ShellContent(
             graph.endedByNas = null
         }
     }
-    val onHomeTab = shell.tab == Tab.Home
-    DisposableEffect(onHomeTab) {
-        if (onHomeTab) {
-            home.start()
-            photos.refresh()
-        } else {
-            home.stop()
-        }
-        onDispose { home.stop() }
-    }
+    val onHomeTab = shell.tab == Tab.Home && shell.compute == null && shell.admin == null && shell.ownedApp == null
+    io.github.ra5on.titanos.home.HomePolling(home, onHomeTab) { photos.refresh() }
     // Beim Öffnen der App: neue Mitteilungen holen und die Dauerverbindung prüfen
     // (Android kann sie beendet haben; eine Berechtigung kam vielleicht später).
     // Dazu den Startbildschirm neu lesen (im Web oder auf einem zweiten Gerät geändert).
@@ -684,9 +696,13 @@ private fun ShellContent(
                 onMenu = { shell.drawer = true },
                 showMenu = showMenu,
                 onNas = { shell.nasSheet = true },
+                onRepair = { shell.repairPin = home.state.changedPin },
                 // Ins Dock nur, wenn es unter der Startseite steht.
                 dockDrop = dockDrop,
                 menuBadge = io.github.ra5on.titanos.update.UpdateHint.version != null,
+                bellBadge = remember(NotifyRuntime.changes.collectAsStateWithLifecycle().value, graph.activeId) {
+                    Inbox.unread(NotifyRuntime.inbox(context).snapshot()) > 0
+                },
                 banner = io.github.ra5on.titanos.update.UpdateHint.version?.takeIf { io.github.ra5on.titanos.update.UpdateHint.banner(context) }?.let { v ->
                     {
                         UpdateBanner(

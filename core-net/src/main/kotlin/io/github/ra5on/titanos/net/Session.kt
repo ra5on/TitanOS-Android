@@ -90,7 +90,7 @@ class SessionInterceptor(
         if (request.url.encodedPath.isAppLogin()) return chain.proceed(request)
         val first = sessions.current() ?: sessions.refresh(null, raw, base)
         val response = chain.proceed(request.withCookie(first))
-        if (response.code != 401) return response
+        if (response.code != 401 || request.body?.isOneShot() == true || request.body?.isDuplex() == true) return response
         response.close()
         val fresh = sessions.refresh(first, raw, base)
         return chain.proceed(request.withCookie(fresh))
