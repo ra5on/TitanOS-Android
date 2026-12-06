@@ -803,7 +803,6 @@ private fun Crumbs(rootName: String, path: String, onOpen: (String) -> Unit) {
                 style = TitanType.body,
                 color = if (last) c.text else c.accent,
                 fontWeight = if (last) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
-                maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !last) { onOpen(p) }.padding(horizontal = 8.dp, vertical = 10.dp),
             )
         }
