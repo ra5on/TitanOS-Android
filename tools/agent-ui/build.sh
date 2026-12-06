@@ -3,7 +3,7 @@
 set -euo pipefail
 repo=$(realpath "$1")
 cd "$(dirname "$0")"
-rev=${KYCE_TITAN_REV:-v1.87.0}
+rev=${KYCE_TITAN_REV:-v1.89.0}
 out=$(realpath ../../feature-agent/src/main/assets/agent183)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
