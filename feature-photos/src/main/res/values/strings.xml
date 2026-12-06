@@ -276,4 +276,6 @@
         <item quantity="one">Heute vor %d Jahr</item>
         <item quantity="other">Heute vor %d Jahren</item>
     </plurals>
+    <string name="lib_not_paired">Zum Sichern aufs NAS koppelst du dein NAS in der TitanOS-App. Fotos ansehen, Alben und Papierkorb gehen auch ohne.</string>
+    <string name="lib_pair">In TitanOS koppeln</string>
 </resources>

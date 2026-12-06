@@ -275,4 +275,6 @@
         <item quantity="one">%d year ago today</item>
         <item quantity="other">%d years ago today</item>
     </plurals>
+    <string name="lib_not_paired">To back up to your NAS, pair it in the TitanOS app. Viewing photos, albums and the trash work without it.</string>
+    <string name="lib_pair">Pair in TitanOS</string>
 </resources>

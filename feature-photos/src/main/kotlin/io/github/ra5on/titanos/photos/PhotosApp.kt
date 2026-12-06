@@ -118,7 +118,13 @@ private enum class AppTab { Library, Albums, Backup }
  * der TitanOS-App mit allen Einstellungen).
  */
 @Composable
-fun PhotosApp(model: PhotosModel, library: PhotoLibrary, files: io.github.ra5on.titanos.files.FilesModel?) {
+fun PhotosApp(
+    model: PhotosModel?,
+    library: PhotoLibrary,
+    files: io.github.ra5on.titanos.files.FilesModel?,
+    /** Ohne Kopplung: zur TitanOS-App, um ein NAS zu koppeln (die Galerie geht auch ohne). */
+    onPair: () -> Unit = {},
+) {
     val context = LocalContext.current
     DisposableEffect(library) {
         library.start()
@@ -130,11 +136,13 @@ fun PhotosApp(model: PhotosModel, library: PhotoLibrary, files: io.github.ra5on.
     var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
     var viewList by remember { mutableStateOf<List<Long>>(emptyList()) }
     var viewTrash by rememberSaveable { mutableStateOf(false) }
+    var lastViewed by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(viewing) { if (viewing != null) lastViewed = viewing }
     var asked by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         asked = true
         library.refresh()
-        model.accessChanged()
+        model?.accessChanged()
     }
     val allowAccess = {
         if (asked && MediaAccess.access(context) == Access.None) context.startActivity(appSettingsIntent(context.packageName))
@@ -165,7 +173,7 @@ fun PhotosApp(model: PhotosModel, library: PhotoLibrary, files: io.github.ra5on.
             AppTab.Albums -> {
                 val shelf = shelfKey?.let(Shelf::of)
                 when {
-                    gallery -> {
+                    gallery && model != null -> {
                         BackHandler { gallery = false }
                         GalleryRoute(model, files) { gallery = false }
                     }
@@ -173,10 +181,10 @@ fun PhotosApp(model: PhotosModel, library: PhotoLibrary, files: io.github.ra5on.
                         BackHandler { shelfKey = null }
                         ShelfPage(library, shelf, bar, onBack = { shelfKey = null }) { list, id -> open(list, id, shelf == Shelf.Trash) }
                     }
-                    else -> AlbumsPage(library, model.settings.hasTarget, bar, onShelf = { shelfKey = it.key() }, onGallery = { gallery = true })
+                    else -> AlbumsPage(library, model?.settings?.hasTarget == true, bar, onShelf = { shelfKey = it.key() }, onGallery = { gallery = true })
                 }
             }
-            AppTab.Backup -> PhotosTab(model, bar, files)
+            AppTab.Backup -> if (model != null) PhotosTab(model, bar, files) else NotPairedPage(bar, onPair)
         }
         // Die Fotoansicht wächst aus dem Raster heraus und schrumpft beim Schließen zurück.
         AnimatedVisibility(
@@ -187,12 +195,28 @@ fun PhotosApp(model: PhotosModel, library: PhotoLibrary, files: io.github.ra5on.
             val list = (if (viewTrash) library.trash else library.items).associateBy { it.id }
             val ids = viewList.ifEmpty { library.items.map { it.id } }
             val tiles = ids.mapNotNull { list[it] }.map { it.tile(library.saved) }
-            val id = viewing
+            // Beim Schließen blendet die zuletzt offene Aufnahme aus (nicht die erste der Liste).
+            val id = viewing ?: lastViewed
             val start = tiles.indexOfFirst { it.id == id }.coerceAtLeast(0)
+            LaunchedEffect(tiles.isEmpty()) { if (tiles.isEmpty()) viewing = null }
             if (tiles.isNotEmpty()) {
                 MediaViewer(library::item, tiles, start, onClose = { viewing = null }, thumb = { t, m -> LibThumb(library.item(t.id), m) }, library = library, inTrash = viewTrash)
             }
         }
+    }
+}
+
+/** Sicherung ohne Kopplung: kurz erklären und zur TitanOS-App. */
+@Composable
+private fun NotPairedPage(bar: @Composable () -> Unit, onPair: () -> Unit) {
+    val c = Titan.colors
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.statusBarsPadding()) { TopBar(stringResource(R.string.lib_tab_backup)) }
+        Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
+            Note(stringResource(R.string.lib_not_paired))
+            TitanButton(stringResource(R.string.lib_pair), onPair, Modifier.fillMaxWidth().padding(top = 12.dp), ButtonKind.Primary)
+        }
+        bar()
     }
 }
 

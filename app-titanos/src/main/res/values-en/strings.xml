@@ -132,6 +132,4 @@
     <string name="own_app_group">My apps</string>
     <!-- 1.08: “TitanOS Photos” -->
     <string name="photos_app_title">TitanOS Photos</string>
-    <string name="photos_app_not_paired">The photo app uses the pairing of the TitanOS app. Pair your NAS there first, then you can view and back up photos here.</string>
-    <string name="photos_app_open_titan">Open TitanOS</string>
 </resources>

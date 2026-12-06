@@ -358,9 +358,20 @@ private fun MediaPage(api: FilesApi, location: Location, e: FileEntry, active: B
     }
     if (!audio) {
         // Faltbares in Tischhaltung: oben das Video, unten die Bedienung (core-ui FoldPanes); die Wiedergabe läuft weiter.
-        val player: @Composable () -> Unit = { NasPlayer(api, location.root.id, location.full(e.name), active, onError = { error = it }, modifier = Modifier.fillMaxSize()) }
+        // 1.08: der eigene Player (Gesten, Geschwindigkeit, Spuren, weiter an der letzten Stelle).
+        val unsupportedText = stringResource(R.string.video_unsupported)
+        val player: @Composable () -> Unit = {
+            VideoPlayer(
+                key = "nas:${location.root.id}/${location.full(e.name)}:${e.size}",
+                source = nasSource(api, location.root.id, location.full(e.name)),
+                active = active,
+                onError = { code, unsupported -> error = if (unsupported) unsupportedText else code },
+                modifier = Modifier.fillMaxSize(),
+                autoplay = FilesSettings.get(context).autoplay,
+            )
+        }
         val controls: @Composable () -> Unit = {
-            error?.let { Problem(stringResource(R.string.view_play_failed, it), Modifier.padding(16.dp)) }
+            error?.let { Problem(if (it == unsupportedText) it else stringResource(R.string.view_play_failed, it), Modifier.padding(16.dp)) }
             FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(stringResource(R.string.media_pip), onClick = {
                     (context.findActivity())?.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build())
