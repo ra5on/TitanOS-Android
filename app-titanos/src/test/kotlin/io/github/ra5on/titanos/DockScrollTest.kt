@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -59,6 +60,8 @@ class DockScrollTest {
         ui.waitForIdle()
         assertTrue(geometry.scrolling)
         assertTrue(geometry.pinned)
+        // TalkBack sagt, welche Plätze zu sehen sind.
+        ui.onNodeWithContentDescription("Dock").assert(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.StateDescription))
         assertEquals(0f, geometry.scrolled)
         // Hinten liegt „Sicherheit“ noch außerhalb; nach dem Wischen ist sie zu sehen, Start bleibt stehen.
         val last = ui.onNodeWithContentDescription("Sicherheit")

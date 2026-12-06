@@ -157,7 +157,8 @@ class V102Test {
     @Test
     fun dockWithMoreThanFiveHasPages() {
         var selected by mutableStateOf("app:home")
-        compose.setContent { TitanTheme(dark = true) { Box(Modifier.fillMaxSize()) { DockBar(dockItems, selected, true, { selected = it }) } } }
+        // Seiten wie bis 1.07 (ab 1.08 wählbar; ab Werk scrollt das Dock, DockScrollTest).
+        compose.setContent { TitanTheme(dark = true) { Box(Modifier.fillMaxSize()) { DockBar(dockItems, selected, true, { selected = it }, style = io.github.ra5on.titanos.ui.components.DockStyle(scroll = false)) } } }
         // Fünf ganze Plätze auf der ersten Seite, „Mail“ erst nach dem Wischen.
         compose.onNodeWithContentDescription("Docker").assertExists()
         compose.onNodeWithContentDescription("Dock").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Seite 1 von 2"))
@@ -177,7 +178,7 @@ class V102Test {
     fun dockShots() {
         for (dark in listOf(true, false)) {
             captureRoboImage("build/outputs/roborazzi/1025-dock-seiten-${if (dark) "dunkel" else "hell"}.png") {
-                TitanTheme(dark = dark) { Box(Modifier.fillMaxSize()) { DockBar(dockItems, "app:files", true, {}, Modifier.align(androidx.compose.ui.Alignment.BottomCenter), dropSlot = 2) } }
+                TitanTheme(dark = dark) { Box(Modifier.fillMaxSize()) { DockBar(dockItems, "app:files", true, {}, Modifier.align(androidx.compose.ui.Alignment.BottomCenter), dropSlot = 2, style = io.github.ra5on.titanos.ui.components.DockStyle(scroll = false)) } }
             }
         }
     }
