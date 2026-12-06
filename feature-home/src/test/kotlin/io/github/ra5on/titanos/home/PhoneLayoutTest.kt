@@ -200,7 +200,7 @@ class PhoneLayoutTest {
         assertEquals(listOf(DOCK_HOME, DOCK_FILES, DOCK_PHOTOS, DOCK_NOTIFICATIONS, "app:mail", "app:docker"), dockEntries(p.dock, all))
         // Fehlt Start in den gespeicherten Plätzen, kommt es nach vorn; nie mehr als 15.
         assertEquals(listOf(DOCK_HOME, "app:mail", DOCK_FILES), dockEntries(PhoneDock(apps = listOf("app:mail", DOCK_FILES), custom = true), all))
-        val many = (1..20).map { "app:x$it" }
+        val many = (1..40).map { "app:x$it" }
         val full = setDock(p, many)
         assertEquals(DOCK_MAX, full.dock.apps.size)
         // Voll: nichts dazu.
@@ -231,6 +231,27 @@ class PhoneLayoutTest {
     }
 
     @Test
+    fun dockKeepsThirtyAndOlderVersionsKeepTheirFifteen() {
+        val keys = listOf(DOCK_HOME) + (1..29).map { "app:x$it" }
+        val p = setDock(PhonePrefs(), keys).let { it.copy(dock = it.dock.copy(scroll = DOCK_PAGES, perView = 6, size = "l", labelMode = LABELS_SELECTED, pinHome = true)) }
+        val json = p.toJson()
+        val dock = json["dock"]!!.jsonObject
+        // 1.02–1.07 lesen `apps` + `more` (15); der Rest steht in `overflow`, das sie beim Schreiben stehen lassen.
+        assertEquals(keys.take(5), dock["apps"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(keys.subList(5, 15), dock["more"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(keys.drop(15), dock["overflow"]!!.jsonArray.map { it.jsonPrimitive.content })
+        val back = sanitizePhone(json).dock
+        assertEquals(keys, back.apps)
+        assertEquals(p.dock, back.copy(apps = p.dock.apps))
+        // Was 1.07 schrieb, kennt die neuen Felder nicht: fließend, fünf, mittel, alle Namen.
+        val old = sanitizePhone(Json.parseToJsonElement("""{"dock":{"apps":["app:home"],"custom":true,"perView":99,"size":"xl"}}""")).dock
+        assertEquals(DOCK_SCROLL, old.scroll)
+        assertEquals(7, old.perView)
+        assertEquals("m", old.size)
+        assertEquals(LABELS_ALL, old.labelMode)
+    }
+
+    @Test
     fun dropIntoTheDock() {
         val all = listOf(DOCK_FILES, DOCK_PHOTOS, DOCK_NOTIFICATIONS, "app:docker", "app:mail", "app:vms")
         var p = PhonePrefs()
@@ -240,7 +261,7 @@ class PhoneLayoutTest {
         p = dockInsert(p, dockEntries(p.dock, all), "app:mail", 99)
         assertEquals("app:mail", dockEntries(p.dock, all).last())
         // Voll: unverändert.
-        val full = setDock(PhonePrefs(), listOf(DOCK_HOME) + (1..14).map { "app:x$it" })
+        val full = setDock(PhonePrefs(), listOf(DOCK_HOME) + (1..29).map { "app:x$it" })
         assertEquals(full, dockInsert(full, full.dock.apps, "app:vms", 3))
     }
 

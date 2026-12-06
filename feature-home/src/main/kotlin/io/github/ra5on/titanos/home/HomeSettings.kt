@@ -1,7 +1,13 @@
 package io.github.ra5on.titanos.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -116,6 +122,33 @@ fun HomeDockSettingsPage(
             )
             val labels = stringResource(R.string.hs_labels)
             ListRow(labels, sub = stringResource(R.string.hs_labels_sub), divider = true, right = { Toggle(prefs.dock.labels, { onChange(prefs.copy(dock = prefs.dock.copy(labels = it))) }, on, off, enabled = enabled, label = labels) })
+            if (prefs.dock.labels) {
+                val sel = stringResource(R.string.hs_labels_selected)
+                ListRow(sel, sub = stringResource(R.string.hs_labels_selected_sub), divider = true, right = {
+                    Toggle(prefs.dock.labelMode == LABELS_SELECTED, { onChange(prefs.copy(dock = prefs.dock.copy(labelMode = if (it) LABELS_SELECTED else LABELS_ALL))) }, on, off, enabled = enabled, label = sel)
+                })
+            }
+        }
+        // 1.08: wie das Dock mit vielen Plätzen aussieht.
+        SectionHeader(stringResource(R.string.hs_dock_look))
+        Card {
+            val scroll = stringResource(R.string.hs_scroll)
+            ListRow(scroll, sub = stringResource(if (prefs.dock.scroll == DOCK_SCROLL) R.string.hs_scroll_on else R.string.hs_scroll_off), right = {
+                Toggle(prefs.dock.scroll == DOCK_SCROLL, { onChange(prefs.copy(dock = prefs.dock.copy(scroll = if (it) DOCK_SCROLL else DOCK_PAGES))) }, on, off, enabled = enabled, label = scroll)
+            })
+            val pin = stringResource(R.string.hs_pin_home)
+            ListRow(pin, sub = stringResource(R.string.hs_pin_home_sub), divider = true, right = {
+                Toggle(prefs.dock.pinHome, { onChange(prefs.copy(dock = prefs.dock.copy(pinHome = it))) }, on, off, enabled = enabled && prefs.dock.scroll == DOCK_SCROLL, label = pin)
+            })
+            DockSteps(
+                stringResource(R.string.hs_per_view), stringResource(R.string.hs_per_view_sub),
+                DOCK_PER_VIEW.toList(), prefs.dock.perView, { it.toString() }, enabled,
+            ) { onChange(prefs.copy(dock = prefs.dock.copy(perView = it))) }
+            val sizeNames = listOf(stringResource(R.string.hs_size_s), stringResource(R.string.hs_size_m), stringResource(R.string.hs_size_l))
+            DockSteps(
+                stringResource(R.string.hs_size), null,
+                DOCK_SIZES.indices.toList(), DOCK_SIZES.indexOf(prefs.dock.size).coerceAtLeast(1), { sizeNames[it] }, enabled,
+            ) { onChange(prefs.copy(dock = prefs.dock.copy(size = DOCK_SIZES[it]))) }
         }
         SectionHeader(stringResource(R.string.hs_home))
         Card {
@@ -133,7 +166,42 @@ fun HomeDockSettingsPage(
     }
 }
 
-/** „Programme im Dock“: bis zu 15 Plätze (je fünf auf einer Seite des Docks) wählen und ordnen; Start bleibt immer. */
+/** Feste Stufen als Knöpfe in einer Reihe; die gewählte ist umrandet und für TalkBack „ausgewählt“. */
+@Composable
+private fun DockSteps(title: String, sub: String?, steps: List<Int>, value: Int, label: (Int) -> String, enabled: Boolean, onPick: (Int) -> Unit) {
+    val c = Titan.colors
+    io.github.ra5on.titanos.ui.components.Divider()
+    androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Text(title, style = TitanType.rowTitle, color = c.text)
+        if (sub != null) Text(sub, style = TitanType.small, color = c.muted, modifier = Modifier.padding(top = 2.dp))
+        val selected = stringResource(R.string.hs_step_selected)
+        val notSelected = stringResource(R.string.hs_step_not_selected)
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (v in steps) {
+                val on = v == value
+                val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                Text(
+                    label(v),
+                    style = TitanType.body,
+                    color = if (enabled) c.text else c.muted,
+                    modifier = Modifier.clip(shape)
+                        .background(if (on) c.accent.copy(alpha = .22f) else c.chip)
+                        .border(if (on) 2.dp else 1.dp, if (on) c.accent else c.border, shape)
+                        .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(v) }
+                        .semantics { stateDescription = if (on) selected else notSelected }
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
+                )
+            }
+        }
+    }
+}
+
+/** „Programme im Dock“: bis zu 30 Plätze wählen und ordnen; Start bleibt immer. */
 @Composable
 private fun DockAppsPage(prefs: PhonePrefs, entries: List<String>, choices: List<DockChoice>, onChange: (PhonePrefs) -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)

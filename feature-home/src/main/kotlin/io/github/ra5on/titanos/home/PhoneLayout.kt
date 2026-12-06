@@ -45,7 +45,24 @@ data class PhoneDock(
     /** 1.04 (PLAN §148 C11): Leiste unten „web“ wie im Web (Start · Apps · Dateien · Konto, ab Werk) oder „dock“ (eigenes Dock). */
     val bar: String = BAR_WEB,
     val opacity: Int = 100,
+    /** 1.08: „scroll“ (fließend wischen, ab Werk) oder „pages“ (Seiten zu [perView] wie bis 1.07). */
+    val scroll: String = DOCK_SCROLL,
+    /** 1.08: Plätze auf einmal sichtbar (4–7). */
+    val perView: Int = DOCK_PAGE,
+    /** 1.08: Symbolgröße „s“, „m“ (ab Werk) oder „l“. */
+    val size: String = "m",
+    /** 1.08: Namen bei allen („all“) oder nur beim gewählten Platz („selected“); [labels] aus: keine. */
+    val labelMode: String = LABELS_ALL,
+    /** 1.08: „Start“ bleibt links stehen, der Rest scrollt. */
+    val pinHome: Boolean = false,
 )
+
+const val DOCK_SCROLL = "scroll"
+const val DOCK_PAGES = "pages"
+const val LABELS_ALL = "all"
+const val LABELS_SELECTED = "selected"
+val DOCK_PER_VIEW = 4..7
+val DOCK_SIZES = listOf("s", "m", "l")
 
 const val BAR_WEB = "web"
 const val BAR_DOCK = "dock"
@@ -70,8 +87,15 @@ const val DEFAULT_STATUS_ID = "p-status"
 /** Spalten des Rasters am Handy (wie PHONE_COLUMNS im Web). */
 const val PHONE_COLUMNS = 4
 
-/** Plätze im Dock der App (1.02: bis zu 15, je [DOCK_PAGE] auf einer Seite des Docks). */
-const val DOCK_MAX = 15
+/**
+ * Plätze im Dock der App (1.02: 15, 1.08: 30). Die ersten fünf stehen in
+ * `apps` (so liest 1.01 sie), die nächsten zehn in `more` (1.02), der Rest in
+ * `overflow` (1.08); ältere Fassungen lassen `overflow` beim Speichern stehen.
+ */
+const val DOCK_MAX = 30
+
+/** So viele Plätze kannten die Fassungen 1.02 bis 1.07 (`apps` + `more`). */
+const val DOCK_MAX_OLD = 15
 
 /** So viele Plätze zeigt das Dock auf einmal; weitere auf den nächsten Seiten (wischen). */
 const val DOCK_PAGE = 5
@@ -158,13 +182,18 @@ fun sanitizePhone(input: JsonElement?): PhonePrefs {
         dock = PhoneDock(
             show = d["show"].bool() != false,
             // Die ersten fünf in `apps` (so liest 1.01 sie), weitere in `more` (1.02).
-            apps = (keys(d["apps"], DOCK_PAGE) + keys(d["more"], DOCK_MAX - DOCK_PAGE)).distinct().take(DOCK_MAX),
+            apps = (keys(d["apps"], DOCK_PAGE) + keys(d["more"], DOCK_MAX_OLD - DOCK_PAGE) + keys(d["overflow"], DOCK_MAX - DOCK_MAX_OLD)).distinct().take(DOCK_MAX),
             custom = d["custom"].bool() == true,
             always = d["always"].bool() != false,
             labels = d["labels"].bool() != false,
             // Ältere Fassungen kennen das Feld nicht: dann wie im Web.
             bar = d["bar"].str()?.takeIf { it == BAR_WEB || it == BAR_DOCK } ?: BAR_WEB,
             opacity = (d["opacity"] as? JsonPrimitive)?.intOrNull?.coerceIn(DOCK_MIN_OPACITY, 100) ?: 100,
+            scroll = d["scroll"].str()?.takeIf { it == DOCK_SCROLL || it == DOCK_PAGES } ?: DOCK_SCROLL,
+            perView = (d["perView"] as? JsonPrimitive)?.intOrNull?.coerceIn(DOCK_PER_VIEW) ?: DOCK_PAGE,
+            size = d["size"].str()?.takeIf { it in DOCK_SIZES } ?: "m",
+            labelMode = d["labelMode"].str()?.takeIf { it == LABELS_ALL || it == LABELS_SELECTED } ?: LABELS_ALL,
+            pinHome = d["pinHome"].bool() == true,
         ),
         hidden = keys(v["hidden"], 200),
         useWeb = v["useWeb"].bool() == true,
@@ -195,12 +224,18 @@ fun PhonePrefs.toJson(stored: JsonElement? = null): JsonObject {
         storedDock + mapOf(
             "show" to JsonPrimitive(dock.show),
             "apps" to jstr(dock.apps.take(DOCK_PAGE)),
-            "more" to jstr(dock.apps.drop(DOCK_PAGE)),
+            "more" to jstr(dock.apps.drop(DOCK_PAGE).take(DOCK_MAX_OLD - DOCK_PAGE)),
+            "overflow" to jstr(dock.apps.drop(DOCK_MAX_OLD)),
             "custom" to JsonPrimitive(dock.custom),
             "always" to JsonPrimitive(dock.always),
             "labels" to JsonPrimitive(dock.labels),
             "bar" to JsonPrimitive(dock.bar),
             "opacity" to JsonPrimitive(dock.opacity),
+            "scroll" to JsonPrimitive(dock.scroll),
+            "perView" to JsonPrimitive(dock.perView),
+            "size" to JsonPrimitive(dock.size),
+            "labelMode" to JsonPrimitive(dock.labelMode),
+            "pinHome" to JsonPrimitive(dock.pinHome),
         ),
     )
     out["hidden"] = jstr(hidden)
@@ -748,7 +783,7 @@ fun addPage(p: PhonePrefs): PhonePrefs = p.copy(pages = p.pages + listOf(emptyLi
 
 /**
  * Die Plätze im Dock, wie sie erscheinen: ab Werk [DOCK_DEFAULT], sonst die
- * eigenen; nur, was das Konto öffnen kann ([available]), höchstens 15,
+ * eigenen; nur, was das Konto öffnen kann ([available]), höchstens 30,
  * „Start“ immer auf der ersten Seite des Docks (vorn, wenn es fehlte oder
  * weiter hinten stand).
  */
@@ -766,7 +801,7 @@ fun dockInsert(p: PhonePrefs, entries: List<String>, key: String, slot: Int): Ph
     return changeVisibleDock(p, entries, list)
 }
 
-/** Das Dock bekommt [apps] (Start bleibt, höchstens 15, keine doppelten). */
+/** Das Dock bekommt [apps] (Start bleibt, höchstens 30, keine doppelten). */
 fun setDock(p: PhonePrefs, apps: List<String>): PhonePrefs {
     val clean = apps.filter { ID.matches(it) }.distinct()
     val withHome = if (DOCK_HOME in clean) clean else listOf(DOCK_HOME) + clean

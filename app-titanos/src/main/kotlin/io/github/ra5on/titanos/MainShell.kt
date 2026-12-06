@@ -325,6 +325,7 @@ internal fun MainShell(graph: AppGraph) {
             onRemove = { key ->
                 shell.draft?.let { shell.draft = io.github.ra5on.titanos.home.dockRemove(it, currentEntries, key) }
             },
+            style = dockStyle((shell.draft ?: shown).dock),
         )
     }
 
@@ -777,3 +778,16 @@ private const val BAR_START = "start"
 private const val BAR_APPS = "apps"
 private const val BAR_FILES = "files"
 private const val BAR_ACCOUNT = "account"
+
+/** Aussehen des Docks aus den Einstellungen (1.08). */
+internal fun dockStyle(d: io.github.ra5on.titanos.home.PhoneDock) = io.github.ra5on.titanos.ui.components.DockStyle(
+    scroll = d.scroll == io.github.ra5on.titanos.home.DOCK_SCROLL,
+    perView = d.perView,
+    iconScale = when (d.size) {
+        "s" -> 0.85f
+        "l" -> 1.2f
+        else -> 1f
+    },
+    selectedLabelOnly = d.labelMode == io.github.ra5on.titanos.home.LABELS_SELECTED,
+    pinFirst = d.pinHome,
+)

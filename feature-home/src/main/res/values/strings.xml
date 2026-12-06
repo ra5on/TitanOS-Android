@@ -161,8 +161,8 @@
     <string name="hs_dock_remove">%1$s aus dem Dock nehmen</string>
     <string name="hs_dock_add">%1$s ins Dock</string>
     <string name="hs_dock_start">Start ist immer im Dock.</string>
-    <string name="hs_dock_full">Höchstens 15 Plätze. Nimm erst einen heraus.</string>
-    <string name="hs_dock_pages">Fünf Plätze sind zu sehen; mehr stehen auf weiteren Seiten des Docks (zur Seite wischen).</string>
+    <string name="hs_dock_full">Höchstens 30 Plätze. Nimm erst einen heraus.</string>
+    <string name="hs_dock_pages">Was nicht auf einmal passt, erreichst du durch Wischen zur Seite. Wie viele Plätze zu sehen sind, stellst du unter „Dock mit vielen Plätzen“ ein.</string>
     <string name="home_not_loaded">Die Einrichtung des Startbildschirms ist noch nicht vom NAS geladen. Ändern geht, sobald das NAS erreichbar ist.</string>
     <string name="hs_bar">Leiste unten</string>
     <string name="hs_bar_web">Leiste wie im Web</string>
@@ -173,4 +173,22 @@
     <string name="home_check_pin">Neuer Fingerabdruck\n%1$s\n\nVergleiche ihn direkt am NAS über einen vertrauenswürdigen Zugang. Nur bei Übereinstimmung neu koppeln und am NAS bestätigen. Die alte Kopplung bleibt erhalten.</string>
     <string name="home_pair_again">Neu koppeln</string>
     <string name="home_unread">Ungelesene Mitteilungen</string>
+
+    <!-- 1.08: Dock -->
+    <string name="hs_dock_look">Dock mit vielen Plätzen</string>
+    <string name="hs_scroll">Fließend wischen</string>
+    <string name="hs_scroll_on">An: Das Dock scrollt zur Seite und rastet auf ganze Plätze ein</string>
+    <string name="hs_scroll_off">Aus: Seiten mit Punkten darunter</string>
+    <string name="hs_pin_home">Start bleibt links stehen</string>
+    <string name="hs_pin_home_sub">Nur die übrigen Plätze scrollen</string>
+    <string name="hs_per_view">Plätze auf einmal</string>
+    <string name="hs_per_view_sub">Bei großer Schrift stehen weniger Namen darunter</string>
+    <string name="hs_size">Symbolgröße</string>
+    <string name="hs_size_s">Klein</string>
+    <string name="hs_size_m">Mittel</string>
+    <string name="hs_size_l">Groß</string>
+    <string name="hs_labels_selected">Namen nur beim gewählten Platz</string>
+    <string name="hs_labels_selected_sub">Die anderen Plätze zeigen nur ihr Symbol</string>
+    <string name="hs_step_selected">ausgewählt</string>
+    <string name="hs_step_not_selected">nicht ausgewählt</string>
 </resources>

@@ -43,6 +43,7 @@
     </plurals>
     <string name="ui_dock">Dock</string>
     <string name="ui_dock_page">Seite %1$d von %2$d</string>
+    <string name="ui_dock_range">Plätze %1$d bis %2$d von %3$d, zum Weiterblättern wischen</string>
     <string name="ui_undo">Rückgängig</string>
     <string name="ui_dock_remove">%1$s aus dem Dock entfernen</string>
     <string name="ui_dock_edit">Dock bearbeiten</string>

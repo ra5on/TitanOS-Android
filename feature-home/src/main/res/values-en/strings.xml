@@ -159,8 +159,8 @@
     <string name="hs_dock_remove">Remove %1$s from the dock</string>
     <string name="hs_dock_add">Add %1$s to the dock</string>
     <string name="hs_dock_start">Start is always in the dock.</string>
-    <string name="hs_dock_full">At most 15 places. Remove one first.</string>
-    <string name="hs_dock_pages">Five places are visible; more are on further pages of the dock (swipe sideways).</string>
+    <string name="hs_dock_full">At most 30 places. Remove one first.</string>
+    <string name="hs_dock_pages">What does not fit at once is reached by swiping sideways. Set how many places are visible under “Dock with many slots”.</string>
     <string name="home_not_loaded">The home screen setup has not been loaded from the NAS yet. Changes are possible once the NAS can be reached.</string>
     <string name="hs_bar">Bottom bar</string>
     <string name="hs_bar_web">Bar as on the web</string>
@@ -171,4 +171,22 @@
     <string name="home_check_pin">New fingerprint\n%1$s\n\nCompare it on the NAS through a trusted connection. Pair again and confirm on the NAS only if it matches. The old pairing is kept.</string>
     <string name="home_pair_again">Pair again</string>
     <string name="home_unread">Unread notifications</string>
+
+    <!-- 1.08: dock -->
+    <string name="hs_dock_look">Dock with many slots</string>
+    <string name="hs_scroll">Smooth scrolling</string>
+    <string name="hs_scroll_on">On: the dock scrolls sideways and snaps to whole slots</string>
+    <string name="hs_scroll_off">Off: pages with dots below</string>
+    <string name="hs_pin_home">Keep Home on the left</string>
+    <string name="hs_pin_home_sub">Only the other slots scroll</string>
+    <string name="hs_per_view">Slots at once</string>
+    <string name="hs_per_view_sub">With large text fewer names fit below</string>
+    <string name="hs_size">Icon size</string>
+    <string name="hs_size_s">Small</string>
+    <string name="hs_size_m">Medium</string>
+    <string name="hs_size_l">Large</string>
+    <string name="hs_labels_selected">Names only for the chosen slot</string>
+    <string name="hs_labels_selected_sub">The other slots show just their icon</string>
+    <string name="hs_step_selected">selected</string>
+    <string name="hs_step_not_selected">not selected</string>
 </resources>

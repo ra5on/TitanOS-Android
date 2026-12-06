@@ -21,6 +21,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -73,38 +81,70 @@ fun dockLabels(perItem: Float, widestNormal: Float, widestSmall: Float): DockLab
     else -> DockLabels.None
 }
 
-/** So viele Plätze zeigt das Dock auf einmal (weitere auf den nächsten Seiten). */
+/** So viele Plätze zeigt das Dock ab Werk auf einmal (weitere scrollen oder auf den nächsten Seiten). */
 const val DOCK_PER_PAGE = 5
 
-/** Lage des Docks im Fenster und welche Seite zu sehen ist (für das Ablegen von der Startseite). */
+/** Wie weit der nächste Platz am Rand herausschaut, als Anteil eines Platzes (fließendes Dock). */
+private const val PEEK = 0.4f
+
+/**
+ * Aussehen des Docks (1.08): fließend scrollen oder Seiten, Plätze auf einmal,
+ * Symbolgröße, Namen nur beim gewählten Platz, erster Platz (Start) angeheftet.
+ */
+data class DockStyle(
+    val scroll: Boolean = true,
+    val perView: Int = DOCK_PER_PAGE,
+    val iconScale: Float = 1f,
+    val selectedLabelOnly: Boolean = false,
+    val pinFirst: Boolean = false,
+)
+
+/** Lage des Docks im Fenster und was zu sehen ist (für das Ablegen von der Startseite). */
 class DockGeometry {
     var rect: androidx.compose.ui.geometry.Rect = androidx.compose.ui.geometry.Rect.Zero
     var page: Int = 0
     var count: Int = 0
+    var perView: Int = DOCK_PER_PAGE
+
+    /** Fließend (1.08): Breite eines Platzes und wie weit gescrollt ist, in Pixeln; erster Platz angeheftet. */
+    var scrolling: Boolean = false
+    var itemWidth: Float = 0f
+    var scrolled: Float = 0f
+    var pinned: Boolean = false
 
     /**
      * Platz unter [window] (Fensterkoordinaten, etwas über dem Dock zählt mit),
-     * sonst null: auf der sichtbaren Seite der Platz unter dem Finger, höchstens
-     * hinter dem letzten.
+     * sonst null: der Platz unter dem Finger, höchstens hinter dem letzten.
      */
     fun slotAt(window: androidx.compose.ui.geometry.Offset, reach: Float): Int? {
         if (rect.width <= 0f) return null
         if (window.x < rect.left || window.x > rect.right || window.y < rect.top - reach || window.y > rect.bottom + reach) return null
-        val cells = if (count > DOCK_PER_PAGE) DOCK_PER_PAGE else count.coerceAtLeast(1)
-        val per = rect.width / cells
-        val i = ((window.x - rect.left) / per).toInt().coerceIn(0, cells - 1)
-        return (page * DOCK_PER_PAGE + i).coerceAtMost(count)
+        val x = window.x - rect.left
+        if (scrolling && itemWidth > 0f) {
+            if (pinned) {
+                // Vor dem angehefteten Start legt man nichts ab: dann gleich dahinter.
+                if (x < itemWidth) return 1.coerceAtMost(count)
+                return (((x - itemWidth + scrolled) / itemWidth).toInt() + 1).coerceIn(1, count)
+            }
+            return ((x + scrolled) / itemWidth).toInt().coerceIn(0, count)
+        }
+        val per = perView.coerceAtLeast(1)
+        val cells = if (count > per) per else count.coerceAtLeast(1)
+        val i = (x / (rect.width / cells)).toInt().coerceIn(0, cells - 1)
+        return (page * per + i).coerceAtMost(count)
     }
 }
 
 /**
- * Das Dock (PLAN 117, Entwürfe 02 und 06): schwebende Leiste. Bis zu fünf
- * Plätze stehen nebeneinander; mehr (1.02, bis 15) stehen auf Seiten zu je
- * fünf, die man zur Seite wischt, mit Punkten darunter („Seite 1 von 3“), der
- * gewählte Platz ist immer zu sehen. Der gewählte Platz hat einen Punkt
- * darunter und fette Schrift (nie nur Farbe), Mitteilungen eine Zahl.
- * [labels] aus: nur Symbole. [dropSlot]: beim Ziehen von der Startseite ein
- * Platzhalter an dieser Stelle.
+ * Das Dock (PLAN 117, Entwürfe 02 und 06): schwebende Leiste. Passen alle
+ * Plätze ([DockStyle.perView], ab Werk fünf), stehen sie nebeneinander.
+ * Sonst (1.08, ab Werk) scrollt das Dock fließend zur Seite: der nächste
+ * Platz schaut am Rand heraus, der Rand blendet weich aus, beim Loslassen
+ * rastet es auf ganze Plätze ein; wahlweise bleibt Start links stehen.
+ * Oder wie bis 1.07 Seiten zu [DockStyle.perView] mit Punkten. Der gewählte
+ * Platz ist immer zu sehen, hat einen Punkt darunter und fette Schrift (nie
+ * nur Farbe), Mitteilungen eine Zahl. [labels] aus: nur Symbole.
+ * [dropSlot]: beim Ziehen von der Startseite ein Platzhalter an dieser Stelle.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -121,6 +161,7 @@ fun DockBar(
     onEdit: (() -> Unit)? = null,
     onReorder: ((String, Offset) -> Unit)? = null,
     onRemove: ((String) -> Unit)? = null,
+    style: DockStyle = DockStyle(),
 ) {
     val c = Titan.colors
     val measurer = rememberTextMeasurer()
@@ -129,8 +170,13 @@ fun DockBar(
     val dockName = stringResource(R.string.ui_dock)
     val ghost = DockItem(DROP_KEY, "", androidx.compose.ui.graphics.vector.ImageVector.Builder("drop", 1.dp, 1.dp, 1f, 1f).build())
     val shown = if (dropSlot != null) items.toMutableList().also { it.add(dropSlot.coerceIn(0, it.size), ghost) } else items
-    val paged = shown.size > DOCK_PER_PAGE
-    val pages = if (paged) shown.chunked(DOCK_PER_PAGE) else listOf(shown)
+    val perView = style.perView.coerceIn(3, 8)
+    val overflow = shown.size > perView
+    val paged = overflow && !style.scroll
+    val scrolling = overflow && style.scroll
+    val pages = if (paged) shown.chunked(perView) else listOf(shown)
+    geometry?.perView = perView
+    geometry?.scrolling = scrolling
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(26.dp)
         BoxWithConstraints(
@@ -141,49 +187,144 @@ fun DockBar(
                 .padding(horizontal = 4.dp, vertical = 6.dp),
         ) {
             val gap = with(LocalDensity.current) { 6.dp.toPx() }
-            // Mit Seiten hat jeder Platz ein Fünftel: nur ganze Plätze, nichts angeschnitten.
-            val per = constraints.maxWidth.toFloat() / (if (paged) DOCK_PER_PAGE else maxOf(1, shown.size)) - gap
+            val full = constraints.maxWidth.toFloat()
+            // Fließend: ein Platz ist so breit, dass [perView] ganz und der nächste zu [PEEK] zu sehen sind.
+            // Mit Seiten hat jeder Platz ein [perView]-tel: nur ganze Plätze, nichts angeschnitten.
+            val slot = when {
+                scrolling -> full / (perView + PEEK)
+                paged -> full / perView
+                else -> full / maxOf(1, shown.size)
+            }
+            val per = slot - gap
             fun widest(style: TextStyle) = items.flatMap { io.github.ra5on.titanos.ui.hyphenPieces(it.label) }
                 .maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width.toFloat() } ?: 0f
             val fit = if (labels) dockLabels(per, widest(normal), widest(small)) else DockLabels.None
-            val style = if (fit == DockLabels.Small) small else normal
+            val textStyle = if (fit == DockLabels.Small) small else normal
+            val cell: @Composable (DockItem, Modifier) -> Unit = { item, m ->
+                if (item.key == DROP_KEY) {
+                    DropSlot(m)
+                } else {
+                    Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
+                        val on = item.key == selected
+                        DockTab(item, on, textStyle, fit != DockLabels.None && (!style.selectedLabelOnly || on), Modifier.fillMaxWidth(),
+                            onEdit, onReorder, style.iconScale, { if (!editing) onSelect(item.key) })
+                        if (editing && onRemove != null && item.key != "app:home") {
+                            IconButton(io.github.ra5on.titanos.ui.theme.TitanIcons.x,
+                                stringResource(R.string.ui_dock_remove, item.label), { onRemove(item.key) }, size = 17.dp)
+                        }
+                    }
+                }
+            }
             val row: @Composable (List<DockItem>) -> Unit = { list ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    for (item in list) {
-                        if (item.key == DROP_KEY) {
-                            DropSlot(Modifier.weight(1f))
-                        } else {
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                DockTab(item, item.key == selected, style, fit != DockLabels.None, Modifier.fillMaxWidth(),
-                                    onEdit, onReorder, { if (!editing) onSelect(item.key) })
-                                if (editing && onRemove != null && item.key != "app:home") {
-                                    IconButton(io.github.ra5on.titanos.ui.theme.TitanIcons.x,
-                                        stringResource(R.string.ui_dock_remove, item.label), { onRemove(item.key) }, size = 17.dp)
-                                }
+                    for (item in list) cell(item, Modifier.weight(1f))
+                    if (paged) repeat(perView - list.size) { Box(Modifier.weight(1f)) }
+                }
+            }
+            when {
+                scrolling -> ScrollingDock(shown, selected, slot, style.pinFirst && shown.firstOrNull()?.key == "app:home", dropSlot, dockName, geometry, cell)
+                !paged -> Box(Modifier.semantics { contentDescription = dockName }) { row(shown) }
+                else -> {
+                    val pager = androidx.compose.foundation.pager.rememberPagerState { pages.size }
+                    geometry?.page = pager.currentPage
+                    // Der gewählte Platz ist immer zu sehen.
+                    val at = shown.indexOfFirst { it.key == selected }
+                    androidx.compose.runtime.LaunchedEffect(at / perView, at >= 0) { if (at >= 0) pager.animateScrollToPage(at / perView) }
+                    val pageLabel = stringResource(R.string.ui_dock_page, pager.currentPage + 1, pages.size)
+                    Column(Modifier.semantics { contentDescription = dockName; stateDescription = pageLabel }) {
+                        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth(), key = { it }) { i -> row(pages[i]) }
+                        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center) {
+                            for (i in pages.indices) {
+                                val on = i == pager.currentPage
+                                Box(Modifier.padding(horizontal = 3.dp).size(if (on) 7.dp else 5.dp).clip(CircleShape).background(if (on) c.text else c.muted.copy(alpha = .6f)))
                             }
                         }
                     }
-                    if (paged) repeat(DOCK_PER_PAGE - list.size) { Box(Modifier.weight(1f)) }
                 }
             }
-            if (!paged) {
-                Box(Modifier.semantics { contentDescription = dockName }) { row(shown) }
-            } else {
-                val pager = androidx.compose.foundation.pager.rememberPagerState { pages.size }
-                geometry?.page = pager.currentPage
-                // Der gewählte Platz ist immer zu sehen.
-                val at = shown.indexOfFirst { it.key == selected }
-                androidx.compose.runtime.LaunchedEffect(at / DOCK_PER_PAGE, at >= 0) { if (at >= 0) pager.animateScrollToPage(at / DOCK_PER_PAGE) }
-                val pageLabel = stringResource(R.string.ui_dock_page, pager.currentPage + 1, pages.size)
-                Column(Modifier.semantics { contentDescription = dockName; stateDescription = pageLabel }) {
-                    androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth(), key = { it }) { i -> row(pages[i]) }
-                    Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center) {
-                        for (i in pages.indices) {
-                            val on = i == pager.currentPage
-                            Box(Modifier.padding(horizontal = 3.dp).size(if (on) 7.dp else 5.dp).clip(CircleShape).background(if (on) c.text else c.muted.copy(alpha = .6f)))
-                        }
+        }
+    }
+}
+
+/**
+ * Fließendes Dock (1.08): eine Reihe, die man mit Schwung zur Seite wischt
+ * und die auf ganze Plätze einrastet. Ränder, hinter denen noch etwas kommt,
+ * blenden weich aus. [pinFirst]: der erste Platz (Start) bleibt links stehen.
+ */
+@Composable
+private fun ScrollingDock(
+    shown: List<DockItem>,
+    selected: String?,
+    slot: Float,
+    pinFirst: Boolean,
+    dropSlot: Int?,
+    dockName: String,
+    geometry: DockGeometry?,
+    cell: @Composable (DockItem, Modifier) -> Unit,
+) {
+    val density = LocalDensity.current
+    val slotDp = with(density) { slot.toDp() }
+    val fixed = if (pinFirst) shown.take(1) else emptyList()
+    val moving = if (pinFirst) shown.drop(1) else shown
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val fling = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(state, androidx.compose.foundation.gestures.snapping.SnapPosition.Start)
+    // Wie weit gescrollt ist, für das Ablegen (alle Plätze sind gleich breit).
+    if (geometry != null) {
+        geometry.itemWidth = slot
+        geometry.pinned = pinFirst
+        // Außerhalb der Komposition lesen: sonst setzte jedes Bild beim Wischen das Dock neu zusammen.
+        androidx.compose.runtime.LaunchedEffect(state, slot, geometry) {
+            androidx.compose.runtime.snapshotFlow { state.firstVisibleItemIndex * slot + state.firstVisibleItemScrollOffset }
+                .collect { geometry.scrolled = it }
+        }
+    }
+    // Der gewählte Platz ist immer zu sehen.
+    val at = moving.indexOfFirst { it.key == selected }
+    androidx.compose.runtime.LaunchedEffect(at) {
+        if (at < 0) return@LaunchedEffect
+        val info = state.layoutInfo
+        val visible = info.visibleItemsInfo.filter { it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset + 1 }.map { it.index }
+        if (at !in visible) state.animateScrollToItem((at - 1).coerceAtLeast(0))
+    }
+    // Beim Ziehen an den Rand scrollt das Dock mit, damit man auch hinten ablegen kann.
+    androidx.compose.runtime.LaunchedEffect(dropSlot) {
+        val d = (dropSlot ?: return@LaunchedEffect) - fixed.size
+        kotlinx.coroutines.delay(350)
+        val info = state.layoutInfo
+        val last = info.visibleItemsInfo.lastOrNull()?.index ?: return@LaunchedEffect
+        val first = info.visibleItemsInfo.firstOrNull()?.index ?: return@LaunchedEffect
+        if (d >= last && state.canScrollForward) state.animateScrollBy(slot)
+        else if (d <= first && state.canScrollBackward) state.animateScrollBy(-slot)
+    }
+    val shownRange by remember(state, fixed.size) {
+        androidx.compose.runtime.derivedStateOf {
+            val info = state.layoutInfo
+            val first = (info.visibleItemsInfo.firstOrNull { it.offset >= -1 }?.index ?: 0) + 1 + fixed.size
+            val last = (info.visibleItemsInfo.lastOrNull { it.offset + it.size <= info.viewportEndOffset + 1 }?.index ?: 0) + 1 + fixed.size
+            (if (fixed.isEmpty()) first else 1) to last.coerceAtLeast(first)
+        }
+    }
+    val range = stringResource(R.string.ui_dock_range, shownRange.first, shownRange.second, shown.size)
+    val fade = with(density) { 22.dp.toPx() }
+    Row(Modifier.fillMaxWidth().semantics { contentDescription = dockName; stateDescription = range }, verticalAlignment = Alignment.Top) {
+        for (item in fixed) cell(item, Modifier.width(slotDp))
+        androidx.compose.foundation.lazy.LazyRow(
+            Modifier.weight(1f)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    if (state.canScrollBackward) {
+                        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade), blendMode = BlendMode.DstIn)
                     }
-                }
+                    if (state.canScrollForward) {
+                        drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade * 1.6f, endX = size.width), blendMode = BlendMode.DstIn)
+                    }
+                },
+            state = state,
+            flingBehavior = fling,
+        ) {
+            items(moving.size, key = { moving[it].key }) { i ->
+                cell(moving[i], Modifier.width(slotDp).animateItem())
             }
         }
     }
@@ -202,7 +343,7 @@ private fun DropSlot(modifier: Modifier) {
 @Composable
 private fun DockTab(
     item: DockItem, on: Boolean, style: TextStyle, showLabel: Boolean, modifier: Modifier,
-    onEdit: (() -> Unit)?, onReorder: ((String, Offset) -> Unit)?, onClick: () -> Unit,
+    onEdit: (() -> Unit)?, onReorder: ((String, Offset) -> Unit)?, iconScale: Float, onClick: () -> Unit,
 ) {
     val c = Titan.colors
     val unread = if (item.badge > 0) pluralStringResource(R.plurals.ui_unread, item.badge, item.badge) else null
@@ -232,9 +373,15 @@ private fun DockTab(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Box(Modifier.size(40.dp, 28.dp), contentAlignment = Alignment.Center) {
-            if (item.appIcon != null) item.appIcon.invoke()
-            else Icon(item.icon, null, tint = if (on) c.text else c.muted, modifier = Modifier.size(24.dp))
+        // Mit Feder: Der gewählte Platz wächst kurz (1.08); die Größe stellt man in den Einstellungen ein.
+        val pop by androidx.compose.animation.core.animateFloatAsState(
+            if (on) 1.08f else 1f,
+            androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+            label = "dock-pop",
+        )
+        Box(Modifier.size(40.dp * iconScale, 28.dp * iconScale).graphicsLayer { scaleX = pop; scaleY = pop }, contentAlignment = Alignment.Center) {
+            if (item.appIcon != null) Box(Modifier.size(28.dp * iconScale), contentAlignment = Alignment.Center) { item.appIcon.invoke() }
+            else Icon(item.icon, null, tint = if (on) c.text else c.muted, modifier = Modifier.size(24.dp * iconScale))
             if (item.badge > 0) {
                 Box(
                     Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).heightIn(min = 18.dp).widthIn(min = 18.dp)
