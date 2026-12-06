@@ -45,7 +45,7 @@
         <activity
             android:name=".PhotosActivity"
             android:exported="true"
-            android:label="@string/photos_app_title"
+            android:label="@string/photos_app_label"
             android:icon="@mipmap/ic_launcher_photos"
             android:roundIcon="@mipmap/ic_launcher_photos"
             android:taskAffinity="io.github.ra5on.titanos.photos"

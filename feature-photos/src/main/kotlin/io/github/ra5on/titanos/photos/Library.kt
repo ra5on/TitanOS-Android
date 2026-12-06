@@ -137,6 +137,9 @@ class PhotoLibrary(private val app: Application, private val nas: String, privat
     var loading by mutableStateOf(true)
         private set
 
+    /** Schnelles Nachschlagen je Kennung (Seiten der Ansicht, Leiste der Nachbarbilder). */
+    private var byId: Map<Long, LibItem> = emptyMap()
+
     private val prefs = app.getSharedPreferences("photos-app", android.content.Context.MODE_PRIVATE)
 
     /** Spalten im Raster (2–7), mit zwei Fingern geändert. */
@@ -182,6 +185,7 @@ class PhotoLibrary(private val app: Application, private val nas: String, privat
             if (MediaAccess.access(app) == Access.None) {
                 items = emptyList()
                 trash = emptyList()
+                byId = emptyMap()
                 loading = false
                 return@launch
             }
@@ -190,6 +194,7 @@ class PhotoLibrary(private val app: Application, private val nas: String, privat
             }
             val s = SettingsStore(app, nas).load()
             val marks = BackupStore.get(app, nas).snapshot().marks()
+            byId = (bin + all).associateBy { it.id }
             items = all
             trash = bin
             saved = all.filter { isSaved(it.media, marks[it.id], s.targetOf(it.media.kind)) }.mapTo(HashSet()) { it.id }
@@ -197,9 +202,9 @@ class PhotoLibrary(private val app: Application, private val nas: String, privat
         }
     }
 
-    fun item(id: Long): MediaItem? = items.firstOrNull { it.id == id }?.item ?: trash.firstOrNull { it.id == id }?.item
+    fun item(id: Long): MediaItem? = byId[id]?.item
 
-    fun lib(id: Long): LibItem? = items.firstOrNull { it.id == id } ?: trash.firstOrNull { it.id == id }
+    fun lib(id: Long): LibItem? = byId[id]
 
     private fun uris(ids: Collection<Long>): List<Uri> = ids.mapNotNull { item(it)?.uri }
 

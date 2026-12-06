@@ -20,7 +20,7 @@ enum class When { Immediate, Wifi, WifiCharging, Manual }
 enum class NetNeed { NotRoaming, Unmetered, Metered, Connected }
 
 /** Bedingungen eines Hintergrund-Uploads; Roaming nur, wenn man es erlaubt. */
-data class Need(val network: NetNeed, val charging: Boolean, val batteryNotLow: Boolean = false)
+data class Need(val network: NetNeed, val charging: Boolean, val batteryNotLow: Boolean = false, val roamingOk: Boolean = false)
 
 /**
  * Bedingungen je Einstellung (1.08: freie Schalter). WLAN und mobile Daten:
@@ -34,7 +34,7 @@ fun needFor(c: Conditions, l: Limits = Limits()): Need? {
         c.wifi -> NetNeed.Unmetered
         else -> NetNeed.Metered
     }
-    return Need(net, c.charging, batteryNotLow = l.minBattery > 0)
+    return Need(net, c.charging, batteryNotLow = l.minBattery > 0, roamingOk = l.roaming)
 }
 
 /** Die Stufen bis 1.07 (Tests und ältere Aufträge). */
@@ -124,7 +124,7 @@ fun unmet(need: Need, device: DeviceState): Wait? = when {
     !device.online -> Wait.Network
     need.network == NetNeed.Unmetered && !device.unmetered -> Wait.Wifi
     need.network == NetNeed.Metered && device.unmetered -> Wait.Mobile
-    (need.network == NetNeed.NotRoaming || need.network == NetNeed.Metered) && device.roaming && !device.unmetered -> Wait.Roaming
+    (need.network == NetNeed.NotRoaming || (need.network == NetNeed.Metered && !need.roamingOk)) && device.roaming && !device.unmetered -> Wait.Roaming
     need.charging && !device.charging -> Wait.Charging
     else -> null
 }

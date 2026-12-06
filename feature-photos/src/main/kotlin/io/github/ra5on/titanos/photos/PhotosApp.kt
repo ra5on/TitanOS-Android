@@ -67,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -276,7 +277,14 @@ private fun LibraryPage(library: PhotoLibrary, onAllow: () -> Unit, bar: @Compos
             }
         }
         if (searching && selected.isEmpty()) {
-            TextInput(query, { query = it }, stringResource(R.string.lib_search), Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), leading = TitanIcons.search, placeholder = stringResource(R.string.lib_search_hint))
+            val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+            TextInput(
+                query, { query = it }, stringResource(R.string.lib_search),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).focusRequester(focus),
+                leading = TitanIcons.search, placeholder = stringResource(R.string.lib_search_hint),
+            )
+            // Beim Öffnen gleich tippen können.
+            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
@@ -303,6 +311,8 @@ private fun LibraryPage(library: PhotoLibrary, onAllow: () -> Unit, bar: @Compos
         if (selected.isEmpty()) bar()
     }
     BackHandler(selected.isNotEmpty()) { selected = emptyList() }
+    // Zurück schließt erst die Suche, nicht die App.
+    BackHandler(searching && selected.isEmpty()) { searching = false; query = "" }
 }
 
 /** „Heute vor 3 Jahren“: je Jahr eine Reihe zum Wischen. */

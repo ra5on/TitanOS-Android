@@ -100,7 +100,7 @@ class PhotoBackup(
                     PhotosRuntime.report(Progress(running = true, done = done, total = todo.size, nas = nas))
                 }
             }
-            for (k in waitsForWifi) PhotoScheduler.enqueueWifiFollowUp(context, nas, k)
+            for (k in waitsForWifi) if (settings.condOf(k).wifi) PhotoScheduler.enqueueWifiFollowUp(context, nas, k)
             store.update { it.copy(generations = gens, versions = versions, problem = null, lastRun = System.currentTimeMillis()) }
             if (!stopped()) recheck(items.mapTo(HashSet()) { it.id })
             Outcome.Done
@@ -132,7 +132,8 @@ class PhotoBackup(
      */
     private fun mayUseNetwork(kind: Kind, size: Long, manual: Boolean): Boolean {
         val d = deviceState(context)
-        if (d.unmetered) return true
+        // Über WLAN nur, wenn die Art es darf („Über WLAN“ aus heißt: nur mobile Daten); von Hand immer.
+        if (d.unmetered) return manual || settings.condOf(kind).wifi
         val mobileOk = settings.condOf(kind).mobile || (manual && settings.mobileData)
         if (!mobileOk) return false
         if (d.roaming && !settings.limits.roaming) return false

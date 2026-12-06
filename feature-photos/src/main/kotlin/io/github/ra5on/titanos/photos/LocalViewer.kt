@@ -266,6 +266,17 @@ private fun LocalPage(
 ) {
     val context = LocalContext.current
     val item = itemOf(t.id)
+    // Nur die sichtbare Seite hat einen Player (je Player ein Decoder; zu viele scheitern am Gerät).
+    if (t.kind == Kind.Video && item != null && !active) {
+        val thumbBitmap by produceState<Bitmap?>(null, t.id) {
+            value = withContext(Dispatchers.IO) { runCatching { context.contentResolver.loadThumbnail(item.uri, Size(1080, 1080), null) }.getOrNull() }
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            thumbBitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+            Icon(TitanIcons.play, null, tint = Color.White, modifier = Modifier.size(56.dp))
+        }
+        return
+    }
     if (t.kind == Kind.Video && item != null) {
         var problem by remember(t.id) { mutableStateOf<String?>(null) }
         val unsupportedText = stringResource(io.github.ra5on.titanos.files.R.string.video_unsupported)

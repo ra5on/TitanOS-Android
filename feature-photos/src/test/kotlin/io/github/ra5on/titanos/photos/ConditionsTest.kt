@@ -49,7 +49,7 @@ class ConditionsTest {
     fun networkFollowsTheSwitches() {
         assertEquals(Need(NetNeed.Unmetered, false), needFor(Conditions(wifi = true)))
         assertEquals(Need(NetNeed.NotRoaming, false), needFor(Conditions(wifi = true, mobile = true)))
-        assertEquals(Need(NetNeed.Connected, false), needFor(Conditions(wifi = true, mobile = true), Limits(roaming = true)))
+        assertEquals(Need(NetNeed.Connected, false, roamingOk = true), needFor(Conditions(wifi = true, mobile = true), Limits(roaming = true)))
         assertEquals(Need(NetNeed.Metered, true), needFor(Conditions(wifi = false, mobile = true, charging = true)))
         assertEquals(Need(NetNeed.Unmetered, false, batteryNotLow = true), needFor(Conditions(), Limits(minBattery = 20)))
         assertNull(needFor(Conditions(wifi = false, mobile = false)))
@@ -114,5 +114,8 @@ class ConditionsTest {
         assertEquals(Wait.Roaming, w(d = mobile.copy(roaming = true)))
         assertEquals(Wait.Android, w(l = Limits(roaming = true), d = mobile.copy(roaming = true)))
         assertEquals(Wait.Manual, w(c = Conditions(wifi = false)))
+        // Nur mobile Daten: im Ausland wartet es, außer Roaming ist erlaubt.
+        assertEquals(Wait.Roaming, w(c = Conditions(wifi = false, mobile = true), d = mobile.copy(roaming = true)))
+        assertEquals(Wait.Android, w(c = Conditions(wifi = false, mobile = true), l = Limits(roaming = true), d = mobile.copy(roaming = true)))
     }
 }

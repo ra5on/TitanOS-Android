@@ -132,4 +132,5 @@
     <string name="own_app_group">My apps</string>
     <!-- 1.08: “TitanOS Photos” -->
     <string name="photos_app_title">TitanOS Photos</string>
+    <string name="photos_app_label">T-Photos</string>
 </resources>

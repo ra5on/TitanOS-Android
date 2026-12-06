@@ -237,6 +237,23 @@ fun VideoPlayer(
     LaunchedEffect(chrome) { onChrome(chrome) }
     LaunchedEffect(hint) { if (hint != null) { delay(700); hint = null } }
     val activity = remember(context) { context.activity() }
+    // Home oder Bildschirm aus: anhalten und Stelle merken. Nicht bei ON_PAUSE, sonst stünde Bild im Bild still.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        player.pause()
+        VideoPositions.put(context, key, player.currentPosition, player.duration)
+    }
+    // Die Helligkeit aus dem Wischen gilt nur im Player; danach wieder die des Systems.
+    DisposableEffect(activity) {
+        onDispose {
+            activity?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }
+        }
+    }
+    // Während der Wiedergabe bleibt der Bildschirm an.
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(playing) {
+        view.keepScreenOn = playing
+        onDispose { view.keepScreenOn = false }
+    }
     val audio = remember(context) { context.getSystemService(AudioManager::class.java) }
     val brightnessLabel = stringResource(R.string.video_brightness)
     val volumeLabel = stringResource(R.string.video_volume)

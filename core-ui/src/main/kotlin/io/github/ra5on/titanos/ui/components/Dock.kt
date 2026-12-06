@@ -85,7 +85,7 @@ fun dockLabels(perItem: Float, widestNormal: Float, widestSmall: Float): DockLab
 const val DOCK_PER_PAGE = 5
 
 /** Wie weit der nächste Platz am Rand herausschaut, als Anteil eines Platzes (fließendes Dock). */
-private const val PEEK = 0.4f
+private const val PEEK = 0.5f
 
 /**
  * Aussehen des Docks (1.08): fließend scrollen oder Seiten, Plätze auf einmal,
@@ -190,15 +190,24 @@ fun DockBar(
             val full = constraints.maxWidth.toFloat()
             // Fließend: ein Platz ist so breit, dass [perView] ganz und der nächste zu [PEEK] zu sehen sind.
             // Mit Seiten hat jeder Platz ein [perView]-tel: nur ganze Plätze, nichts angeschnitten.
-            val slot = when {
+            // Namen nur beim gewählten Platz: nur dessen Name muss passen.
+            val named = if (style.selectedLabelOnly) items.filter { it.key == selected } else items
+            fun widest(style: TextStyle) = named.flatMap { io.github.ra5on.titanos.ui.hyphenPieces(it.label) }
+                .maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width.toFloat() } ?: 0f
+            val wideNormal = widest(normal)
+            val wideSmall = widest(small)
+            fun fitFor(slot: Float) = if (labels) dockLabels(slot - gap, wideNormal, wideSmall) else DockLabels.None
+            var slot = when {
                 scrolling -> full / (perView + PEEK)
                 paged -> full / perView
                 else -> full / maxOf(1, shown.size)
             }
-            val per = slot - gap
-            fun widest(style: TextStyle) = items.flatMap { io.github.ra5on.titanos.ui.hyphenPieces(it.label) }
-                .maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width.toFloat() } ?: 0f
-            val fit = if (labels) dockLabels(per, widest(normal), widest(small)) else DockLabels.None
+            var fit = fitFor(slot)
+            // Passen die Namen nur ohne den herausschauenden Platz, gehen die Namen vor (der Rand blendet trotzdem aus).
+            if (scrolling && labels && fit == DockLabels.None && fitFor(full / perView) != DockLabels.None) {
+                slot = full / perView
+                fit = fitFor(slot)
+            }
             val textStyle = if (fit == DockLabels.Small) small else normal
             val cell: @Composable (DockItem, Modifier) -> Unit = { item, m ->
                 if (item.key == DROP_KEY) {
@@ -305,7 +314,9 @@ private fun ScrollingDock(
         }
     }
     val range = stringResource(R.string.ui_dock_range, shownRange.first, shownRange.second, shown.size)
-    val fade = with(density) { 22.dp.toPx() }
+    val fade = with(density) { 18.dp.toPx() }
+    val c = Titan.colors
+    Column(Modifier.fillMaxWidth()) {
     Row(Modifier.fillMaxWidth().semantics { contentDescription = dockName; stateDescription = range }, verticalAlignment = Alignment.Top) {
         for (item in fixed) cell(item, Modifier.width(slotDp))
         androidx.compose.foundation.lazy.LazyRow(
@@ -317,7 +328,7 @@ private fun ScrollingDock(
                         drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade), blendMode = BlendMode.DstIn)
                     }
                     if (state.canScrollForward) {
-                        drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade * 1.6f, endX = size.width), blendMode = BlendMode.DstIn)
+                        drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade * 1.3f, endX = size.width), blendMode = BlendMode.DstIn)
                     }
                 },
             state = state,
@@ -327,6 +338,21 @@ private fun ScrollingDock(
                 cell(moving[i], Modifier.width(slotDp).animateItem())
             }
         }
+    }
+    // Schmale Leiste: wie viel zu sehen ist und wo (statt der Punkte bei Seiten). Gelesen wird nur beim Zeichnen.
+    val track = c.muted.copy(alpha = .35f)
+    val thumb = c.text.copy(alpha = .75f)
+    androidx.compose.foundation.Canvas(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp).size(44.dp, 3.dp)) {
+        val info = state.layoutInfo
+        val total = (moving.size * slot).coerceAtLeast(1f)
+        val view = (info.viewportEndOffset - info.viewportStartOffset).toFloat().coerceAtLeast(1f)
+        val at = state.firstVisibleItemIndex * slot + state.firstVisibleItemScrollOffset
+        val part = (view / total).coerceIn(0.15f, 1f)
+        val from = (at / total).coerceIn(0f, 1f - part)
+        val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+        drawRoundRect(track, cornerRadius = r)
+        drawRoundRect(thumb, topLeft = androidx.compose.ui.geometry.Offset(size.width * from, 0f), size = androidx.compose.ui.geometry.Size(size.width * part, size.height), cornerRadius = r)
+    }
     }
 }
 
