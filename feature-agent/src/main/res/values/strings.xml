@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="agent_title">KI-Agent</string>
+    <string name="agent_title">Kyce</string>
     <string name="agent_menu">Chats und Menü</string>
     <string name="agent_new_chat">Neuer Chat</string>
     <string name="agent_more">Weitere Aktionen</string>
@@ -239,7 +239,7 @@
     <string name="pa_expiry">Gültig bis %1$s</string>
     <string name="pa_decline">Ablehnen</string>
     <string name="pa_reason">Grund</string>
-    <string name="pa_agent">Agent</string>
+    <string name="pa_agent">Kyce</string>
     <string name="pa_kill">Not-Aus</string>
     <string name="pa_lift">Not-Aus aufheben</string>
     <string name="pa_kill_hint">Selbstständige Aufträge und Regeln anhalten?</string>

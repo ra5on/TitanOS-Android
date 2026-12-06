@@ -44,7 +44,7 @@ private class LocalAgent(private val context: Context) : WebViewClient() {
             request.url.host != "agent.invalid") {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
         }
-        return true
+        return request.isForMainFrame || request.url.toString().substringBefore('#') != "$ORIGIN/kyce/index.html"
     }
 
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
@@ -52,7 +52,15 @@ private class LocalAgent(private val context: Context) : WebViewClient() {
             "$ORIGIN/agent" -> "index.html" to "text/html"
             "$ORIGIN/agent.css" -> "agent.css" to "text/css"
             "$ORIGIN/agent.js" -> "agent.js" to "application/javascript"
-            else -> null
+            else -> {
+                val item = request.url.toString().substringBefore('#').removePrefix("$ORIGIN/kyce/")
+                if (!item.matches(Regex("[a-z-]+[.](js|css|html)"))) null
+                else "kyce/$item" to when (item.substringAfterLast('.')) {
+                    "js" -> "application/javascript"
+                    "css" -> "text/css"
+                    else -> "text/html"
+                }
+            }
         }
         if (asset == null || request.method != "GET")
             return WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", emptyMap(), null)

@@ -9,6 +9,10 @@ DELETE /api/v1/personal-agent/monitor/rules/{id}
 DELETE /api/v1/personal-agent/skills/{id}
 DELETE /api/v1/personal-agent/tasks/{id}
 DELETE /api/v1/personal-agent/templates/{id}
+GET /api/v1/kyce/devices
+POST /api/v1/kyce/chats
+POST /api/v1/kyce/queue/{id}
+POST /api/v1/kyce/devices/{id}
 GET /api/v1/personal-agent/activity
 GET /api/v1/personal-agent/approvals
 GET /api/v1/personal-agent/attachments

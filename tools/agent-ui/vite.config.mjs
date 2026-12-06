@@ -26,6 +26,7 @@ const hooks = {
             .replace('(snapshot?.chats ?? []).toReversed()', '(snapshot?.chats ?? []).toReversed().sort((a,b) => (Date.parse(b.created)||0) - (Date.parse(a.created)||0))')
             .replace('</script>', `
     export function androidInput(link, initial) {
+        if(initial.settings || initial.ask || link) advanced = true;
         if (initial.settings) show('settings');
         else if (initial.ask) {
             show('chat'); chatId = ''; clearContext(); prompt = initial.ask.text;
@@ -35,6 +36,7 @@ const hooks = {
         page.url = new URL('/agent' + link, location.origin);
     }
     export function androidBack() {
+        if(!advanced){const child=document.querySelector(".kyframe")?.contentDocument;if(child?.querySelector("dialog[open]")){child.defaultView.postMessage({kyce:true,back:true},location.origin);return true}}
         const modal = [...document.querySelectorAll('dialog[open]')].at(-1);
         if (modal) {
             if (modal.dispatchEvent(new Event('cancel', {cancelable:true}))) modal.close();
