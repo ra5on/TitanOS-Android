@@ -40,4 +40,12 @@ class IconRasterTest {
         val bmp = checkNotNull(rasterIcon(svg.encodeToByteArray()))
         assertEquals(0, Color.alpha(bmp.getPixel(2, 2)))
     }
+
+    @Test fun svgWithViewBoxAndFixedSizeFillsTheTile() {
+        // Wie das echte Ollama-Logo: viewBox und feste width/height (17 × 25), sonst winzig oben links.
+        val svg = """<svg width="17" height="25" viewBox="0 0 17 25" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="13" height="21" fill="#000"/></svg>"""
+        val bmp = checkNotNull(rasterIcon(svg.encodeToByteArray()))
+        assertEquals(Color.BLACK, bmp.getPixel(80, 80))
+        assertEquals(Color.BLACK, bmp.getPixel(80, 120))
+    }
 }

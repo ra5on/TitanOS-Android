@@ -131,7 +131,8 @@ fun OfficeHome(model: FilesModel, appId: String, onBrowser: () -> Unit, onClose:
                 )
             }
         },
-        bottomBar = if (l != null && l.root.writable) {
+        // Neu anlegen nur, wo das Programm es kann (T-Word, T-Exel; nicht T-PDF) und das Konto schreiben darf.
+        bottomBar = if (l != null && l.root.writable && app.startNew == true) {
             {
                 Box(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     TitanButton(stringResource(R.string.office_home_new), { editing = l to null }, Modifier.fillMaxWidth(), ButtonKind.Primary, icon = TitanIcons.plus)

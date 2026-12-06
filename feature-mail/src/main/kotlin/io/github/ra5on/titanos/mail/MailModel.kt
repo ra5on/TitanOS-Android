@@ -26,7 +26,9 @@ const val ALL = "*"
 /**
  * Was die Seiten von Mail teilen (store.svelte.ts): Freigabe, Postfächer mit
  * Zustand, Ordner je Postfach, Reihenfolge, Absenderbilder, Live-Strom.
- * Gelesen vom NAS; auf dem Handy bleibt nur, was [MailPrefs] hält.
+ * Gelesen vom NAS; auf dem Handy bleiben [MailPrefs] und seit 1.09 der
+ * letzte Stand in [MailCache] (Postfächer, Ordner, erste Listenseiten,
+ * zuletzt gelesene Nachrichten), der mit der Kopplung gelöscht wird.
  */
 class MailModel(
     val api: MailApi,

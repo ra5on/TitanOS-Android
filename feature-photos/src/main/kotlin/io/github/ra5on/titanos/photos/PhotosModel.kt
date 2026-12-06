@@ -163,7 +163,13 @@ class PhotosModel(
     fun makeFolder(root: String, path: String) {
         if (path.isBlank()) return
         scope.launch {
-            runCatching { for (p in parents(path)) photos.mkdir(root, p) }
+            try {
+                for (p in parents(path)) photos.mkdir(root, p)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Dann legt ihn das erste Sichern an.
+            }
         }
     }
 

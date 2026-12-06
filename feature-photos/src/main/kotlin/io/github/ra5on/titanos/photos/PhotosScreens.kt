@@ -669,6 +669,8 @@ fun TargetScreen(
     onBack: () -> Unit,
     title: String = stringResource(R.string.photos_target_title),
     note: String? = null,
+    /** false, solange das gespeicherte Ziel am NAS gesucht wird: nichts übernehmen, was noch nicht stimmt. */
+    ready: Boolean = true,
 ) {
     val c = Titan.colors
     val selected = stringResource(R.string.photos_selected)
@@ -679,7 +681,7 @@ fun TargetScreen(
         topBar = { Box(Modifier.statusBarsPadding()) { TopBar(title, onBack = onBack, backLabel = stringResource(UiR.string.ui_back)) } },
         bottomBar = {
             Box(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                TitanButton(stringResource(R.string.photos_target_save), onSave, Modifier.fillMaxWidth(), ButtonKind.Primary, enabled = root.isNotEmpty() && (pick.mode == PlaceMode.Here || pick.newName.isNotBlank()))
+                TitanButton(stringResource(R.string.photos_target_save), onSave, Modifier.fillMaxWidth(), ButtonKind.Primary, enabled = ready && root.isNotEmpty() && (pick.mode == PlaceMode.Here || pick.newName.isNotBlank()))
             }
         },
     ) {
@@ -701,7 +703,8 @@ fun TargetScreen(
                 }
             }
         }
-        if (root.isNotEmpty()) TargetFolders(rootName, here, pick, folders, foldersFailed, invalid, onPick, selected, notSelected, note)
+        if (root.isNotEmpty() && !ready) Text(stringResource(R.string.pt_loading), style = TitanType.body, color = c.muted, modifier = Modifier.padding(top = 16.dp))
+        else if (root.isNotEmpty()) TargetFolders(rootName, here, pick, folders, foldersFailed, invalid, onPick, selected, notSelected, note)
     }
 }
 

@@ -169,7 +169,15 @@ private fun TargetRoute(model: PhotosModel, kind: Kind, done: () -> Unit) {
         if (browse != null) return@LaunchedEffect
         val saved = if (hasOwn) (if (video) s.videoDir else s.dir) else null
         val start = if (root.isEmpty()) TargetPick("", PlaceMode.New, fallbackName)
-        else initialPick(saved, fallbackName) { p -> runCatching { model.subfolders(root, p) != null }.getOrNull() }
+        else initialPick(saved, fallbackName) { p ->
+            try {
+                model.subfolders(root, p) != null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
         mode = start.mode
         newName = start.newName
         browse = start.browse
@@ -219,6 +227,7 @@ private fun TargetRoute(model: PhotosModel, kind: Kind, done: () -> Unit) {
         onBack = done,
         title = stringResource(if (video) R.string.ps_target_videos else R.string.photos_target_title),
         note = stringResource(R.string.ps_target_note),
+        ready = browse != null,
     )
 }
 

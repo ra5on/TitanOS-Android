@@ -17,6 +17,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
@@ -102,6 +104,15 @@ fun MailApp(
     }
     // Live nur, solange Mail zu sehen ist (wie die Seite, die im Hintergrund schließt).
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Ohne NAS mit gespeichertem Stand (1.09): keine Fehlerseite, sondern still erneut versuchen, solange Mail zu sehen ist.
+    var retries by remember(model) { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(model, model.accessError) {
+        if (model.accessError == null || model.accounts.isNullOrEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(MailModel.pauseFor(retries++))
+        lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
+        model.accessError = null
+        model.start()
+    }
     LaunchedEffect(model, model.access) {
         if (model.access == true) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.watch() }
     }
