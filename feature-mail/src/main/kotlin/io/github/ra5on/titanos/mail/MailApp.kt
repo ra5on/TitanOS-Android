@@ -92,7 +92,7 @@ fun MailApp(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val model = remember(nas) { MailModel(MailApi(nas, stream), context.applicationContext, scope) }
+    val model = remember(nas) { MailModel(MailApi(nas, stream), context.applicationContext, scope, cache = MailCache.of(context.applicationContext, nas)) }
     val titan = remember(nas) { TitanApi(nas) }
     val stack = remember(start) { mutableStateListOf<MailRoute>().apply { addAll(routesFor(start)) } }
     LaunchedEffect(model) {
@@ -184,7 +184,7 @@ fun MailHost(
     }
 
     when {
-        model.accessError != null -> Page(topBar = { LevelHead(stringResource(R.string.desktop_app_mail), back = stringResource(R.string.mailx_home), onBack = onClose) }) {
+        model.accessError != null && model.accounts.isNullOrEmpty() -> Page(topBar = { LevelHead(stringResource(R.string.desktop_app_mail), back = stringResource(R.string.mailx_home), onBack = onClose) }) {
             Problem(errorText(model.accessError), Modifier.fillMaxWidth())
             TitanButton(stringResource(UiR.string.ui_retry), { model.accessError = null; model.start() }, Modifier.fillMaxWidth())
         }

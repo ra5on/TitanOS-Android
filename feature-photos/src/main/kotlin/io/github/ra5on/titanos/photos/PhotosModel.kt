@@ -152,6 +152,21 @@ class PhotosModel(
         }
     }
 
+    /** Unterordner (ohne versteckte) für „Ziel auf dem NAS“; null: den Ordner gibt es nicht. */
+    suspend fun subfolders(root: String, path: String): List<String>? = try {
+        titan.list(root, path.trim('/')).filter { it.dir && !it.name.startsWith(".") }.map { it.name }.sortedWith(String.CASE_INSENSITIVE_ORDER)
+    } catch (e: io.github.ra5on.titanos.net.ApiException) {
+        if (e.status == 404) null else throw e
+    }
+
+    /** Legt einen gewählten neuen Ordner gleich an, damit man ihn in den Dateien sieht; sonst beim ersten Sichern. */
+    fun makeFolder(root: String, path: String) {
+        if (path.isBlank()) return
+        scope.launch {
+            runCatching { for (p in parents(path)) photos.mkdir(root, p) }
+        }
+    }
+
     /** Nach „Pausieren“ (Schnelleinstellung) fortsetzen. */
     fun resume() {
         PhotoScheduler.resume(app)

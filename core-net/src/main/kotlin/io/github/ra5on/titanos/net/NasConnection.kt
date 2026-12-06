@@ -61,6 +61,9 @@ class NasConnection(
 
     val endpoints: List<Endpoint> get() = ordered
 
+    /** Konto und Gerät dieser Verbindung (null ohne Kopplung); trennt Zwischenspeicher verschiedener Konten. */
+    val owner: String? get() = sessions?.owner()
+
     /**
      * Die Adressen für diese Anfrage: läuft der eigene Tunnel ([VpnRoute]), das NAS
      * darin zuerst; sonst ohne sie (ohne Tunnel liefe sie nur in die Zeitgrenze).

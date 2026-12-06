@@ -56,7 +56,6 @@
     <string name="photos_enable">Fotos und Videos sichern</string>
     <string name="photos_enable_text">Neue Aufnahmen automatisch aufs NAS</string>
     <string name="photos_target_section">Ziel auf dem NAS</string>
-    <string name="photos_target_label">%1$s / %2$s</string>
     <string name="photos_target_none">Noch kein Ziel</string>
     <string name="photos_year_month">Unterordner je Jahr und Monat (%1$s)</string>
     <string name="photos_no_subfolders">Ohne Unterordner</string>
@@ -88,8 +87,6 @@
     <string name="photos_not_selected">nicht ausgewählt</string>
     <string name="photos_target_title">Ziel auf dem NAS</string>
     <string name="photos_target_share">Freigabe</string>
-    <string name="photos_target_folder">Ordner in der Freigabe</string>
-    <string name="photos_target_folder_hint">z. B. Handy Zeus</string>
     <string name="photos_target_save">Übernehmen</string>
     <string name="photos_target_no_shares">Keine Freigabe, in die dieses Konto schreiben darf.</string>
     <string name="photos_target_loading">Freigaben werden geladen …</string>

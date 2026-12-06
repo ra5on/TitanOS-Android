@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import kotlin.math.min
 
@@ -32,6 +33,8 @@ class MailModel(
     private val context: Context?,
     val scope: CoroutineScope,
     val autoload: Boolean = true,
+    /** 1.09: letzter Stand auf dem Handy; null in Bildtests und ohne Kopplung. */
+    val cache: MailCache? = null,
 ) {
     var access by mutableStateOf<Boolean?>(null)
     var accessError by mutableStateOf<Throwable?>(null)
@@ -56,6 +59,24 @@ class MailModel(
 
     /** Die Listen der Ordner, damit „Zurück“ dieselbe Liste mit Stand zeigt. */
     private val lists = LinkedHashMap<String, MailList>()
+
+    /** Ordner, die in dieser Sitzung schon vom NAS kamen (die aus dem Zwischenspeicher zählen nicht). */
+    private val freshFolders = HashSet<String>()
+
+    init {
+        // Sofort der letzte Stand; start() holt den neuen vom NAS.
+        val c = cache
+        c?.accounts()?.takeIf { it.isNotEmpty() }?.let { got ->
+            accounts = got
+            for (a in got) c.folders(a.id)?.let { folders[a.id] = it }
+        }
+    }
+
+    /** Schreibt in den Zwischenspeicher, ohne die Seite aufzuhalten. */
+    internal fun persist(block: (MailCache) -> Unit) {
+        val c = cache ?: return
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { block(c) } }
+    }
 
     fun updatePrefs(next: MailPrefs) {
         prefs = next
@@ -85,7 +106,8 @@ class MailModel(
             val got = api.accounts()
             accounts = got
             accountsError = null
-            for (a in got) if (folders[a.id] == null) refreshFolders(a.id, now = true)
+            persist { it.saveAccounts(got) }
+            for (a in got) if (a.id !in freshFolders) refreshFolders(a.id, now = true)
             for (id in folders.keys.toList()) if (got.none { it.id == id }) folders.remove(id)
         } catch (e: Exception) {
             accountsError = e
@@ -111,8 +133,11 @@ class MailModel(
             delay(wait)
             folderFirst.remove(id)
             try {
-                folders[id] = api.folders(id)
+                val got = api.folders(id)
+                folders[id] = got
+                freshFolders += id
                 folderErrors.remove(id)
+                persist { it.saveFolders(id, got) }
             } catch (e: Exception) {
                 folderErrors[id] = e
                 if (folders[id] == null) folders[id] = emptyList()
@@ -419,9 +444,32 @@ class MailList(private val model: MailModel, val account: String, val folder: St
     var seenVersion = -1
 
     /** Liest die erste Seite neu ([quiet]: ohne „Wird geladen“, die Zeilen bleiben stehen). */
+    /** Ohne Filter und Suche: die erste Seite kommt beim nächsten Öffnen aus dem Zwischenspeicher. */
+    private val cacheable: Boolean get() = !filters.any && (unified || scope == Scope.Folder)
+
+    private fun keepSnap() {
+        if (!cacheable || rows.size > 200) return
+        val snap = ListSnap(rows, total, nextUid, cursor)
+        model.persist { it.saveList(account, folder, snap) }
+    }
+
     suspend fun load(quiet: Boolean = false) {
         val n = ++asked
-        if (!quiet) loading = true
+        var silent = quiet
+        // Zuerst der letzte Stand vom Handy, dann still das NAS (1.09).
+        if (!loaded && rows.isEmpty() && cacheable) {
+            val c = model.cache
+            val snap = c?.let { withContext(kotlinx.coroutines.Dispatchers.IO) { it.list(account, folder) } }
+            if (snap != null && n == asked && !loaded) {
+                rows = snap.rows
+                total = snap.total
+                nextUid = snap.next
+                cursor = snap.cursor
+                loaded = true
+                silent = true
+            }
+        }
+        if (!silent) loading = true
         try {
             when {
                 unified -> {
@@ -453,6 +501,7 @@ class MailList(private val model: MailModel, val account: String, val folder: St
             error = null
             loaded = true
             model.refreshedAt = Instant.now()
+            keepSnap()
         } catch (e: Exception) {
             if (n == asked) error = e
         } finally {
@@ -497,11 +546,16 @@ class MailList(private val model: MailModel, val account: String, val folder: St
         rows = rows.map {
             if ((it.account.ifEmpty { account }) == acc && it.folder.ifEmpty { folder } == f && it.uid in uids) it.copy(flags = change(it.flags)) else it
         }
+        keepSnap()
     }
 
     internal fun drop(acc: String, f: String, uids: Collection<Long>) {
         val before = rows.size
         rows = rows.filterNot { (it.account.ifEmpty { account }) == acc && it.folder.ifEmpty { folder } == f && it.uid in uids }
         total = (total - (before - rows.size)).coerceAtLeast(0)
+        if (rows.size != before) {
+            keepSnap()
+            model.persist { it.forgetMessages(acc, f, uids) }
+        }
     }
 }

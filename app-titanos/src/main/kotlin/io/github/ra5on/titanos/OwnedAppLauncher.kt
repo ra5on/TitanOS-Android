@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import io.github.ra5on.titanos.compute.ComputeAccess
 import io.github.ra5on.titanos.docker.RemoteViewPage
+import io.github.ra5on.titanos.files.OfficeHome
 import io.github.ra5on.titanos.home.OwnedApp
 import io.github.ra5on.titanos.home.OwnDockerApps
 import io.github.ra5on.titanos.home.OwnWebApps
@@ -69,31 +70,38 @@ internal fun OwnedAppLauncher(graph: AppGraph, app: OwnedApp, onClose: () -> Uni
     val scope = rememberCoroutineScope()
     var loading by remember(app) { mutableStateOf(false) }
     var problem by remember(app) { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        TopBar(app.label, onBack = onClose, backLabel = stringResource(R.string.feature_back))
-        Text(stringResource(R.string.own_app_web_note), color = Titan.colors.muted, modifier = Modifier.padding(16.dp))
-        if (problem) Text(stringResource(R.string.own_app_unreachable), color = Titan.colors.statusError, modifier = Modifier.padding(horizontal = 16.dp))
-        TitanButton(stringResource(R.string.own_app_browser), {
-            if (!loading) {
-                loading = true
-                problem = false
-                scope.launch {
-                    try {
-                        val origin = withContext(Dispatchers.IO) { PinnedOrigin.resolve(graph.shared, pairing) }
-                        val href = origin?.base?.resolve(path)?.takeIf { origin.owns(it) }
-                        if (href == null) problem = true
-                        else context.startActivity(Intent(Intent.ACTION_VIEW, href.toString().toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        problem = true
-                    } finally {
-                        loading = false
-                    }
-                }
+    fun browser() {
+        if (loading) return
+        loading = true
+        problem = false
+        scope.launch {
+            try {
+                val origin = withContext(Dispatchers.IO) { PinnedOrigin.resolve(graph.shared, pairing) }
+                val href = origin?.base?.resolve(path)?.takeIf { origin.owns(it) }
+                if (href == null) problem = true
+                else context.startActivity(Intent(Intent.ACTION_VIEW, href.toString().toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                problem = true
+            } finally {
+                loading = false
             }
-        }, Modifier.padding(16.dp), kind = ButtonKind.Primary, enabled = !loading)
+        }
     }
+    val page: @Composable () -> Unit = {
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            TopBar(app.label, onBack = onClose, backLabel = stringResource(R.string.feature_back))
+            Text(stringResource(R.string.own_app_web_note), color = Titan.colors.muted, modifier = Modifier.padding(16.dp))
+            if (problem) Text(stringResource(R.string.own_app_unreachable), color = Titan.colors.statusError, modifier = Modifier.padding(horizontal = 16.dp))
+            TitanButton(stringResource(R.string.own_app_browser), ::browser, Modifier.padding(16.dp), kind = ButtonKind.Primary, enabled = !loading)
+        }
+    }
+    // 1.09: Office-Programme (T-Word, T-Exel, T-PDF …) laufen in der App, mit
+    // der Sitzung der App wie beim Öffnen aus „Dateien“ (OfficeScreen).
+    val files = graph.files
+    if (files != null) OfficeHome(files, app.name, onBrowser = ::browser, onClose = onClose, fallback = page)
+    else page()
 }
 
 @Composable

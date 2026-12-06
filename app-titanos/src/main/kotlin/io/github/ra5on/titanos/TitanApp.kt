@@ -587,6 +587,8 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
         PhotoScheduler.cancelAll(app, id)
         BackupStore.get(app, id).clear()
         SettingsStore(app, id).clear()
+        // Mail auf dem Handy (1.09): der zwischengespeicherte Stand dieses Kontos.
+        profile.pairing?.let { io.github.ra5on.titanos.mail.MailCache.forget(app, "${it.user}\u0000${it.device}") }
         runCatching { (link?.key ?: KeystoreDeviceKey(profile.keyAlias)).delete() }
         link?.sessions?.forget()
         registry.remove(id)
@@ -603,6 +605,7 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
             unpairedByNas = byNas
             nasEpoch++
             Shortcuts.clear(app)
+            io.github.ra5on.titanos.mail.MailCache.clearAll(app)
             // Die Darstellung des Kontos gehört zur Kopplung; mit der letzten geht sie (sonst holt AppearanceSync die des gewählten NAS).
             io.github.ra5on.titanos.ui.theme.TitanAppearance.clear(app)
         } else {

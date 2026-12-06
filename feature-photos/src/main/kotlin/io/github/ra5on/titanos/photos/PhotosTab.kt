@@ -151,25 +151,68 @@ fun PhotosTab(model: PhotosModel, bottomBar: @Composable () -> Unit, files: io.g
 private fun TargetRoute(model: PhotosModel, kind: Kind, done: () -> Unit) {
     val s = model.settings
     val video = kind == Kind.Video
+    val hasOwn = if (video) s.videoOwnTarget && s.videoRoot.isNotEmpty() else s.root.isNotEmpty()
     var root by rememberSaveable { mutableStateOf(if (video) s.videoRoot.ifEmpty { s.root } else s.root) }
     var rootName by rememberSaveable { mutableStateOf(if (video) s.videoRootName.ifEmpty { s.rootName } else s.rootName) }
     val base = PhotosRuntime.deviceName().replace('/', ' ').trim()
-    var dir by rememberSaveable { mutableStateOf(if (video) s.videoDir.ifEmpty { s.dir.ifEmpty { base } + " Videos" } else s.dir.ifEmpty { base }) }
+    val fallbackName = if (video) "$base Videos" else base
+    var browse by rememberSaveable { mutableStateOf<String?>(null) }
+    var mode by rememberSaveable { mutableStateOf(PlaceMode.New) }
+    var newName by rememberSaveable { mutableStateOf(fallbackName) }
+    val pick = TargetPick(browse.orEmpty(), mode, newName)
+    var folders by remember { mutableStateOf<List<String>?>(null) }
+    var foldersFailed by remember { mutableStateOf(false) }
     var invalid by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { model.loadRoots() }
+    // Einmal beim Öffnen: das gespeicherte Ziel suchen (gibt es den Ordner schon?).
+    LaunchedEffect(Unit) {
+        if (browse != null) return@LaunchedEffect
+        val saved = if (hasOwn) (if (video) s.videoDir else s.dir) else null
+        val start = if (root.isEmpty()) TargetPick("", PlaceMode.New, fallbackName)
+        else initialPick(saved, fallbackName) { p -> runCatching { model.subfolders(root, p) != null }.getOrNull() }
+        mode = start.mode
+        newName = start.newName
+        browse = start.browse
+    }
+    LaunchedEffect(root, browse) {
+        val at = browse ?: return@LaunchedEffect
+        folders = null
+        foldersFailed = false
+        if (root.isEmpty()) return@LaunchedEffect
+        try {
+            val list = model.subfolders(root, at)
+            if (list == null && at.isNotEmpty()) browse = parentOf(at) else folders = list.orEmpty()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            foldersFailed = true
+        }
+    }
+    // Zurück geht erst eine Ordnerebene hoch, dann aus der Seite.
+    BackHandler(enabled = !browse.isNullOrEmpty()) { browse = parentOf(browse.orEmpty()) }
     TargetScreen(
-        model.roots, model.rootsFailed, root, dir, invalid,
-        onRoot = { root = it.id; rootName = it.name },
-        onDir = { dir = it; invalid = false },
+        model.roots, model.rootsFailed, root, pick, folders, foldersFailed, invalid,
+        onRoot = {
+            if (it.id != root) browse = ""
+            root = it.id
+            rootName = it.name
+        },
+        onPick = { p ->
+            browse = p.browse
+            mode = p.mode
+            newName = p.newName
+            invalid = false
+        },
         onSave = {
-            if (!validDir(dir)) {
+            if (!pick.valid) {
                 invalid = true
             } else {
-                val clean = dir.trim().trim('/')
+                val clean = pick.dir
                 model.update(
                     if (video) model.settings.copy(videoOwnTarget = true, videoRoot = root, videoRootName = rootName, videoDir = clean)
                     else model.settings.copy(enabled = true, root = root, rootName = rootName, dir = clean),
                 )
+                if (pick.mode == PlaceMode.New) model.makeFolder(root, clean)
                 done()
             }
         },

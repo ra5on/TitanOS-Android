@@ -8,7 +8,7 @@
     <string name="gallery_loading">Reading the folder on the NAS …</string>
     <string name="gallery_photo">Photo %1$s</string>
     <string name="gallery_reload">Reload</string>
-    <string name="gallery_row_text">%1$s › %2$s, by month</string>
+    <string name="gallery_row_text">%1$s, by month</string>
     <string name="gallery_title">On the NAS</string>
     <string name="gallery_truncated">Very many folders: not everything is shown.</string>
     <string name="gallery_video">Video %1$s</string>
@@ -74,4 +74,19 @@
         <item quantity="one">%d folder chosen</item>
         <item quantity="other">%d folders chosen</item>
     </plurals>
+    <!-- 1.09: Ziel auf dem NAS mit Ordnerbrowser -->
+    <string name="pt_folder">Folder</string>
+    <string name="pt_loading">Loading folders …</string>
+    <string name="pt_empty">No subfolders</string>
+    <string name="pt_failed">The folders could not be loaded. Is the NAS reachable?</string>
+    <string name="pt_where">Where exactly</string>
+    <string name="pt_here">Directly into “%1$s”</string>
+    <string name="pt_here_sub">No folder is created, e.g. for an existing photos folder.</string>
+    <string name="pt_new">New folder in “%1$s”</string>
+    <string name="pt_new_sub">A folder of its own just for this backup.</string>
+    <string name="pt_new_name">Name of the new folder</string>
+    <string name="pt_new_exists">This folder already exists. The photos are added to it.</string>
+    <string name="pt_result">Photos and videos go to: %1$s</string>
+    <string name="pt_open">Open “%1$s”</string>
+    <string name="pt_path">Path</string>
 </resources>

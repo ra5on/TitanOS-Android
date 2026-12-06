@@ -148,7 +148,7 @@ private fun sample(kind: Kind, device: String) = Facts(
 fun examplePath(s: PhotoSettings, kind: Kind, device: String): String {
     val f = sample(kind, device)
     val sub = subDir(s.layout, f)
-    return listOf(s.dirOf(kind).ifEmpty { "…" }, sub, fileName(s.layout, f)).filter { it.isNotEmpty() }.joinToString("/")
+    return listOf(if (s.hasTarget) s.dirOf(kind) else "…", sub, fileName(s.layout, f)).filter { it.isNotEmpty() }.joinToString("/")
 }
 
 /**
@@ -202,7 +202,7 @@ fun PhotosSettingsScreen(
         ) {
             ListRow(
                 stringResource(R.string.ps_target_photos),
-                sub = if (settings.root.isNotEmpty()) "${settings.rootName.ifEmpty { settings.root }} › ${settings.dir}" else stringResource(R.string.photos_target_none),
+                sub = if (settings.root.isNotEmpty()) settings.placeOf(Kind.Photo) else stringResource(R.string.photos_target_none),
                 icon = { AppIcon("shares", "yellow", 36.dp) },
                 chevron = true,
                 onClick = { onTarget(Kind.Photo) },
@@ -221,7 +221,7 @@ fun PhotosSettingsScreen(
             if (settings.videoOwnTarget) {
                 ListRow(
                     stringResource(R.string.ps_target_videos),
-                    sub = if (settings.videoRoot.isNotEmpty()) "${settings.videoRootName.ifEmpty { settings.videoRoot }} › ${settings.videoDir}" else stringResource(R.string.photos_target_none),
+                    sub = if (settings.videoRoot.isNotEmpty()) settings.placeOf(Kind.Video) else stringResource(R.string.photos_target_none),
                     icon = { AppIcon("shares", "yellow", 36.dp) },
                     chevron = true,
                     divider = true,

@@ -251,6 +251,18 @@ class FilesModel(
         }
     }
 
+    /** Wie [loadOffice], aber wartet auf die Liste (Startseite eines Office-Programms). */
+    suspend fun loadWebapps() {
+        val api = files ?: return
+        try {
+            webapps = api.webapps()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+        if (fileApps.isEmpty()) runCatching { fileApps = api.fileApps() }
+    }
+
     /** Das Office-Programm für eine Datei, wenn TitanOS eines dafür hat. */
     fun officeFor(name: String): WebApp? = OfficeChoice.any(name, webapps, fileApps)
 

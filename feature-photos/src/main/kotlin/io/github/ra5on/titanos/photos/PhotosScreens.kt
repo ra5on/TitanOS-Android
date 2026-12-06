@@ -2,6 +2,7 @@ package io.github.ra5on.titanos.photos
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.setValue
@@ -160,7 +162,7 @@ fun whenLabel(w: When): String = stringResource(
 
 @Composable
 internal fun targetLabel(s: PhotoSettings): String =
-    if (s.hasTarget) stringResource(R.string.photos_target_label, s.rootName.ifEmpty { s.root.substringAfter('/') }, s.dir.trim('/'))
+    if (s.hasTarget) s.placeOf(Kind.Photo)
     else stringResource(R.string.photos_target_none)
 
 /** Was das kleine Symbol oben in „Fotos“ zeigt (1.02). */
@@ -450,7 +452,7 @@ private fun StatusCard(
             if (onGallery != null) {
                 ListRow(
                     stringResource(R.string.gallery_title),
-                    sub = stringResource(R.string.gallery_row_text, s.rootName.ifEmpty { s.root }, s.dir),
+                    sub = stringResource(R.string.gallery_row_text, s.placeOf(Kind.Photo)),
                     icon = { RowIcon(TitanIcons.grid, size = 24.dp) },
                     chevron = true,
                     onClick = onGallery,
@@ -645,31 +647,39 @@ private fun Radio(on: Boolean) {
     }
 }
 
-/** Ziel wählen: Freigabe mit Schreibrecht, Ordner, Unterordner Jahr/Monat. */
+/**
+ * Ziel wählen (1.09): Freigabe mit Schreibrecht, darin durch die Ordner
+ * blättern und entscheiden, ob die Aufnahmen direkt in den gezeigten Ordner
+ * kommen (z. B. einen vorhandenen „Fotos“-Ordner, auch die Freigabe selbst)
+ * oder in einen neuen Ordner darin. [folders]: Unterordner von [pick].browse,
+ * null solange sie laden.
+ */
 @Composable
 fun TargetScreen(
     roots: List<FileRoot>?,
     failed: Boolean,
     root: String,
-    dir: String,
+    pick: TargetPick,
+    folders: List<String>?,
+    foldersFailed: Boolean,
     invalid: Boolean,
     onRoot: (FileRoot) -> Unit,
-    onDir: (String) -> Unit,
+    onPick: (TargetPick) -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
     title: String = stringResource(R.string.photos_target_title),
     note: String? = null,
 ) {
     val c = Titan.colors
-    val on = stringResource(UiR.string.ui_on)
-    val off = stringResource(UiR.string.ui_off)
     val selected = stringResource(R.string.photos_selected)
     val notSelected = stringResource(R.string.photos_not_selected)
+    val rootName = roots?.firstOrNull { it.id == root }?.name ?: root.substringAfter('/')
+    val here = if (pick.browse.isEmpty()) rootName else pick.browse.substringAfterLast('/')
     Page(
         topBar = { Box(Modifier.statusBarsPadding()) { TopBar(title, onBack = onBack, backLabel = stringResource(UiR.string.ui_back)) } },
         bottomBar = {
             Box(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                TitanButton(stringResource(R.string.photos_target_save), onSave, Modifier.fillMaxWidth(), ButtonKind.Primary, enabled = root.isNotEmpty() && dir.isNotBlank())
+                TitanButton(stringResource(R.string.photos_target_save), onSave, Modifier.fillMaxWidth(), ButtonKind.Primary, enabled = root.isNotEmpty() && (pick.mode == PlaceMode.Here || pick.newName.isNotBlank()))
             }
         },
     ) {
@@ -691,10 +701,109 @@ fun TargetScreen(
                 }
             }
         }
-        SectionHeader(stringResource(R.string.photos_target_folder))
-        TextInput(dir, onDir, stringResource(R.string.photos_target_folder), placeholder = stringResource(R.string.photos_target_folder_hint))
+        if (root.isNotEmpty()) TargetFolders(rootName, here, pick, folders, foldersFailed, invalid, onPick, selected, notSelected, note)
+    }
+}
+
+@Composable
+private fun TargetFolders(
+    rootName: String,
+    here: String,
+    pick: TargetPick,
+    folders: List<String>?,
+    foldersFailed: Boolean,
+    invalid: Boolean,
+    onPick: (TargetPick) -> Unit,
+    selected: String,
+    notSelected: String,
+    note: String?,
+) {
+    val c = Titan.colors
+    Column {
+        SectionHeader(stringResource(R.string.pt_folder))
+        Card {
+            Crumbs(rootName, pick.browse) { onPick(pick.open(it)) }
+            when {
+                foldersFailed -> Problem(stringResource(R.string.pt_failed), Modifier.padding(12.dp))
+                folders == null -> Text(stringResource(R.string.pt_loading), style = TitanType.body, color = c.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
+                folders.isEmpty() -> Text(stringResource(R.string.pt_empty), style = TitanType.body, color = c.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
+                else -> folders.forEach { name ->
+                    val open = stringResource(R.string.pt_open, name)
+                    ListRow(
+                        name,
+                        modifier = Modifier.semantics { contentDescription = open },
+                        icon = { Icon(TitanIcons.folder, null, tint = c.accent, modifier = Modifier.size(24.dp)) },
+                        chevron = true,
+                        divider = true,
+                        onClick = { onPick(pick.open(if (pick.browse.isEmpty()) name else "${pick.browse}/$name")) },
+                    )
+                }
+            }
+        }
+        SectionHeader(stringResource(R.string.pt_where))
+        Card {
+            val isHere = pick.mode == PlaceMode.Here
+            ListRow(
+                stringResource(R.string.pt_here, here),
+                sub = stringResource(R.string.pt_here_sub),
+                modifier = Modifier.semantics { stateDescription = if (isHere) selected else notSelected },
+                icon = { Radio(isHere) },
+                onClick = { onPick(pick.copy(mode = PlaceMode.Here)) },
+            )
+            ListRow(
+                stringResource(R.string.pt_new, here),
+                sub = stringResource(R.string.pt_new_sub),
+                modifier = Modifier.semantics { stateDescription = if (!isHere) selected else notSelected },
+                icon = { Radio(!isHere) },
+                divider = true,
+                onClick = { onPick(pick.copy(mode = PlaceMode.New)) },
+            )
+            if (!isHere) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                    TextInput(pick.newName, { onPick(pick.copy(newName = it)) }, stringResource(R.string.pt_new_name), leading = TitanIcons.plus)
+                    if (folders?.any { it.equals(pick.newName.trim(), ignoreCase = true) } == true) {
+                        Text(stringResource(R.string.pt_new_exists), style = TitanType.small, color = c.muted, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+                    }
+                }
+            }
+        }
         if (invalid) Problem(stringResource(R.string.photos_target_invalid), Modifier.padding(top = 8.dp))
-        note?.let { Note(it, Modifier.padding(top = 12.dp)) }
+        val result = listOf(rootName, pick.dir).filter { it.isNotEmpty() }.joinToString(" › ") { it.replace("/", " › ") }
+        Note(stringResource(R.string.pt_result, result), Modifier.padding(top = 12.dp), icon = TitanIcons.cloud)
+        note?.let { Note(it, Modifier.padding(top = 8.dp)) }
+    }
+}
+
+/** „Patrick › Fotos › 2024“: jede Stufe ist antippbar, die letzte ist der gezeigte Ordner. */
+@Composable
+private fun Crumbs(rootName: String, path: String, onOpen: (String) -> Unit) {
+    val c = Titan.colors
+    val all = crumbs(path)
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    LaunchedEffect(path) { scroll.animateScrollTo(scroll.maxValue) }
+    val label = stringResource(R.string.pt_path)
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 8.dp, vertical = 6.dp).semantics { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (path.isNotEmpty()) {
+            Icon(
+                TitanIcons.back, stringResource(UiR.string.ui_back), tint = c.accent,
+                modifier = Modifier.clip(CircleShape).clickable { onOpen(parentOf(path)) }.padding(10.dp).size(20.dp),
+            )
+        }
+        all.forEachIndexed { i, p ->
+            if (i > 0) Icon(TitanIcons.chev, null, tint = c.muted, modifier = Modifier.size(16.dp))
+            val last = i == all.lastIndex
+            Text(
+                if (p.isEmpty()) rootName else p.substringAfterLast('/'),
+                style = TitanType.body,
+                color = if (last) c.text else c.accent,
+                fontWeight = if (last) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
+                maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !last) { onOpen(p) }.padding(horizontal = 8.dp, vertical = 10.dp),
+            )
+        }
     }
 }
 

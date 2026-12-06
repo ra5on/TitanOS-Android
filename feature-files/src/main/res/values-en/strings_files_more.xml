@@ -451,4 +451,11 @@
         <item quantity="one">%d partition</item>
         <item quantity="other">%d partitions</item>
     </plurals>
+    <!-- 1.09: Office-Programme vom Startbildschirm -->
+    <string name="office_home_browser">Open in browser</string>
+    <string name="office_home_new">New document here</string>
+    <string name="office_home_intro">Choose a folder on the NAS. Tap a document to open it, or create a new one.</string>
+    <string name="office_home_loading">Loading …</string>
+    <string name="office_home_failed">The folder could not be loaded. Is the NAS reachable?</string>
+    <string name="office_home_empty">No folders and no matching documents here (%1$s).</string>
 </resources>

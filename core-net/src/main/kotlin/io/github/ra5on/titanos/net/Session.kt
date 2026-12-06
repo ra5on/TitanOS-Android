@@ -38,6 +38,9 @@ class SessionManager(
 
     fun current(): SessionCookie? = cookie
 
+    /** Wem die Sitzung gehört (Konto und Gerät der Kopplung), ohne Anfrage; für Zwischenspeicher je Konto. */
+    fun owner(): String? = pairing()?.let { "${it.user}\u0000${it.device}" }
+
     fun forget() {
         cookie = null
     }

@@ -26,6 +26,8 @@ import io.github.ra5on.titanos.photos.PhotosMenu
 import io.github.ra5on.titanos.photos.PhotosScreen
 import io.github.ra5on.titanos.photos.PhotosSettingsScreen
 import io.github.ra5on.titanos.photos.PhotosView
+import io.github.ra5on.titanos.photos.PlaceMode
+import io.github.ra5on.titanos.photos.TargetPick
 import io.github.ra5on.titanos.photos.TargetScreen
 import io.github.ra5on.titanos.photos.Tile
 import io.github.ra5on.titanos.photos.Wait
@@ -152,9 +154,20 @@ class PhotosScreenshotTest {
     @Test
     fun s34_target() = shot("34-fotos-ziel") {
         TargetScreen(
-            listOf(FileRoot("share/Fotos", "Fotos", "share", true), FileRoot("share/Media", "Media", "share", true)),
-            failed = false, root = "share/Fotos", dir = "Handy Zeus", invalid = false,
-            onRoot = {}, onDir = {}, onSave = {}, onBack = {}, note = "Unterordner und Dateinamen stellst du in den Einstellungen ein.",
+            listOf(FileRoot("share/Fotos", "Fotos", "share", true), FileRoot("share/Patrick", "Patrick", "share", true)),
+            failed = false, root = "share/Patrick", pick = TargetPick("Fotos", PlaceMode.New, "Pixel 10 Pro XL"),
+            folders = listOf("2023", "2024", "Urlaub"), foldersFailed = false, invalid = false,
+            onRoot = {}, onPick = {}, onSave = {}, onBack = {}, note = "Unterordner und Dateinamen stellst du in den Einstellungen ein.",
+        )
+    }
+
+    @Test
+    fun s34b_target_here() = shot("34b-fotos-ziel-direkt") {
+        TargetScreen(
+            listOf(FileRoot("share/Patrick", "Patrick", "share", true)),
+            failed = false, root = "share/Patrick", pick = TargetPick("Fotos", PlaceMode.Here, "Pixel 10 Pro XL"),
+            folders = emptyList(), foldersFailed = false, invalid = false,
+            onRoot = {}, onPick = {}, onSave = {}, onBack = {},
         )
     }
 

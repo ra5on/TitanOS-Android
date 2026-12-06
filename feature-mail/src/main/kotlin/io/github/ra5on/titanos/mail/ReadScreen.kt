@@ -135,14 +135,27 @@ fun ReadScreen(
     val acc = model.account(account)
 
     suspend fun load() {
+        // 1.09: zuletzt gelesene Nachrichten stehen sofort da, das NAS bestätigt still.
+        var fromCache = false
+        if (msg == null && !images) {
+            val c = model.cache
+            val kept = c?.let { withContext(Dispatchers.IO) { it.message(account, folder, uid) } }
+            if (kept != null && msg == null) {
+                msg = kept.copy(flags = kept.flags.copy(seen = true))
+                fromCache = true
+            }
+        }
         try {
+            val first = msg == null || fromCache
             val got = model.api.message(account, folder, uid, images)
             // Öffnen markiert als gelesen; nur eine Änderung wird weitergegeben.
-            if (msg == null) model.opened(account, folder, uid, got.flags.seen)
+            if (first) model.opened(account, folder, uid, got.flags.seen)
             msg = got.copy(flags = got.flags.copy(seen = true))
             error = null
+            if (!images) model.persist { it.saveMessage(account, folder, got.copy(flags = got.flags.copy(seen = true))) }
         } catch (e: Exception) {
-            error = e
+            // Mit gespeicherter Nachricht ohne NAS kein Fehler über dem Text.
+            if (!fromCache) error = e
         }
     }
     LaunchedEffect(account, folder, uid, images) {

@@ -8,7 +8,7 @@
     <string name="gallery_loading">Liest den Ordner am NAS …</string>
     <string name="gallery_photo">Foto %1$s</string>
     <string name="gallery_reload">Neu laden</string>
-    <string name="gallery_row_text">%1$s › %2$s, nach Monaten</string>
+    <string name="gallery_row_text">%1$s, nach Monaten</string>
     <string name="gallery_title">Auf dem NAS</string>
     <string name="gallery_truncated">Sehr viele Ordner: nicht alles ist zu sehen.</string>
     <string name="gallery_video">Video %1$s</string>
@@ -74,4 +74,19 @@
         <item quantity="one">%d Ordner gewählt</item>
         <item quantity="other">%d Ordner gewählt</item>
     </plurals>
+    <!-- 1.09: Ziel auf dem NAS mit Ordnerbrowser -->
+    <string name="pt_folder">Ordner</string>
+    <string name="pt_loading">Ordner werden geladen …</string>
+    <string name="pt_empty">Keine Unterordner</string>
+    <string name="pt_failed">Die Ordner ließen sich nicht laden. Ist das NAS erreichbar?</string>
+    <string name="pt_where">Wohin genau</string>
+    <string name="pt_here">Direkt in „%1$s“</string>
+    <string name="pt_here_sub">Es wird kein Ordner angelegt, z. B. für einen vorhandenen Fotos-Ordner.</string>
+    <string name="pt_new">Neuer Ordner in „%1$s“</string>
+    <string name="pt_new_sub">Ein eigener Ordner nur für diese Sicherung.</string>
+    <string name="pt_new_name">Name des neuen Ordners</string>
+    <string name="pt_new_exists">Den Ordner gibt es schon. Die Aufnahmen kommen dazu.</string>
+    <string name="pt_result">Die Aufnahmen kommen nach: %1$s</string>
+    <string name="pt_open">„%1$s“ öffnen</string>
+    <string name="pt_path">Pfad</string>
 </resources>

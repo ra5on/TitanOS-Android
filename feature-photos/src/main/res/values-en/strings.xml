@@ -56,7 +56,6 @@
     <string name="photos_enable">Back up photos and videos</string>
     <string name="photos_enable_text">New photos automatically to the NAS</string>
     <string name="photos_target_section">Target on the NAS</string>
-    <string name="photos_target_label">%1$s / %2$s</string>
     <string name="photos_target_none">No target yet</string>
     <string name="photos_year_month">Subfolders per year and month (%1$s)</string>
     <string name="photos_no_subfolders">Without subfolders</string>
@@ -88,8 +87,6 @@
     <string name="photos_not_selected">not selected</string>
     <string name="photos_target_title">Target on the NAS</string>
     <string name="photos_target_share">Share</string>
-    <string name="photos_target_folder">Folder in the share</string>
-    <string name="photos_target_folder_hint">e.g. Zeus’s phone</string>
     <string name="photos_target_save">Apply</string>
     <string name="photos_target_no_shares">No share this account may write to.</string>
     <string name="photos_target_loading">Loading shares …</string>

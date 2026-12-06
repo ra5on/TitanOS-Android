@@ -76,21 +76,71 @@ internal fun rasterIcon(source: ByteArray): Bitmap? {
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
                 ?: return null
             val scale = EDGE.toFloat() / maxOf(bitmap.width, bitmap.height)
-            if (scale >= 1f) bitmap
+            val sized = if (scale >= 1f) bitmap
             else Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1),
                 (bitmap.height * scale).toInt().coerceAtLeast(1), true).also { if (it !== bitmap) bitmap.recycle() }
+            onPlateIfDark(sized)
         } else {
             val text = bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
             if (!SVG_PREFIX.containsMatchIn(text) || SVG_UNSUPPORTED.containsMatchIn(text) ||
                 text.count { it == '<' } > 1500) return null
             val svg = SVG.getFromString(text)
+            // Ohne viewBox zeichnet AndroidSVG in Originalgröße oben links (z. B. Ollama: winzig in der Ecke).
+            if (svg.documentViewBox == null) {
+                val w = svg.documentWidth
+                val h = svg.documentHeight
+                if (w > 0f && h > 0f) svg.setDocumentViewBox(0f, 0f, w, h)
+            }
+            // Feste width/height würden sonst die Zeichenfläche auf ihre Pixel begrenzen.
+            if (svg.documentViewBox != null) {
+                svg.setDocumentWidth("100%")
+                svg.setDocumentHeight("100%")
+            }
             val bitmap = Bitmap.createBitmap(EDGE, EDGE, Bitmap.Config.ARGB_8888)
             svg.renderToCanvas(Canvas(bitmap), RectF(0f, 0f, EDGE.toFloat(), EDGE.toFloat()))
-            bitmap
+            onPlateIfDark(bitmap)
         }
     } catch (_: Exception) {
         null
     }
+}
+
+/**
+ * Schwarze Symbole auf durchsichtigem Grund (Ollama, GitHub …) verschwinden im
+ * dunklen Startbildschirm. Sie bekommen eine helle, abgerundete Fläche wie die
+ * eigenen Kacheln; farbige oder flächige Symbole bleiben, wie sie sind.
+ */
+internal fun onPlateIfDark(src: Bitmap): Bitmap {
+    val w = src.width
+    val h = src.height
+    val px = IntArray(w * h)
+    src.getPixels(px, 0, w, 0, 0, w, h)
+    var clear = 0
+    var solid = 0
+    var light = 0.0
+    for (c in px) {
+        val a = c ushr 24
+        if (a < 32) { clear++; continue }
+        if (a < 128) continue
+        solid++
+        light += (0.2126 * ((c shr 16) and 255) + 0.7152 * ((c shr 8) and 255) + 0.0722 * (c and 255)) / 255.0
+    }
+    if (solid == 0 || clear < px.size / 4 || light / solid > 0.28) return src
+    val edge = maxOf(w, h, EDGE)
+    val out = Bitmap.createBitmap(edge, edge, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(0f, 0f, 0f, edge.toFloat(), 0xFFF1F3F6.toInt(), 0xFFD5DAE1.toInt(), android.graphics.Shader.TileMode.CLAMP)
+    }
+    val r = edge * 0.22f
+    canvas.drawRoundRect(RectF(0f, 0f, edge.toFloat(), edge.toFloat()), r, r, paint)
+    val inner = edge * 0.64f
+    val s = inner / maxOf(w, h)
+    val dw = w * s
+    val dh = h * s
+    canvas.drawBitmap(src, null, RectF((edge - dw) / 2, (edge - dh) / 2, (edge + dw) / 2, (edge + dh) / 2), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+    if (src !== out) src.recycle()
+    return out
 }
 
 /** PNG-compressed favicon.ico entries are common in installed web apps. */

@@ -41,13 +41,20 @@ data class PhotoSettings(
     /** Früher gab es nur den Schalter „Jahr/Monat“; er entspricht diesen Strukturen. */
     val yearMonth: Boolean get() = layout.structure == Structure.YearMonth
 
-    private val videoSeparate: Boolean get() = videoOwnTarget && videoRoot.isNotEmpty() && videoDir.isNotEmpty()
+    private val videoSeparate: Boolean get() = videoOwnTarget && videoRoot.isNotEmpty()
 
-    /** Ohne gewähltes Video-Ziel gehen Videos weiter ins Ziel der Fotos; die Sicherung hält nicht an. */
-    val hasTarget: Boolean get() = root.isNotEmpty() && dir.isNotEmpty()
+    /**
+     * Ohne gewähltes Video-Ziel gehen Videos weiter ins Ziel der Fotos; die Sicherung hält nicht an.
+     * Seit 1.09 darf [dir] leer sein: direkt in die Freigabe (bis 1.08 war es nie leer, wenn [root] gesetzt war).
+     */
+    val hasTarget: Boolean get() = root.isNotEmpty()
 
     /** Kennung des Ziels; was für ein anderes Ziel gesichert wurde, gilt hier nicht. Format wie bisher. */
     val target: String get() = "$root/${dir.trim('/')}"
+
+    /** „Patrick › Fotos › Pixel“ bzw. nur „Patrick“, wenn die Aufnahmen direkt in die Freigabe gehen. */
+    fun placeOf(kind: Kind): String =
+        listOf(rootNameOf(kind).ifEmpty { rootOf(kind).substringAfter('/') }, dirOf(kind)).filter { it.isNotEmpty() }.joinToString(" › ") { it.replace("/", " › ") }
 
     fun rootOf(kind: Kind): String = if (kind == Kind.Video && videoSeparate) videoRoot else root
     fun rootNameOf(kind: Kind): String = if (kind == Kind.Video && videoSeparate) videoRootName else rootName
