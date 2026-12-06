@@ -130,4 +130,8 @@
     <string name="own_app_web_note">Die Web-App öffnet im Browser. Melde dich dort bei Bedarf am NAS an.</string>
     <string name="own_app_unreachable">Die App-Adresse konnte nicht geöffnet werden.</string>
     <string name="own_app_group">Eigene Apps</string>
+    <!-- 1.08: „TitanOS Fotos“ -->
+    <string name="photos_app_title">TitanOS Fotos</string>
+    <string name="photos_app_not_paired">Die Foto-App nutzt die Kopplung der TitanOS-App. Koppel dort zuerst dein NAS, dann kannst du hier Fotos ansehen und sichern.</string>
+    <string name="photos_app_open_titan">TitanOS öffnen</string>
 </resources>

@@ -41,6 +41,24 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- „TitanOS Fotos“ (1.08): die Foto-App mit eigenem Symbol und eigener Aufgabe. -->
+        <activity
+            android:name=".PhotosActivity"
+            android:exported="true"
+            android:label="@string/photos_app_title"
+            android:icon="@mipmap/ic_launcher_photos"
+            android:roundIcon="@mipmap/ic_launcher_photos"
+            android:taskAffinity="io.github.ra5on.titanos.photos"
+            android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density|keyboard|keyboardHidden|navigation|uiMode|colorMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- „Teilen → Agent fragen“: Text oder ein Bild in einen neuen Chat des Agenten (bis 1.00 in der Agent-App). -->
         <activity-alias
             android:name=".AskShare"

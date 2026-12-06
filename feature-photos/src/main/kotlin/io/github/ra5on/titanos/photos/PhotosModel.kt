@@ -65,6 +65,8 @@ class PhotosModel(
 
     @OptIn(FlowPreview::class)
     fun start() {
+        // Die TitanOS-App und „TitanOS Fotos“ (1.08) zeigen dasselbe Modell; erst die letzte Seite hört auf.
+        users++
         refresh()
         if (watching != null) return
         watching = scope.launch {
@@ -73,9 +75,13 @@ class PhotosModel(
     }
 
     fun stop() {
+        users = (users - 1).coerceAtLeast(0)
+        if (users > 0) return
         watching?.cancel()
         watching = null
     }
+
+    private var users = 0
 
     fun refresh() {
         scope.launch {

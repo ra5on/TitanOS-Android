@@ -220,4 +220,59 @@
     <string name="photos_wait_powersave">for battery saver to turn off</string>
     <string name="photos_wait_datalimit">for Wi‑Fi (monthly data limit reached)</string>
     <string name="photos_wait_mobile">for mobile data</string>
+
+    <!-- 1.08: photo app “TitanOS Photos” -->
+    <string name="lib_title">Photos</string>
+    <string name="lib_tab_photos">Photos</string>
+    <string name="lib_tab_albums">Albums</string>
+    <string name="lib_tab_backup">Backup</string>
+    <string name="lib_search">Search</string>
+    <string name="lib_search_hint">Name, album, year or month</string>
+    <string name="lib_search_none">Nothing found.</string>
+    <string name="lib_empty">There are no photos or videos here yet.</string>
+    <string name="lib_no_access">The app may not see your photos and videos yet.</string>
+    <string name="lib_allow">Allow access</string>
+    <string name="lib_select">Select</string>
+    <string name="lib_select_end">End selection</string>
+    <string name="lib_day_select">Select all from %1$s</string>
+    <string name="lib_day_unselect">Unselect all from %1$s</string>
+    <string name="lib_favorite">Add to favourites</string>
+    <string name="lib_unfavorite">Remove from favourites</string>
+    <string name="lib_favorite_state">Favourite</string>
+    <string name="lib_favorites">Favourites</string>
+    <string name="lib_to_nas">Upload to the NAS</string>
+    <string name="lib_trash">Move to trash</string>
+    <string name="lib_trash_title">Trash</string>
+    <string name="lib_trash_note">Android deletes items in the trash for good after 30 days.</string>
+    <string name="lib_trash_empty">The trash is empty.</string>
+    <string name="lib_restore">Restore</string>
+    <string name="lib_delete_forever">Delete for good</string>
+    <string name="lib_on_phone">On this phone</string>
+    <string name="lib_more">More</string>
+    <string name="lib_info">Details</string>
+    <string name="lib_info_date">Taken</string>
+    <string name="lib_info_name">Name</string>
+    <string name="lib_info_folder">Folder</string>
+    <string name="lib_info_size">Size</string>
+    <string name="lib_info_camera">Camera</string>
+    <string name="lib_info_exposure">Exposure</string>
+    <string name="lib_info_place">Location</string>
+    <string name="lib_info_map">Open in maps</string>
+    <string name="lib_info_no_location_access">The app shows the location only with the “location in photos” permission.</string>
+    <string name="lib_share_no_location">Share without location</string>
+    <string name="lib_share_failed">The copy without location could not be created.</string>
+    <string name="lib_slideshow">Slideshow</string>
+    <string name="lib_live">Play motion photo</string>
+    <plurals name="lib_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="lib_count">
+        <item quantity="one">%s item</item>
+        <item quantity="other">%s items</item>
+    </plurals>
+    <plurals name="lib_memories">
+        <item quantity="one">%d year ago today</item>
+        <item quantity="other">%d years ago today</item>
+    </plurals>
 </resources>

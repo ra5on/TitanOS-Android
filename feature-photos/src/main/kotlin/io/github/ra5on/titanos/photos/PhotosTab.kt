@@ -180,7 +180,7 @@ private fun TargetRoute(model: PhotosModel, kind: Kind, done: () -> Unit) {
 }
 
 // Schlüssel: Aufnahme und Stufe. Etwa ein Achtel dessen, was Android der App gibt, höchstens 64 MB (48 Kacheln à 384 px passen).
-private val thumbs = object : LruCache<String, Bitmap>(minOf(64L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 8).toInt()) {
+internal val thumbs = object : LruCache<String, Bitmap>(minOf(64L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 8).toInt()) {
     override fun sizeOf(key: String, value: Bitmap) = value.byteCount
 }
 

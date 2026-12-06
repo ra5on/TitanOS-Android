@@ -221,4 +221,59 @@
     <string name="photos_wait_powersave">auf das Ende des Energiesparmodus</string>
     <string name="photos_wait_datalimit">aufs WLAN (Datenlimit des Monats erreicht)</string>
     <string name="photos_wait_mobile">auf mobile Daten</string>
+
+    <!-- 1.08: Foto-App „TitanOS Fotos“ -->
+    <string name="lib_title">Fotos</string>
+    <string name="lib_tab_photos">Fotos</string>
+    <string name="lib_tab_albums">Alben</string>
+    <string name="lib_tab_backup">Sicherung</string>
+    <string name="lib_search">Suchen</string>
+    <string name="lib_search_hint">Name, Album, Jahr oder Monat</string>
+    <string name="lib_search_none">Nichts gefunden.</string>
+    <string name="lib_empty">Hier sind noch keine Fotos oder Videos.</string>
+    <string name="lib_no_access">Die App darf deine Fotos und Videos noch nicht sehen.</string>
+    <string name="lib_allow">Zugriff erlauben</string>
+    <string name="lib_select">Auswählen</string>
+    <string name="lib_select_end">Auswahl beenden</string>
+    <string name="lib_day_select">Alle vom %1$s auswählen</string>
+    <string name="lib_day_unselect">Auswahl vom %1$s aufheben</string>
+    <string name="lib_favorite">Zu Favoriten</string>
+    <string name="lib_unfavorite">Aus Favoriten</string>
+    <string name="lib_favorite_state">Favorit</string>
+    <string name="lib_favorites">Favoriten</string>
+    <string name="lib_to_nas">Aufs NAS laden</string>
+    <string name="lib_trash">In den Papierkorb</string>
+    <string name="lib_trash_title">Papierkorb</string>
+    <string name="lib_trash_note">Android löscht Aufnahmen im Papierkorb nach 30 Tagen endgültig.</string>
+    <string name="lib_trash_empty">Der Papierkorb ist leer.</string>
+    <string name="lib_restore">Wiederherstellen</string>
+    <string name="lib_delete_forever">Endgültig löschen</string>
+    <string name="lib_on_phone">Am Handy</string>
+    <string name="lib_more">Mehr</string>
+    <string name="lib_info">Infos</string>
+    <string name="lib_info_date">Aufgenommen</string>
+    <string name="lib_info_name">Name</string>
+    <string name="lib_info_folder">Ordner</string>
+    <string name="lib_info_size">Größe</string>
+    <string name="lib_info_camera">Kamera</string>
+    <string name="lib_info_exposure">Belichtung</string>
+    <string name="lib_info_place">Ort</string>
+    <string name="lib_info_map">In Karten öffnen</string>
+    <string name="lib_info_no_location_access">Den Ort zeigt die App nur mit der Erlaubnis „Ort in Fotos“.</string>
+    <string name="lib_share_no_location">Ohne Ort teilen</string>
+    <string name="lib_share_failed">Die Kopie ohne Ort ließ sich nicht anlegen.</string>
+    <string name="lib_slideshow">Diashow</string>
+    <string name="lib_live">Bewegtbild abspielen</string>
+    <plurals name="lib_selected">
+        <item quantity="one">%d ausgewählt</item>
+        <item quantity="other">%d ausgewählt</item>
+    </plurals>
+    <plurals name="lib_count">
+        <item quantity="one">%s Aufnahme</item>
+        <item quantity="other">%s Aufnahmen</item>
+    </plurals>
+    <plurals name="lib_memories">
+        <item quantity="one">Heute vor %d Jahr</item>
+        <item quantity="other">Heute vor %d Jahren</item>
+    </plurals>
 </resources>

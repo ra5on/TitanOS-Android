@@ -41,6 +41,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.work)
+    // 1.08: eigener Videoplayer (VideoPlayer in feature-files).
+    implementation(libs.media3.exoplayer)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

@@ -117,4 +117,19 @@
         <item quantity="other">%1$d files · %2$s</item>
     </plurals>
     <string name="office_update_webview">Update Android System WebView to open Office securely.</string>
+
+    <!-- 1.08: video player -->
+    <string name="video_play">Play</string>
+    <string name="video_pause">Pause</string>
+    <string name="video_back10">Back 10 seconds</string>
+    <string name="video_fwd10">Forward 10 seconds</string>
+    <string name="video_speed">Speed</string>
+    <string name="video_audio">Audio track</string>
+    <string name="video_subtitles">Subtitles</string>
+    <string name="video_subtitles_off">Off</string>
+    <string name="video_pip">Picture in picture</string>
+    <string name="video_brightness">Brightness</string>
+    <string name="video_volume">Volume</string>
+    <string name="video_unsupported">Your phone cannot play this video (format or codec not supported). Use “Share” to open it in another app.</string>
+    <string name="video_failed">The video could not be played (%1$s).</string>
 </resources>
