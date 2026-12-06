@@ -59,7 +59,7 @@ object Plans {
         if (settings.routing != VpnRouting.All) dns.forEach { routes += host32(it) }
         val apps = when (settings.apps) {
             VpnApps.All -> emptyList()
-            VpnApps.TitanOnly -> listOf(ownPackage, AGENT).distinct().filter { it == ownPackage || installed(it) }
+            VpnApps.TitanOnly -> listOf(ownPackage, AGENT, "io.github.ra5on.kyce").distinct().filter { it == ownPackage || installed(it) }
         }
         val port = profile.port
         val endpoint = if (host.contains(':')) "[$host]:$port" else "$host:$port"

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="agent_title">AI Agent</string>
+    <string name="agent_title">Kyce</string>
     <string name="agent_menu">Chats and menu</string>
     <string name="agent_new_chat">New chat</string>
     <string name="agent_more">More actions</string>
@@ -239,7 +239,7 @@
     <string name="pa_expiry">Expires %1$s</string>
     <string name="pa_decline">Reject</string>
     <string name="pa_reason">Reason</string>
-    <string name="pa_agent">Agent</string>
+    <string name="pa_agent">Kyce</string>
     <string name="pa_kill">Emergency stop</string>
     <string name="pa_lift">Lift emergency stop</string>
     <string name="pa_kill_hint">Halt unattended tasks and rules?</string>

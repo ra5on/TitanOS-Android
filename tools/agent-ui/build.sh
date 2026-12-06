@@ -3,11 +3,11 @@
 set -euo pipefail
 repo=$(realpath "$1")
 cd "$(dirname "$0")"
-rev=b5d5ac4c6b28f3702f1503d12ae9bfb75daf163c
+rev=${KYCE_TITAN_REV:-v1.87.0}
 out=$(realpath ../../feature-agent/src/main/assets/agent183)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-git -C "$repo" archive "$rev" web/src web/package.json web/package-lock.json LICENSE.md THIRD_PARTY_LICENSES | tar -x -C "$tmp"
+git -C "$repo" archive "$rev" web/src web/static/kyce web/package.json web/package-lock.json LICENSE.md THIRD_PARTY_LICENSES | tar -x -C "$tmp"
 cp *.mjs *.ts index.html "$tmp/web"
 cd "$tmp/web"
 if test -d "$repo/web/node_modules" && cmp -s package-lock.json "$repo/web/package-lock.json"; then
@@ -17,3 +17,4 @@ else
 fi
 node_modules/.bin/vite build
 cp dist/agent.* index.html ../LICENSE.md ../THIRD_PARTY_LICENSES "$out/"
+cp -r static/kyce "$out/"
