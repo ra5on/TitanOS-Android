@@ -37,12 +37,21 @@ class PhotoBackup(
     private val store: BackupStore = BackupStore.get(context, nas),
     private val scanner: MediaScanner = MediaScanner(context),
 ) {
-    suspend fun run(kinds: Set<Kind>, stopped: () -> Boolean = { false }): Outcome =
-        PhotosRuntime.runLock.withLock { runLocked(kinds, stopped) }
+    /** [manual]: „Jetzt sichern“ übergeht Zeitfenster, Akku und Energiesparen (nicht das Datenlimit). */
+    suspend fun run(kinds: Set<Kind>, stopped: () -> Boolean = { false }, manual: Boolean = false): Outcome =
+        PhotosRuntime.runLock.withLock { runLocked(kinds, stopped, manual) }
 
-    private suspend fun runLocked(kinds: Set<Kind>, stopped: () -> Boolean): Outcome = withContext(Dispatchers.IO) {
+    private suspend fun runLocked(kinds: Set<Kind>, stopped: () -> Boolean, manual: Boolean): Outcome = withContext(Dispatchers.IO) {
         if (!settings.enabled || !settings.hasTarget || MediaAccess.access(context) == Access.None) return@withContext Outcome.Skipped
         if (PhotosRuntime.paused(context)) return@withContext Outcome.Skipped
+        // 1.08: Zeitfenster, Akku und Energiesparen; dann später noch einmal.
+        val now = java.time.LocalDateTime.now()
+        gate(settings.limits, deviceState(context).power, now, manual)?.let { w ->
+            PhotoScheduler.wakeLater(context, retryAfter(w, settings.limits, now))
+            return@withContext Outcome.Skipped
+        }
+        // Was über mobile Daten nicht darf (große Videos, Datenlimit), wartet aufs WLAN.
+        val waitsForWifi = HashSet<Kind>()
         val (gens, versions) = scanner.generations()
         val items = scanner.scan()
         val byId = items.associateBy { it.id }
@@ -77,6 +86,8 @@ class PhotoBackup(
                     val known = answers[sha]
                     if (known?.state == "saved") {
                         mark(item, sha, known.path)
+                    } else if (!mayUseNetwork(item.media.kind, size, manual)) {
+                        waitsForWifi += item.media.kind
                     } else {
                         PhotosRuntime.report(Progress(running = true, done = done, total = todo.size, current = item.media.name, nas = nas))
                         try {
@@ -89,6 +100,7 @@ class PhotoBackup(
                     PhotosRuntime.report(Progress(running = true, done = done, total = todo.size, nas = nas))
                 }
             }
+            for (k in waitsForWifi) PhotoScheduler.enqueueWifiFollowUp(context, nas, k)
             store.update { it.copy(generations = gens, versions = versions, problem = null, lastRun = System.currentTimeMillis()) }
             if (!stopped()) recheck(items.mapTo(HashSet()) { it.id })
             Outcome.Done
@@ -110,6 +122,21 @@ class PhotoBackup(
             PhotosRuntime.report(Progress())
             PhotosRuntime.changed()
         }
+    }
+
+    /**
+     * Ob diese Aufnahme gerade über das aktuelle Netz darf: über WLAN immer;
+     * über mobile Daten nur Arten mit „Über mobile Daten“ (von Hand: wenn
+     * irgendeine Art darf, wie bis 1.07), nicht im Ausland ohne Erlaubnis,
+     * keine großen Videos und nicht über das Monatslimit.
+     */
+    private fun mayUseNetwork(kind: Kind, size: Long, manual: Boolean): Boolean {
+        val d = deviceState(context)
+        if (d.unmetered) return true
+        val mobileOk = settings.condOf(kind).mobile || (manual && settings.mobileData)
+        if (!mobileOk) return false
+        if (d.roaming && !settings.limits.roaming) return false
+        return mobileAllows(kind, size, settings.limits, metered = true, usedBytes = MobileData.used(context))
     }
 
     /** Gesichertes beim NAS nachprüfen (1.03, Recheck.kt); ein Fehler ändert nichts. */
@@ -201,7 +228,9 @@ class PhotoBackup(
         }.also { s ->
             store.update { it.copy(uploads = it.uploads + (item.id to Started(s.id, dir, name, size, sha))) }
         }
+        val metered = !deviceState(context).unmetered
         val sent = Uploader(titan).send(start, { scanner.open(item) })
+        if (metered) MobileData.add(context, size)
         try {
             // Bei gleichem Namen mit anderem Inhalt vergibt das NAS „IMG_1 (2).jpg“ (collisionName).
             val finished = photos.finish(sent.id, sha)

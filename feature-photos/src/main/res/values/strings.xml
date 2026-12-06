@@ -177,4 +177,48 @@
     </plurals>
     <string name="photos_ignored_text">Mit „Nicht mehr sichern“ ausgelassen (fehlten auf dem NAS).</string>
     <string name="photos_ignored_undo">Wieder sichern</string>
+
+    <!-- 1.08: freie Bedingungen der Sicherung -->
+    <string name="ps_when_photos">Wann Fotos gesichert werden</string>
+    <string name="ps_when_videos">Wann Videos gesichert werden</string>
+    <string name="ps_cond_wifi">Über WLAN</string>
+    <string name="ps_cond_wifi_text">Auch über andere Netze ohne Datenlimit</string>
+    <string name="ps_cond_mobile">Über mobile Daten</string>
+    <string name="ps_cond_mobile_text">Unterwegs ohne WLAN; im Ausland nur, wenn „Auch im Ausland“ an ist</string>
+    <string name="ps_cond_charging">Nur beim Laden</string>
+    <string name="ps_cond_charging_text">Wartet, bis das Handy am Ladekabel hängt</string>
+    <string name="ps_cond_manual_note">WLAN und mobile Daten sind aus: Gesichert wird nur über „Jetzt sichern“.</string>
+    <string name="ps_cond_wifi_short">WLAN</string>
+    <string name="ps_cond_mobile_short">mobile Daten</string>
+    <string name="ps_cond_charging_short">beim Laden</string>
+    <string name="ps_limits">Akku, Zeit und Daten</string>
+    <string name="ps_limits_none">Keine Grenzen</string>
+    <string name="ps_battery">Nicht bei schwachem Akku</string>
+    <string name="ps_battery_text">Unter diesem Akkustand wartet die Sicherung, außer beim Laden</string>
+    <string name="ps_battery_short">Akku ab %1$d %%</string>
+    <string name="ps_powersave">Nicht im Energiesparmodus</string>
+    <string name="ps_powersave_text">Wartet, solange der Energiesparmodus an ist, außer beim Laden</string>
+    <string name="ps_powersave_short">nicht beim Energiesparen</string>
+    <string name="ps_window">Nur zu bestimmten Zeiten</string>
+    <string name="ps_window_off">Aus: zu jeder Tageszeit</string>
+    <string name="ps_window_on">%1$s bis %2$s</string>
+    <string name="ps_window_from">Von</string>
+    <string name="ps_window_to">Bis</string>
+    <string name="ps_hour">%1$d Uhr</string>
+    <string name="ps_roaming">Auch im Ausland (Roaming)</string>
+    <string name="ps_roaming_text">Über mobile Daten auch im Ausland sichern; kann teuer werden</string>
+    <string name="ps_roaming_short">auch im Ausland</string>
+    <string name="ps_video_max">Große Videos nur über WLAN</string>
+    <string name="ps_video_max_text">Videos ab dieser Größe warten über mobile Daten aufs WLAN</string>
+    <string name="ps_month_limit">Mobile Daten pro Monat</string>
+    <string name="ps_month_limit_text">Diesen Monat verbraucht: %1$s. Danach wartet die Sicherung aufs WLAN.</string>
+    <string name="ps_month_short">höchstens %1$s im Monat mobil</string>
+    <string name="ps_no_limit">Keine Grenze</string>
+    <string name="ps_mb">%1$d MB</string>
+    <string name="ps_gb">%1$d GB</string>
+    <string name="photos_wait_window">auf die gewählte Uhrzeit</string>
+    <string name="photos_wait_battery">auf mehr Akku</string>
+    <string name="photos_wait_powersave">auf das Ende des Energiesparmodus</string>
+    <string name="photos_wait_datalimit">aufs WLAN (Datenlimit des Monats erreicht)</string>
+    <string name="photos_wait_mobile">auf mobile Daten</string>
 </resources>

@@ -130,6 +130,11 @@ fun waitText(kind: Kind, n: Int, wait: Wait): String {
             Wait.Off -> R.string.photos_wait_off
             Wait.NoPermission -> R.string.photos_wait_permission
             Wait.NoTarget -> R.string.photos_wait_target
+            Wait.Window -> R.string.photos_wait_window
+            Wait.Battery -> R.string.photos_wait_battery
+            Wait.PowerSave -> R.string.photos_wait_powersave
+            Wait.DataLimit -> R.string.photos_wait_datalimit
+            Wait.Mobile -> R.string.photos_wait_mobile
             Wait.Android, Wait.None -> R.string.photos_wait_android
         },
     )
@@ -137,8 +142,8 @@ fun waitText(kind: Kind, n: Int, wait: Wait): String {
 }
 
 private fun waitIcon(wait: Wait): ImageVector = when (wait) {
-    Wait.Charging -> TitanIcons.bolt
-    Wait.Wifi, Wait.Network, Wait.Roaming -> TitanIcons.wifi
+    Wait.Charging, Wait.Battery, Wait.PowerSave -> TitanIcons.bolt
+    Wait.Wifi, Wait.Network, Wait.Roaming, Wait.DataLimit, Wait.Mobile -> TitanIcons.wifi
     Wait.Manual, Wait.Android -> TitanIcons.cloud
     else -> TitanIcons.warn
 }
@@ -629,40 +634,6 @@ fun FoldersScreen(settings: PhotoSettings, folders: List<LocalFolder>, onChange:
             folders.forEachIndexed { i, f -> FolderRow(f, settings, onChange, divider = i > 0, all = folders) }
         }
         Spacer(Modifier.navigationBarsPadding())
-    }
-}
-
-/** Blatt „Wann sollen … gesichert werden?“ (Entwurf 32). */
-@Composable
-fun BoxScope.WhenSheet(kind: Kind, current: When, onPick: (When) -> Unit, onDismiss: () -> Unit) {
-    val c = Titan.colors
-    val selected = stringResource(R.string.photos_selected)
-    val notSelected = stringResource(R.string.photos_not_selected)
-    Sheet(onDismiss = onDismiss) {
-        Text(
-            stringResource(if (kind == Kind.Photo) R.string.photos_when_title_photos else R.string.photos_when_title_videos),
-            style = TitanType.title, color = c.text, modifier = Modifier.padding(start = 4.dp, bottom = 14.dp),
-        )
-        Card(background = c.bg) {
-            val options = listOf(
-                When.Immediate to R.string.photos_when_immediate_text,
-                When.Wifi to if (kind == Kind.Photo) R.string.photos_when_wifi_text_photos else null,
-                When.WifiCharging to if (kind == Kind.Video) R.string.photos_when_charging_text else null,
-                When.Manual to R.string.photos_when_manual_text,
-            )
-            options.forEachIndexed { i, (w, sub) ->
-                val on = w == current
-                ListRow(
-                    whenLabel(w),
-                    modifier = Modifier.semantics { stateDescription = if (on) selected else notSelected },
-                    sub = sub?.let { stringResource(it) },
-                    icon = { Radio(on) },
-                    divider = i > 0,
-                    onClick = { onPick(w) },
-                )
-            }
-        }
-        Text(stringResource(R.string.photos_when_note), style = TitanType.body, color = c.muted, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 14.dp))
     }
 }
 

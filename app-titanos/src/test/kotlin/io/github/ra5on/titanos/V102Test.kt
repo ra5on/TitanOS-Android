@@ -112,7 +112,7 @@ class V102Test {
     @Test
     fun backupSheetShowsTheFullState() {
         val view = PhotosView(
-            settings = on.copy(mobileData = true),
+            settings = on.copy(photoCond = io.github.ra5on.titanos.photos.Conditions(mobile = true)),
             savedCount = 120,
             pending = mapOf(Kind.Photo to 2),
             waits = mapOf(Kind.Photo to Wait.Android),

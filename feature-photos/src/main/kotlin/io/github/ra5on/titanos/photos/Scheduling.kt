@@ -107,26 +107,65 @@ object PhotoScheduler {
         val wm = WorkManager.getInstance(context)
         val s = SettingsStore(context, nas).load()
         val paused = PhotosRuntime.paused(context)
+        // Außerhalb des Zeitfensters erst zu seinem Beginn (1.08).
+        val delay = untilWindow(s.limits, java.time.LocalDateTime.now())
         for (kind in Kind.entries) {
-            val need = needFor(s.whenOf(kind), s.mobileData)
+            val need = needFor(s.condOf(kind), s.limits)
             if (need == null || !s.enabled || paused) {
                 wm.cancelUniqueWork(uploadName(kind, nas))
                 continue
             }
             val constraints = Constraints.Builder()
-                .setRequiredNetworkType(if (need.network == NetNeed.Unmetered) NetworkType.UNMETERED else NetworkType.NOT_ROAMING)
+                .setRequiredNetworkType(networkType(need.network))
                 .setRequiresCharging(need.charging)
+                .setRequiresBatteryNotLow(need.batteryNotLow)
                 .build()
             wm.enqueueUniqueWork(
                 uploadName(kind, nas), policy,
                 OneTimeWorkRequestBuilder<UploadWorker>()
                     .setConstraints(constraints)
+                    .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
                     .setInputData(workDataOf(UploadWorker.KIND to kind.name, UploadWorker.NAS to nas))
                     .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                     .build(),
             )
         }
     }
+
+    private fun networkType(n: NetNeed): NetworkType = when (n) {
+        NetNeed.Unmetered -> NetworkType.UNMETERED
+        NetNeed.NotRoaming -> NetworkType.NOT_ROAMING
+        NetNeed.Metered -> NetworkType.METERED
+        NetNeed.Connected -> NetworkType.CONNECTED
+    }
+
+    /**
+     * Was über mobile Daten nicht durfte (große Videos, Datenlimit), sobald
+     * WLAN da ist; mit der Ladebedingung der Art (1.08).
+     */
+    fun enqueueWifiFollowUp(context: Context, nas: String, kind: Kind) {
+        val s = SettingsStore(context, nas).load()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "photos-wifi-" + kind.name.lowercase() + NasNames.suffix(nas), ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<UploadWorker>()
+                .setConstraints(
+                    Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
+                        .setRequiresCharging(s.condOf(kind).charging).build(),
+                )
+                .setInputData(workDataOf(UploadWorker.KIND to kind.name, UploadWorker.NAS to nas))
+                .build(),
+        )
+    }
+
+    /** Nach Zeitfenster, Akku oder Energiesparen: später alle Uploads neu anstoßen. */
+    fun wakeLater(context: Context, after: java.time.Duration) {
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            WAKE, ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<WakeWorker>().setInitialDelay(after.toMillis(), TimeUnit.MILLISECONDS).build(),
+        )
+    }
+
+    private const val WAKE = "photos-wake"
 
     /**
      * „Jetzt sichern“ an die NAS [nas] (nacheinander): nur, solange die App
@@ -140,14 +179,14 @@ object PhotoScheduler {
             PhotosRuntime.setPaused(context, false)
             enqueueAll(context)
         }
-        val mobile = nas.any { SettingsStore(context, it).load().mobileData }
-        val need = needForNow(mobile)
+        val all = nas.map { SettingsStore(context, it).load() }
+        val need = needForNow(all.any { it.mobileData }, roaming = all.any { it.limits.roaming })
         if (Build.VERSION.SDK_INT < 34) {
             // Android 13 kennt keine vom Nutzer ausgelösten Aufträge: ein eiliger Auftrag von WorkManager.
             WorkManager.getInstance(context).enqueueUniqueWork(
                 NOW_WORK, ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<UploadWorker>()
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(if (need.network == NetNeed.Unmetered) NetworkType.UNMETERED else NetworkType.NOT_ROAMING).build())
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(networkType(need.network)).build())
                     .setInputData(workDataOf(UploadWorker.KIND to UploadWorker.ALL, UploadWorker.NAS to nas.joinToString(",")))
                     .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                     .build(),
@@ -157,7 +196,13 @@ object PhotoScheduler {
         val js = context.getSystemService(JobScheduler::class.java) ?: return false
         val info = JobInfo.Builder(NOW_JOB_ID, ComponentName(context, BackupNowService::class.java))
             .setUserInitiated(true)
-            .setRequiredNetworkType(if (need.network == NetNeed.Unmetered) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_NOT_ROAMING)
+            .setRequiredNetworkType(
+                when (need.network) {
+                    NetNeed.Unmetered -> JobInfo.NETWORK_TYPE_UNMETERED
+                    NetNeed.Connected -> JobInfo.NETWORK_TYPE_ANY
+                    else -> JobInfo.NETWORK_TYPE_NOT_ROAMING
+                },
+            )
             .setEstimatedNetworkBytes(0, maxOf(estimatedBytes, 0))
             .setExtras(android.os.PersistableBundle().apply { putStringArray(EXTRA_NAS, nas.toTypedArray()) })
             .build()
@@ -228,6 +273,14 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     }
 }
 
+/** Weckt die Uploads nach einer Wartezeit (Zeitfenster, Akku, Energiesparen). */
+class WakeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        PhotoScheduler.enqueueAll(applicationContext)
+        return Result.success()
+    }
+}
+
 /** Sichert eine Art; ohne Kopplung oder ohne NAS später noch einmal. */
 class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -246,7 +299,8 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 if (nas in PhotosRuntime.nasIds()) retry = true
                 continue
             }
-            if (PhotoBackup(applicationContext, titan, photos, nas).run(kinds) { isStopped } == Outcome.RetryLater) retry = true
+            // „Alle Arten“ kommt nur von „Jetzt sichern“ unter Android 13.
+            if (PhotoBackup(applicationContext, titan, photos, nas).run(kinds, { isStopped }, manual = name == ALL) == Outcome.RetryLater) retry = true
         }
         return if (retry) Result.retry() else Result.success()
     }
@@ -282,7 +336,7 @@ class BackupNowService : JobService() {
         job = scope.launch {
             var retry = false
             for ((nas, titan, photos) in targets) {
-                if (PhotoBackup(applicationContext, titan, photos, nas).run(Kind.entries.toSet()) == Outcome.RetryLater) retry = true
+                if (PhotoBackup(applicationContext, titan, photos, nas).run(Kind.entries.toSet(), manual = true) == Outcome.RetryLater) retry = true
             }
             jobFinished(params, retry)
         }

@@ -40,7 +40,6 @@ fun PhotosTab(model: PhotosModel, bottomBar: @Composable () -> Unit, files: io.g
     val context = LocalContext.current
     var route by rememberSaveable { mutableStateOf(Route.Main) }
     var menu by remember { mutableStateOf(false) }
-    var whenFor by remember { mutableStateOf<Kind?>(null) }
     // Fotoansicht am Handy (Entwurf 13): welche Aufnahme offen ist.
     var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
     DisposableEffect(Unit) {
@@ -122,19 +121,12 @@ fun PhotosTab(model: PhotosModel, bottomBar: @Composable () -> Unit, files: io.g
                 },
                 onTarget = { k -> route = if (k == Kind.Video) Route.VideoTarget else Route.Target },
                 onFolders = { route = Route.Folders },
-                onWhen = { whenFor = it },
                 onBack = { route = Route.Main },
                 device = PhotosRuntime.deviceName(),
                 ignored = model.view.ignored,
                 onUnignore = model::unignoreAll,
-            ) {
-                whenFor?.let { kind ->
-                    WhenSheet(kind, model.settings.whenOf(kind), onPick = { w ->
-                        model.update(if (kind == Kind.Photo) model.settings.copy(photos = w) else model.settings.copy(videos = w))
-                        whenFor = null
-                    }, onDismiss = { whenFor = null })
-                }
-            }
+                usedMobileBytes = MobileData.used(context),
+            )
         }
         Route.Target -> {
             BackHandler { route = Route.Settings }

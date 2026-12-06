@@ -23,6 +23,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -158,13 +163,14 @@ fun PhotosSettingsScreen(
     onChange: (PhotoSettings) -> Unit,
     onTarget: (Kind) -> Unit,
     onFolders: () -> Unit,
-    onWhen: (Kind) -> Unit,
     onBack: () -> Unit,
     device: String = "Handy",
     /** Wie viele Aufnahmen „Nicht mehr sichern“ (1.03); [onUnignore] nimmt es für alle zurück. */
     ignored: Int = 0,
     onUnignore: () -> Unit = {},
     initiallyOpen: Set<String> = emptySet(),
+    /** Diesen Monat über mobile Daten hochgeladen (alle NAS). */
+    usedMobileBytes: Long = 0,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val on = stringResource(UiR.string.ui_on)
@@ -359,23 +365,76 @@ fun PhotosSettingsScreen(
             ListRow(stringResource(R.string.photos_more_folders_plain), chevron = true, divider = folders.isNotEmpty(), onClick = onFolders)
         }
 
-        // ---- Wann ----
+        // ---- Wann (1.08: freie Schalter je Art) ----
+        for (kind in Kind.entries) {
+            val cond = settings.condOf(kind)
+            val key = if (kind == Kind.Photo) "whenPhotos" else "whenVideos"
+            SettingsGroup(
+                stringResource(if (kind == Kind.Photo) R.string.ps_when_photos else R.string.ps_when_videos),
+                condLabel(cond),
+                if (kind == Kind.Photo) TitanIcons.wifi else TitanIcons.video,
+                key in open,
+                { toggle(key) },
+            ) {
+                @Composable
+                fun sw(title: Int, sub: Int, value: Boolean, divider: Boolean, set: (Boolean) -> Unit) = ListRow(
+                    stringResource(title), sub = stringResource(sub),
+                    right = { Toggle(value, set, on, off) }, divider = divider, onClick = { set(!value) },
+                )
+                sw(R.string.ps_cond_wifi, R.string.ps_cond_wifi_text, cond.wifi, false) { onChange(settings.withCond(kind, cond.copy(wifi = it))) }
+                sw(R.string.ps_cond_mobile, R.string.ps_cond_mobile_text, cond.mobile, true) { onChange(settings.withCond(kind, cond.copy(mobile = it))) }
+                sw(R.string.ps_cond_charging, R.string.ps_cond_charging_text, cond.charging, true) { onChange(settings.withCond(kind, cond.copy(charging = it))) }
+                if (!cond.auto) Note(stringResource(R.string.ps_cond_manual_note), Modifier.padding(14.dp))
+            }
+        }
+
+        // ---- Grenzen (1.08): Akku, Energiesparen, Zeitfenster, Roaming, mobile Daten ----
+        val lim = settings.limits
+        fun withLimits(l: Limits) = onChange(settings.copy(limits = l))
         SettingsGroup(
-            stringResource(R.string.photos_when_section),
-            "${stringResource(R.string.photos_kind_photos)}: ${whenLabel(settings.photos)} · ${stringResource(R.string.photos_kind_videos)}: ${whenLabel(settings.videos)}",
-            TitanIcons.wifi,
-            "when" in open,
-            { toggle("when") },
+            stringResource(R.string.ps_limits),
+            limitsLabel(lim),
+            TitanIcons.bolt,
+            "limits" in open,
+            { toggle("limits") },
         ) {
-            ListRow(stringResource(R.string.photos_kind_photos), sub = whenLabel(settings.photos), chevron = true, onClick = { onWhen(Kind.Photo) })
-            ListRow(stringResource(R.string.photos_kind_videos), sub = whenLabel(settings.videos), chevron = true, divider = true, onClick = { onWhen(Kind.Video) })
+            StepRow(
+                stringResource(R.string.ps_battery), stringResource(R.string.ps_battery_text),
+                Limits.BATTERY_STEPS, lim.minBattery, { if (it == 0) off else "$it %" },
+            ) { withLimits(lim.copy(minBattery = it)) }
             ListRow(
-                stringResource(R.string.photos_mobile),
-                sub = stringResource(if (settings.mobileData) R.string.photos_mobile_on else R.string.photos_mobile_off),
-                right = { Toggle(settings.mobileData, { onChange(settings.copy(mobileData = it)) }, on, off) },
-                divider = true,
-                onClick = { onChange(settings.copy(mobileData = !settings.mobileData)) },
+                stringResource(R.string.ps_powersave), sub = stringResource(R.string.ps_powersave_text),
+                right = { Toggle(lim.notPowerSave, { withLimits(lim.copy(notPowerSave = it)) }, on, off) },
+                divider = true, onClick = { withLimits(lim.copy(notPowerSave = !lim.notPowerSave)) },
             )
+            ListRow(
+                stringResource(R.string.ps_window), sub = if (lim.window) stringResource(R.string.ps_window_on, hourLabel(lim.windowFrom), hourLabel(lim.windowTo)) else stringResource(R.string.ps_window_off),
+                right = { Toggle(lim.window, { withLimits(if (it) lim.copy(windowFrom = 22, windowTo = 6) else lim.copy(windowFrom = -1, windowTo = -1)) }, on, off) },
+                divider = true,
+                onClick = { withLimits(if (lim.window) lim.copy(windowFrom = -1, windowTo = -1) else lim.copy(windowFrom = 22, windowTo = 6)) },
+            )
+            if (lim.window) {
+                StepRow(stringResource(R.string.ps_window_from), null, HOURS, lim.windowFrom, ::hourLabel, divider = false) {
+                    withLimits(lim.copy(windowFrom = it, windowTo = if (it == lim.windowTo) (it + 1) % 24 else lim.windowTo))
+                }
+                StepRow(stringResource(R.string.ps_window_to), null, HOURS, lim.windowTo, ::hourLabel, divider = false) {
+                    withLimits(lim.copy(windowTo = it, windowFrom = if (it == lim.windowFrom) (it + 23) % 24 else lim.windowFrom))
+                }
+            }
+            ListRow(
+                stringResource(R.string.ps_roaming), sub = stringResource(R.string.ps_roaming_text),
+                right = { Toggle(lim.roaming, { withLimits(lim.copy(roaming = it)) }, on, off) },
+                divider = true, onClick = { withLimits(lim.copy(roaming = !lim.roaming)) },
+            )
+            StepRow(
+                stringResource(R.string.ps_video_max), stringResource(R.string.ps_video_max_text),
+                Limits.VIDEO_STEPS, lim.mobileMaxMb, { if (it == 0) stringResource(R.string.ps_no_limit) else mbLabel(it) },
+            ) { withLimits(lim.copy(mobileMaxMb = it)) }
+            StepRow(
+                stringResource(R.string.ps_month_limit),
+                stringResource(R.string.ps_month_limit_text, mbLabel(((usedMobileBytes + MB - 1) / MB).toInt())),
+                Limits.MONTH_STEPS, lim.mobileMonthMb, { if (it == 0) stringResource(R.string.ps_no_limit) else mbLabel(it) },
+            ) { withLimits(lim.copy(mobileMonthMb = it)) }
         }
         // ---- Ausgelassen (1.03): „Nicht mehr sichern“ zurücknehmen ----
         if (ignored > 0) {
@@ -390,6 +449,79 @@ fun PhotosSettingsScreen(
         }
         Note(stringResource(R.string.ps_applies_new), Modifier.padding(top = 14.dp))
         Spacer(Modifier.navigationBarsPadding().height(16.dp))
+    }
+}
+
+private val HOURS = (0..23).toList()
+
+/** „22 Uhr“ bzw. „10 pm“ je Sprache. */
+@Composable
+private fun hourLabel(h: Int): String = stringResource(R.string.ps_hour, h)
+
+@Composable
+private fun mbLabel(mb: Int): String =
+    if (mb >= 1000 && mb % 1000 == 0) stringResource(R.string.ps_gb, mb / 1000) else stringResource(R.string.ps_mb, mb)
+
+/** „WLAN, mobile Daten, beim Laden“ bzw. „Nur von Hand“. */
+@Composable
+fun condLabel(c: Conditions): String {
+    if (!c.auto) return stringResource(R.string.photos_when_manual)
+    val parts = listOfNotNull(
+        if (c.wifi) stringResource(R.string.ps_cond_wifi_short) else null,
+        if (c.mobile) stringResource(R.string.ps_cond_mobile_short) else null,
+        if (c.charging) stringResource(R.string.ps_cond_charging_short) else null,
+    )
+    return parts.joinToString(", ")
+}
+
+@Composable
+private fun limitsLabel(l: Limits): String {
+    val parts = listOfNotNull(
+        if (l.minBattery > 0) stringResource(R.string.ps_battery_short, l.minBattery) else null,
+        if (l.notPowerSave) stringResource(R.string.ps_powersave_short) else null,
+        if (l.window) stringResource(R.string.ps_window_on, hourLabel(l.windowFrom), hourLabel(l.windowTo)) else null,
+        if (l.roaming) stringResource(R.string.ps_roaming_short) else null,
+        if (l.mobileMonthMb > 0) stringResource(R.string.ps_month_short, mbLabel(l.mobileMonthMb)) else null,
+    )
+    return parts.joinToString(" · ").ifEmpty { stringResource(R.string.ps_limits_none) }
+}
+
+/**
+ * Eine Einstellung mit festen Stufen als Reihe von Knöpfen (Akku, Größe,
+ * Stunde); die gewählte Stufe ist umrandet und für TalkBack „ausgewählt“.
+ */
+@Composable
+private fun StepRow(title: String, sub: String?, steps: List<Int>, value: Int, label: @Composable (Int) -> String, divider: Boolean = true, onPick: (Int) -> Unit) {
+    val c = Titan.colors
+    if (divider) Divider()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Text(title, style = TitanType.rowTitle, color = c.text)
+        if (sub != null) Text(sub, style = TitanType.small, color = c.muted, modifier = Modifier.padding(top = 2.dp))
+        val selected = stringResource(R.string.photos_selected)
+        val notSelected = stringResource(R.string.photos_not_selected)
+        androidx.compose.foundation.lazy.LazyRow(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            state = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (steps.indexOf(value) - 2).coerceAtLeast(0)),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(steps.size) { i ->
+                val v = steps[i]
+                val on = v == value
+                val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                Text(
+                    label(v),
+                    style = TitanType.body.copy(fontSize = TitanType.small.fontSize.times(14f / 13f)),
+                    color = c.text,
+                    modifier = Modifier.clip(shape)
+                        .background(if (on) c.accent.copy(alpha = .22f) else c.chip)
+                        .border(if (on) 2.dp else 1.dp, if (on) c.accent else c.border, shape)
+                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(v) }
+                        .semantics { stateDescription = if (on) selected else notSelected }
+                        .heightIn(min = 40.dp)
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                )
+            }
+        }
     }
 }
 

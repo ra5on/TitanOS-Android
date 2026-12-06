@@ -90,7 +90,7 @@ class PhotosModel(
             val pending = Kind.entries.associateWith { selectForUpload(media, handled, s, setOf(it)).size }
             val device = withContext(Dispatchers.IO) { deviceState(app) }
             val waits = Kind.entries.associateWith { k ->
-                waitReason(pending.getValue(k), s.enabled, access != Access.None, s.hasTarget, s.whenOf(k), s.mobileData, device, state.problem)
+                waitReason(pending.getValue(k), s.enabled, access != Access.None, s.hasTarget, s.condOf(k), s.limits, device, state.problem, usedBytes = MobileData.used(app))
             }
             val chosen = media.filter { s.folders?.contains(it.folder) ?: defaultFolder(it.folder) }
             val tiles = chosen.sortedByDescending { it.taken }.take(TILES).map { m ->

@@ -262,7 +262,7 @@ class FilesScreenshotTest {
     fun f40_photo_settings() = shot("140-fotos-einstellungen-gruppen") {
         PhotosSettingsScreen(
             PhotoSettings(enabled = true, root = "share/Fotos", rootName = "Fotos", dir = "Handy Zeus", layout = LayoutChoice(structure = Structure.YearMonth, month = MonthFormat.NumberName)),
-            emptyList(), {}, {}, {}, {}, {}, device = "Pixel 9", initiallyOpen = setOf("structure"),
+            emptyList(), {}, {}, {}, {}, device = "Pixel 9", initiallyOpen = setOf("structure"),
         )
     }
 
@@ -271,7 +271,7 @@ class FilesScreenshotTest {
         PhotosSettingsScreen(
             PhotoSettings(enabled = true, root = "share/Fotos", rootName = "Fotos", dir = "Handy Zeus", videoOwnTarget = true, videoRoot = "share/Media", videoRootName = "Media", videoDir = "Videos Handy",
                 layout = LayoutChoice(structure = Structure.Custom, pattern = "{Gerät}/{Jahr}/{Monat}", naming = io.github.ra5on.titanos.photos.Naming.Custom, namePattern = "{Jahr}-{MonatZahl}-{Tag} {Name}")),
-            emptyList(), {}, {}, {}, {}, {}, device = "Pixel 9", initiallyOpen = setOf("target", "naming", "what"),
+            emptyList(), {}, {}, {}, {}, device = "Pixel 9", initiallyOpen = setOf("target", "naming", "what"),
         )
     }
 

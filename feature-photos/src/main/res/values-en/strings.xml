@@ -176,4 +176,48 @@
     </plurals>
     <string name="photos_ignored_text">Left out with “Stop backing up” (missing on the NAS).</string>
     <string name="photos_ignored_undo">Back up again</string>
+
+    <!-- 1.08: free backup conditions -->
+    <string name="ps_when_photos">When photos are backed up</string>
+    <string name="ps_when_videos">When videos are backed up</string>
+    <string name="ps_cond_wifi">Over Wi‑Fi</string>
+    <string name="ps_cond_wifi_text">Also over other networks without a data limit</string>
+    <string name="ps_cond_mobile">Over mobile data</string>
+    <string name="ps_cond_mobile_text">On the go without Wi‑Fi; abroad only if “Also abroad” is on</string>
+    <string name="ps_cond_charging">Only while charging</string>
+    <string name="ps_cond_charging_text">Waits until the phone is plugged in</string>
+    <string name="ps_cond_manual_note">Wi‑Fi and mobile data are off: backups only run with “Back up now”.</string>
+    <string name="ps_cond_wifi_short">Wi‑Fi</string>
+    <string name="ps_cond_mobile_short">mobile data</string>
+    <string name="ps_cond_charging_short">while charging</string>
+    <string name="ps_limits">Battery, time and data</string>
+    <string name="ps_limits_none">No limits</string>
+    <string name="ps_battery">Not on low battery</string>
+    <string name="ps_battery_text">Below this level the backup waits, unless charging</string>
+    <string name="ps_battery_short">battery from %1$d %%</string>
+    <string name="ps_powersave">Not in battery saver</string>
+    <string name="ps_powersave_text">Waits while battery saver is on, unless charging</string>
+    <string name="ps_powersave_short">not in battery saver</string>
+    <string name="ps_window">Only at certain times</string>
+    <string name="ps_window_off">Off: at any time of day</string>
+    <string name="ps_window_on">%1$s to %2$s</string>
+    <string name="ps_window_from">From</string>
+    <string name="ps_window_to">To</string>
+    <string name="ps_hour">%1$d:00</string>
+    <string name="ps_roaming">Also abroad (roaming)</string>
+    <string name="ps_roaming_text">Back up over mobile data abroad too; can be expensive</string>
+    <string name="ps_roaming_short">also abroad</string>
+    <string name="ps_video_max">Large videos only over Wi‑Fi</string>
+    <string name="ps_video_max_text">Videos from this size wait for Wi‑Fi instead of using mobile data</string>
+    <string name="ps_month_limit">Mobile data per month</string>
+    <string name="ps_month_limit_text">Used this month: %1$s. After that the backup waits for Wi‑Fi.</string>
+    <string name="ps_month_short">at most %1$s mobile per month</string>
+    <string name="ps_no_limit">No limit</string>
+    <string name="ps_mb">%1$d MB</string>
+    <string name="ps_gb">%1$d GB</string>
+    <string name="photos_wait_window">for the chosen hours</string>
+    <string name="photos_wait_battery">for more battery</string>
+    <string name="photos_wait_powersave">for battery saver to turn off</string>
+    <string name="photos_wait_datalimit">for Wi‑Fi (monthly data limit reached)</string>
+    <string name="photos_wait_mobile">for mobile data</string>
 </resources>

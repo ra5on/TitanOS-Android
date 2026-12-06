@@ -16,9 +16,11 @@ data class PhotoSettings(
     val dir: String = "",
     /** Gewählte Ordner am Handy (RELATIVE_PATH); null: die Kamera (DCIM/…). */
     val folders: Set<String>? = null,
-    val photos: When = When.Wifi,
-    val videos: When = When.WifiCharging,
-    val mobileData: Boolean = false,
+    /** 1.08: wann je Art (WLAN, mobile Daten, nur beim Laden). */
+    val photoCond: Conditions = Conditions(),
+    val videoCond: Conditions = Conditions(charging = true),
+    /** 1.08: Roaming, Akku, Energiesparen, Zeitfenster, mobile Daten. */
+    val limits: Limits = Limits(),
     /** Doppelte am Inhalt erkennen (SHA-256), auch nach Umbenennen. */
     val skipDuplicates: Boolean = true,
     /** Ordnerstruktur, Monatsformat und Dateiname. */
@@ -54,7 +56,18 @@ data class PhotoSettings(
     /** Ziel je Art im selben Format wie [target], damit alte Marken weiter passen. */
     fun targetOf(kind: Kind): String = "${rootOf(kind)}/${dirOf(kind)}"
 
-    fun whenOf(kind: Kind): When = if (kind == Kind.Photo) photos else videos
+    fun condOf(kind: Kind): Conditions = if (kind == Kind.Photo) photoCond else videoCond
+
+    fun withCond(kind: Kind, c: Conditions): PhotoSettings = if (kind == Kind.Photo) copy(photoCond = c) else copy(videoCond = c)
+
+    /** Die Stufe bis 1.07 (Anzeige und ältere Fassungen). */
+    fun whenOf(kind: Kind): When = condOf(kind).legacy()
+
+    val photos: When get() = photoCond.legacy()
+    val videos: When get() = videoCond.legacy()
+
+    /** Darf irgendeine Art über mobile Daten („Jetzt sichern“ und ältere Fassungen). */
+    val mobileData: Boolean get() = photoCond.mobile || videoCond.mobile
 
     /** Welche Arten gerade gesichert werden. */
     fun kindsOn(): Set<Kind> = buildSet {
@@ -75,6 +88,8 @@ class SettingsStore(context: Context, nas: String = NasRegistry.LEGACY_ID) {
         { k -> prefs.getString(k, null) },
         { k -> prefs.getLong(k, 0L) },
         { if (prefs.contains("folders")) prefs.getStringSet("folders", emptySet())!!.toSet() else null },
+        { k, d -> prefs.getInt(k, d) },
+        { k -> prefs.contains(k) },
     )
 
     fun save(s: PhotoSettings) = prefs.edit {
@@ -85,9 +100,23 @@ class SettingsStore(context: Context, nas: String = NasRegistry.LEGACY_ID) {
         // Den alten Schalter weiter schreiben, falls eine ältere Fassung der App die Daten liest.
         putBoolean("yearMonth", s.layout.structure != Structure.Flat)
         if (s.folders == null) remove("folders") else putStringSet("folders", s.folders)
+        // Die Stufen bis 1.07 weiter schreiben, falls eine ältere Fassung der App die Daten liest.
         putString("photos", s.photos.name)
         putString("videos", s.videos.name)
         putBoolean("mobileData", s.mobileData)
+        putBoolean("photoWifi", s.photoCond.wifi)
+        putBoolean("photoMobile", s.photoCond.mobile)
+        putBoolean("photoCharging", s.photoCond.charging)
+        putBoolean("videoWifi", s.videoCond.wifi)
+        putBoolean("videoMobile", s.videoCond.mobile)
+        putBoolean("videoCharging", s.videoCond.charging)
+        putBoolean("roaming", s.limits.roaming)
+        putInt("minBattery", s.limits.minBattery)
+        putBoolean("notPowerSave", s.limits.notPowerSave)
+        putInt("windowFrom", s.limits.windowFrom)
+        putInt("windowTo", s.limits.windowTo)
+        putInt("mobileMaxMb", s.limits.mobileMaxMb)
+        putInt("mobileMonthMb", s.limits.mobileMonthMb)
         putBoolean("skipDuplicates", s.skipDuplicates)
         putString("structure", s.layout.structure.name)
         putString("pattern", s.layout.pattern)
@@ -121,18 +150,36 @@ class SettingsStore(context: Context, nas: String = NasRegistry.LEGACY_ID) {
             str: (String) -> String?,
             long: (String) -> Long,
             folders: () -> Set<String>?,
+            int: (String, Int) -> Int = { _, d -> d },
+            has: (String) -> Boolean = { false },
         ): PhotoSettings {
             val legacy = if (bool("yearMonth", true)) Structure.YearMonth else Structure.Flat
             val defaults = LayoutChoice()
+            // Bis 1.07 gab es Stufen und einen gemeinsamen Schalter für mobile Daten; daraus werden die Schalter.
+            val oldMobile = bool("mobileData", false)
+            fun cond(prefix: String, key: String, fallback: When): Conditions =
+                if (has(prefix + "Wifi")) {
+                    Conditions(bool(prefix + "Wifi", true), bool(prefix + "Mobile", false), bool(prefix + "Charging", false))
+                } else {
+                    Conditions.from(enumOr(str(key), fallback), oldMobile)
+                }
             return PhotoSettings(
                 enabled = bool("enabled", false),
                 root = str("root").orEmpty(),
                 rootName = str("rootName").orEmpty(),
                 dir = str("dir").orEmpty(),
                 folders = folders(),
-                photos = enumOr(str("photos"), When.Wifi),
-                videos = enumOr(str("videos"), When.WifiCharging),
-                mobileData = bool("mobileData", false),
+                photoCond = cond("photo", "photos", When.Wifi),
+                videoCond = cond("video", "videos", When.WifiCharging),
+                limits = Limits(
+                    roaming = bool("roaming", false),
+                    minBattery = int("minBattery", 0).coerceIn(0, 95),
+                    notPowerSave = bool("notPowerSave", false),
+                    windowFrom = int("windowFrom", -1).coerceIn(-1, 23),
+                    windowTo = int("windowTo", -1).coerceIn(-1, 23),
+                    mobileMaxMb = int("mobileMaxMb", 0).coerceAtLeast(0),
+                    mobileMonthMb = int("mobileMonthMb", 0).coerceAtLeast(0),
+                ),
                 skipDuplicates = bool("skipDuplicates", true),
                 layout = LayoutChoice(
                     structure = enumOr(str("structure"), legacy),

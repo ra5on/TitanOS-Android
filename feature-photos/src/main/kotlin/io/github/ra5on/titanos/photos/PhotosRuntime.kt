@@ -85,6 +85,31 @@ fun deviceState(context: Context): DeviceState {
     val online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     val unmetered = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
     val roaming = caps != null && !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
-    val charging = context.getSystemService(BatteryManager::class.java)?.isCharging == true
-    return DeviceState(online = online, unmetered = unmetered, roaming = roaming, charging = charging)
+    val bm = context.getSystemService(BatteryManager::class.java)
+    val charging = bm?.isCharging == true
+    val battery = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 } ?: 100
+    val powerSave = context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+    return DeviceState(online = online, unmetered = unmetered, roaming = roaming, charging = charging, battery = battery, powerSave = powerSave)
+}
+
+/**
+ * Was die Sicherung diesen Monat über mobile Daten hochgeladen hat (1.08,
+ * alle NAS zusammen); zu Monatsbeginn wieder 0.
+ */
+object MobileData {
+    private const val PREFS = "photos-mobile-data"
+
+    fun used(context: Context, now: java.time.LocalDateTime = java.time.LocalDateTime.now()): Long {
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return if (p.getString("month", null) == monthKey(now)) p.getLong("bytes", 0L) else 0L
+    }
+
+    @Synchronized
+    fun add(context: Context, bytes: Long, now: java.time.LocalDateTime = java.time.LocalDateTime.now()) {
+        if (bytes <= 0) return
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val month = monthKey(now)
+        val before = if (p.getString("month", null) == month) p.getLong("bytes", 0L) else 0L
+        p.edit().putString("month", month).putLong("bytes", before + bytes).apply()
+    }
 }

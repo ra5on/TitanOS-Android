@@ -29,8 +29,6 @@ import io.github.ra5on.titanos.photos.PhotosView
 import io.github.ra5on.titanos.photos.TargetScreen
 import io.github.ra5on.titanos.photos.Tile
 import io.github.ra5on.titanos.photos.Wait
-import io.github.ra5on.titanos.photos.When
-import io.github.ra5on.titanos.photos.WhenSheet
 import io.github.ra5on.titanos.photos.homeTileText
 import io.github.ra5on.titanos.ui.R as UiR
 import io.github.ra5on.titanos.ui.components.BottomNav
@@ -111,7 +109,7 @@ class PhotosScreenshotTest {
     fun s30_photos_waiting() = shot("30-fotos-wartet") {
         PhotosScreen(
             view.copy(
-                settings = settings.copy(mobileData = true),
+                settings = settings.copy(photoCond = io.github.ra5on.titanos.photos.Conditions(mobile = true)),
                 pending = mapOf(Kind.Photo to 12, Kind.Video to 3),
                 waits = mapOf(Kind.Photo to Wait.NasUnreachable, Kind.Video to Wait.Wifi),
                 access = Access.Partial,
@@ -129,16 +127,16 @@ class PhotosScreenshotTest {
     }
 
     @Test
-    fun s31_settings() = shot("31-fotos-einstellungen") { PhotosSettingsScreen(settings, folders, {}, {}, {}, {}, {}) }
+    fun s31_settings() = shot("31-fotos-einstellungen") { PhotosSettingsScreen(settings, folders, {}, {}, {}, {}) }
 
     @Test
     fun s32_when() = shot("32-fotos-wann") {
-        PhotosSettingsScreen(settings, folders, {}, {}, {}, {}, {}) { WhenSheet(Kind.Video, When.WifiCharging, {}, {}) }
+        PhotosSettingsScreen(settings, folders, {}, {}, {}, {}, initiallyOpen = setOf("whenVideos", "limits"))
     }
 
     @Test
     fun s32_when_photos() = shot("32-fotos-wann-fotos") {
-        PhotosSettingsScreen(settings, folders, {}, {}, {}, {}, {}) { WhenSheet(Kind.Photo, When.Wifi, {}, {}) }
+        PhotosSettingsScreen(settings, folders, {}, {}, {}, {}, initiallyOpen = setOf("whenPhotos"))
     }
 
     @Test
