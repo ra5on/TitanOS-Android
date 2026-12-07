@@ -10,7 +10,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.text.TextLayoutResult
 
 /**
- * Prüfung jedes Bildschirms der Bildtests (Idee aus feature-agent, Bildtest
+ * Prüfung jedes Bildschirms der Bildtests (Idee aus dem früheren Agenten, Bildtest
  * `schrift200`): meldet
  * - Text, der nicht in seinen Platz passt oder mit „…“ gekürzt ist,
  * - Platzhalter `{name}`, die nicht gefüllt sind, und rohe Schlüssel des Webs

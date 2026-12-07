@@ -143,7 +143,7 @@ private val PREFIXES: List<Pair<String, String>> = listOf(
     "ups" to "ups", "notifications/settings" to "notifications", "notifications/push" to "notifications",
     "notifications/temperatures" to "temperatures", "homeassistant/settings" to "homeassistant",
     "homeassistant/connections" to "homeassistant", "homeassistant/storage" to "homeassistant",
-    "homeassistant/undo" to "homeassistant", "agent/settings" to "agent", "docker/proxy" to "proxy",
+    "homeassistant/undo" to "homeassistant", "docker/proxy" to "proxy",
     "services" to "services", "hardware" to "hardware", "backups" to "backups", "config-backup" to "backups",
     "replication" to "backups", "account/tokens" to "api", "login-appearance" to "appearance",
     "app-icon" to "appearance", "files/index" to "files", "cluster" to "cluster", "viewer/settings" to "viewer",

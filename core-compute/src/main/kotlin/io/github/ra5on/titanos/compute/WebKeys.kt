@@ -503,7 +503,6 @@ internal object WebKeys {
         m["desktop.folder.rename"] = R.string.w_desktop_folder_rename
         m["desktop.folder.takeOutHint"] = R.string.w_desktop_folder_takeOutHint
         m["desktop.gallery.addSize"] = R.string.w_desktop_gallery_addSize
-        m["desktop.gallery.agent"] = R.string.w_desktop_gallery_agent
         m["desktop.gallery.backups"] = R.string.w_desktop_gallery_backups
         m["desktop.gallery.camera"] = R.string.w_desktop_gallery_camera
         m["desktop.gallery.clock"] = R.string.w_desktop_gallery_clock
@@ -685,13 +684,6 @@ internal object WebKeys {
         m["desktop.wallpaper.wave"] = R.string.w_desktop_wallpaper_wave
         m["desktop.wallpaper.weltraum"] = R.string.w_desktop_wallpaper_weltraum
         m["desktop.wallpaper.wueste"] = R.string.w_desktop_wallpaper_wueste
-        m["desktop.widget.agent"] = R.string.w_desktop_widget_agent
-        m["desktop.widget.agentAsk"] = R.string.w_desktop_widget_agentAsk
-        m["desktop.widget.agentIdle"] = R.string.w_desktop_widget_agentIdle
-        m["desktop.widget.agentOff"] = R.string.w_desktop_widget_agentOff
-        m["desktop.widget.agentOpen"] = R.string.w_desktop_widget_agentOpen
-        m["desktop.widget.agentRuns"] = R.string.w_desktop_widget_agentRuns
-        m["desktop.widget.agentWaits"] = R.string.w_desktop_widget_agentWaits
         m["desktop.widget.allGood"] = R.string.w_desktop_widget_allGood
         m["desktop.widget.allGoodText"] = R.string.w_desktop_widget_allGoodText
         m["desktop.widget.attention"] = R.string.w_desktop_widget_attention

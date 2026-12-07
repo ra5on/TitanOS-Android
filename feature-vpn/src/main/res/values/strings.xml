@@ -111,7 +111,7 @@
     <string name="vpn_apps">Apps im Tunnel</string>
     <string name="vpn_apps_all">Alle Apps</string>
     <string name="vpn_apps_all_text">Jede App erreicht das NAS durch den Tunnel, auch der Browser.</string>
-    <string name="vpn_apps_titan">Nur TitanOS und Agent</string>
+    <string name="vpn_apps_titan">Nur TitanOS und Kyce</string>
     <string name="vpn_apps_titan_text">Andere Apps gehen am Tunnel vorbei.</string>
     <string name="vpn_group_dns">DNS</string>
     <string name="vpn_dns_phone">DNS des Handys</string>

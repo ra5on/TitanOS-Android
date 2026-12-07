@@ -30,7 +30,9 @@ val SYSTEM_APPS = listOf(
     SystemApp("docker", "docker", "blue", true, "docker"), SystemApp("vms", "vm", "violet", true, "vms"), SystemApp("lxc", "lxc", "teal", true, "lxc"),
     SystemApp("appcenter", "store", "pink", true), SystemApp("backup", "backup", "green", true), SystemApp("nvr", "nvr", "red", true),
     SystemApp("mail", "mail", "blue", false, optIn = true), SystemApp("calendar", "calendar", "violet", false, optIn = true),
-    SystemApp("contacts", "contacts", "green", false, optIn = true), SystemApp("agent", "agent", "ember", false, optIn = true),
+    SystemApp("contacts", "contacts", "green", false, optIn = true),
+    // Kyce (TitanOS 1.92) mit der Kennung des alten KI-Agenten wie apps.ts; nur mit `services.kyce`.
+    SystemApp("agent", "agent", "ember", false, service = "kyce", optIn = true),
     SystemApp("notes", "notes", "yellow", false, optIn = true),
     SystemApp("nod", "agent", "teal", false, optIn = true),
     SystemApp("monitor", "monitor", "dark", true), SystemApp("logs", "logs", "grey", true), SystemApp("planner", "planner", "teal", true),
@@ -61,7 +63,7 @@ fun allowedApps(role: String, services: Map<String, Boolean>): List<SystemApp> {
     val admin = role == "owner" || role == "admin"
     return SYSTEM_APPS.filter { app ->
         if (app.admin && !admin) return@filter false
-        if (app.optIn) services[app.id] == true else app.service == null || services[app.service] != false
+        if (app.optIn) services[app.service ?: app.id] == true else app.service == null || services[app.service] != false
     }
 }
 

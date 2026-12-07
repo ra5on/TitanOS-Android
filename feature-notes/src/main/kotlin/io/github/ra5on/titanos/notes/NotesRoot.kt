@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import io.github.ra5on.titanos.agent.chat.MarkdownView
+import io.github.ra5on.titanos.notes.md.MarkdownView
 import io.github.ra5on.titanos.net.ApiException
 import io.github.ra5on.titanos.net.NasConnection
 import io.github.ra5on.titanos.ui.components.ButtonKind

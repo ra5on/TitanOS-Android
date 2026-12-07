@@ -31,7 +31,7 @@ val ALL_PROGRAMS = listOf(
     Program("contacts", "contacts", "green"),
     Program("notes", "notes", "yellow"),
     Program("nod", "agent", "teal"),
-    // KI-Agent in der TitanOS-App wie im Web (nur, wenn das NAS ihn anbietet).
+    // Kyce (TitanOS 1.92) mit der Kennung des alten KI-Agenten wie im Web (apps.ts), nur mit `services.kyce`.
     Program("agent", "agent", "ember"),
     Program("backup", "backup", "green"),
     Program("nvr", "nvr", "red"),
@@ -51,6 +51,7 @@ val ALL_PROGRAMS = listOf(
 /**
  * Wie web/src/lib/desktop/apps.ts appAllowed(): Admin-Programme nur für
  * Besitzer/Administrator, Mail/Kalender/Kontakte nur mit `services[id] == true`,
+ * Kyce (`agent`) nur mit `services.kyce == true`,
  * Docker/VMs ausgeblendet, wenn der Dienst aus ist.
  */
 fun visiblePrograms(role: String, services: Map<String, Boolean>): List<Program> {
@@ -58,10 +59,12 @@ fun visiblePrograms(role: String, services: Map<String, Boolean>): List<Program>
     val adminOnly = setOf("shares", "storage", "docker", "vms", "lxc", "backup", "terminal", "users", "security")
     val optIn = setOf("mail", "calendar", "contacts", "agent", "notes", "nod")
     val service = mapOf("docker" to "docker", "vms" to "vms", "lxc" to "lxc")
+    // Der Schalter, der ein Programm einschaltet, wenn er anders heißt als das Programm.
+    val switch = mapOf("agent" to "kyce")
     return ALL_PROGRAMS.filter { p ->
         when {
             (p.id in adminOnly || p.id in ADMIN_TOOL_PROGRAMS) && !admin -> false
-            p.id in optIn -> services[p.id] == true
+            p.id in optIn -> services[switch[p.id] ?: p.id] == true
             service[p.id]?.let { services[it] == false } == true -> false
             else -> true
         }

@@ -52,9 +52,6 @@ private object W {
     val accent = ColorProvider(day = Color(0xFF1F6FE0), night = Color(0xFF6CB6FF))
     val ok = ColorProvider(day = Color(0xFF1B7F3B), night = Color(0xFF3FCA72))
     val warn = ColorProvider(day = Color(0xFF9A5B00), night = Color(0xFFF0A23B))
-    val agentBg = ColorProvider(day = Color(0xFF2C1F18), night = Color(0xFF2C1F18))
-    val agentText = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFFFFFFFF))
-    val agentChip = ColorProvider(day = Color(0x33FFFFFF), night = Color(0x33FFFFFF))
 }
 
 private fun launch(context: Context, extra: String? = null, nas: String? = null): Action {
@@ -184,49 +181,6 @@ class PhotosWidget : GlanceAppWidget() {
     }
 }
 
-/**
- * „Agent fragen“ (Entwurf 82): Schreiben oder Sprechen öffnet den KI-Agenten
- * dieser App mit einem neuen Chat (seit 1.01; vorher die Agent-App).
- */
-class AgentWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            GlanceTheme {
-                Box(GlanceModifier.fillMaxSize().background(W.agentBg).cornerRadius(24.dp).padding(14.dp)) {
-                    Column(GlanceModifier.fillMaxWidth()) {
-                        Text(context.getString(R.string.w_agent), style = TextStyle(color = W.agentText, fontSize = 16.sp, fontWeight = FontWeight.Bold))
-                        Spacer(GlanceModifier.height(10.dp))
-                        Row(GlanceModifier.fillMaxWidth()) {
-                            Chip(context.getString(R.string.w_agent_write), ask(context, voice = false), GlanceModifier.defaultWeight())
-                            Spacer(GlanceModifier.width(8.dp))
-                            Chip(context.getString(R.string.w_agent_speak), ask(context, voice = true), GlanceModifier.defaultWeight())
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @Composable
-    private fun Chip(label: String, action: Action, modifier: GlanceModifier) {
-        Box(modifier.height(40.dp).background(W.agentChip).cornerRadius(20.dp).clickable(action), contentAlignment = Alignment.Center) {
-            Text(label, style = TextStyle(color = W.agentText, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-        }
-    }
-
-    private fun ask(context: Context, voice: Boolean): Action = actionStartActivity(askIntent(context, voice))
-
-    companion object {
-        /** Schnittstelle „Agent fragen“ (Extra `text`, `voice`); seit 1.01 in der TitanOS-App, Name wie in der Agent-App. */
-        const val ASK_ACTION = "io.github.ra5on.titanos.agent.ASK"
-        const val EXTRA_OPEN_ABOUT = "io.github.ra5on.titanos.OPEN_ABOUT"
-
-        /** Neuer Chat im Agenten dieser App, wahlweise gleich mit Spracheingabe; gesendet wird nie von selbst. */
-        fun askIntent(context: Context, voice: Boolean): Intent =
-            Intent(ASK_ACTION).setPackage(context.packageName).putExtra("voice", voice).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-}
-
 /** Empfänger: beim ersten Widget die Aktualisierung planen, beim letzten wieder abbestellen. */
 abstract class RefreshingReceiver : GlanceAppWidgetReceiver() {
     override fun onEnabled(context: Context) {
@@ -251,8 +205,4 @@ class NasWidgetReceiver : RefreshingReceiver() {
 
 class PhotosWidgetReceiver : RefreshingReceiver() {
     override val glanceAppWidget: GlanceAppWidget = PhotosWidget()
-}
-
-class AgentWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = AgentWidget()
 }

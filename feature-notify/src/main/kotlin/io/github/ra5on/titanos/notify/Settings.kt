@@ -6,8 +6,8 @@ import androidx.core.content.edit
 
 /**
  * Einstellungen der Mitteilungen (Entwurf 72). Ab Werk: Mitteilungen an,
- * „Direkt zum NAS“ an (TECHNIK §5), klingeln bei NAS-Warnungen, Mail und
- * KI-Agent; Termine und NVR aus.
+ * „Direkt zum NAS“ an (TECHNIK §5), klingeln bei NAS-Warnungen und Mail;
+ * Termine und NVR aus.
  */
 data class NotifySettings(
     /** Android-Mitteilungen überhaupt (Schalter „Mitteilungen“ beim Einrichten). */
@@ -19,7 +19,7 @@ data class NotifySettings(
     fun rings(c: Category): Boolean = enabled && c in ring
 
     companion object {
-        val DEFAULT_RING = setOf(Category.Nas, Category.Mail, Category.Agent)
+        val DEFAULT_RING = setOf(Category.Nas, Category.Mail)
     }
 }
 
@@ -29,7 +29,7 @@ class NotifySettingsStore(context: Context) {
     fun load(): NotifySettings = NotifySettings(
         enabled = prefs.getBoolean("enabled", true),
         live = prefs.getBoolean("live", true),
-        ring = prefs.getStringSet("ring", null)?.map { Category.of(it) }?.toSet() ?: NotifySettings.DEFAULT_RING,
+        ring = prefs.getStringSet("ring", null)?.mapNotNull { Category.known(it) }?.toSet() ?: NotifySettings.DEFAULT_RING,
     )
 
     fun save(s: NotifySettings) = prefs.edit {

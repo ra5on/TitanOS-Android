@@ -21,7 +21,8 @@ data class TunnelPlan(
 
 object Plans {
     const val TITANOS = "io.github.ra5on.titanos"
-    const val AGENT = "io.github.ra5on.titanos.agent"
+    /** Die App Kyce (Assistent je Konto, ab TitanOS 1.92); ersetzt die alte Agent-App. */
+    const val KYCE = "io.github.ra5on.kyce"
     const val MTU_AUTO = 1280
 
     /** Die Adresse aus dem Internet, die gilt: die gewählte, wenn das NAS sie noch nennt, sonst die erste. */
@@ -59,7 +60,7 @@ object Plans {
         if (settings.routing != VpnRouting.All) dns.forEach { routes += host32(it) }
         val apps = when (settings.apps) {
             VpnApps.All -> emptyList()
-            VpnApps.TitanOnly -> listOf(ownPackage, AGENT, "io.github.ra5on.kyce").distinct().filter { it == ownPackage || installed(it) }
+            VpnApps.TitanOnly -> listOf(ownPackage, KYCE).distinct().filter { it == ownPackage || installed(it) }
         }
         val port = profile.port
         val endpoint = if (host.contains(':')) "[$host]:$port" else "$host:$port"

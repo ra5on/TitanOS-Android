@@ -124,15 +124,6 @@ internal class AccountCalls(val api: SettingsApi) {
         api.obj("homeassistant/notify-services" + if (connection.isNotEmpty()) "?connection=${seg(connection)}" else "")
     suspend fun cameras(): List<JsonElement> = api.obj("nvr/cameras").a("cameras")
 
-    // ---------- Notfallzugang (ProtectEmergency.svelte) ----------
-    suspend fun protectMe(): JsonObject = api.obj("agent/protect/me")
-    suspend fun emergency(): JsonObject = api.obj("agent/protect/emergency")
-    suspend fun askEmergency(reason: String, code: String): JsonObject =
-        api.post("agent/protect/emergency/request", jobj("reason" to reason, "code" to code)).o()
-    suspend fun emergencyAction(id: String, action: String): JsonObject = api.post("agent/protect/emergency/${seg(id)}/$action").o()
-    suspend fun emergencyCode(account: String): String =
-        (api.post("agent/protect/emergency/code/${seg(account)}").o()["code"] as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
-
     private fun jsonOfMap(m: Map<String, Any?>): JsonObject = io.github.ra5on.titanos.settings.common.jsonOf(m) as JsonObject
 }
 

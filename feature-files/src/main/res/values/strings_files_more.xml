@@ -283,7 +283,6 @@
     <string name="search_week">Letzte Woche</string>
     <string name="search_where">Wo</string>
     <string name="search_year">Letztes Jahr</string>
-    <string name="sibling_href_unsupported">Seiten der Weboberfläche öffnet die TitanOS-App nicht eingebettet; nur Dateien.</string>
     <string name="sort_ascending">Aufsteigend</string>
     <string name="sort_descending">Absteigend</string>
     <string name="sort_modified">Geändert</string>

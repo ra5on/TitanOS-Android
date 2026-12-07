@@ -73,7 +73,7 @@ class NotifyScreenshotTest {
         Note("1-3", "2026-11-20T02:00:00Z", Category.Nas.key, "info", "Sicherung fertig", "Data → Backup, 12,4 GB, ohne Fehler", "backup_done:Data"),
         Note("1-4", "2026-11-20T08:12:00Z", Category.Mail.key, "info", "Sam Christensen", "Elternabend Donnerstag", "mail:Privat", "/mail"),
         Note("1-5", "2026-11-20T08:30:00Z", Category.Nas.key, "warning", "Platte wird warm", "WD Red Plus (Data) 52 °C – Lüfter prüfen", "disk_hot:sda"),
-        Note("1-6", "2026-11-12T09:00:00Z", Category.Agent.key, "info", "KI-Agent: Bericht fertig", "Die Zusammenfassung der Woche liegt im Chat.", "agent-7", "/agent?chat=7", "agent"),
+        Note("1-6", "2026-11-12T09:00:00Z", Category.Nvr.key, "info", "Bewegung an der Haustür", "Kamera Eingang, 3 Sekunden", "nvr_event:door"),
     )
     private val read = setOf("1-1", "1-2", "1-3", "1-6")
 

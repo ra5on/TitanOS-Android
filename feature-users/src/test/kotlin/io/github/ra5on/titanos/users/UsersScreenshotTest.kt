@@ -47,7 +47,7 @@ class UsersScreenshotTest {
         nas.on("GET", "users/sam/apps", res("apps-sam.json"))
         nas.on("GET", "users/sam/cameras", res("cameras-sam.json"))
         nas.on("GET", "users/sam/mail", """{"enabled":false}""")
-        nas.on("GET", "users/sam/agent-data", res("agent-sam.json"))
+        nas.on("GET", "users/sam/account-data", res("account-data-sam.json"))
         nas.on("GET", "users/alex/cameras", """{"admin":true,"cameras":[]}""")
         nas.on("GET", "users/alex/mail", """{"enabled":true}""")
         shots.show(dark) { UsersRoot(nas.env(role = "owner", user = "alex"), null) {} }
@@ -59,7 +59,7 @@ class UsersScreenshotTest {
         click("Kameras", substring = true)
         shots.capture("03-konto-kameras", dark)
         click("Löschen")
-        shots.untilText("12", substring = true)
+        shots.untilText("Erinnerungen: 7", substring = true)
         shots.captureScreen("04-loeschen", dark)
         cancel()
         click("Sperren")

@@ -390,7 +390,7 @@
     <string name="w_delete_title">Delete the volume {volume}?</string>
     <string name="w_delete_warning">All data on the volume {volume} will be erased for good. The disks are empty and free afterwards.</string>
     <string name="w_desktop_app_account">My account</string>
-    <string name="w_desktop_app_agent">AI agent</string>
+    <string name="w_desktop_app_agent">Kyce</string>
     <string name="w_desktop_app_appcenter">App Center</string>
     <string name="w_desktop_app_backup">Backup</string>
     <string name="w_desktop_app_calendar">Calendar</string>
@@ -476,7 +476,6 @@
     <string name="w_desktop_folder_rename">Rename</string>
     <string name="w_desktop_folder_takeOutHint">Right-click takes the program out of the folder</string>
     <string name="w_desktop_gallery_addSize">Add {name} in size {size}</string>
-    <string name="w_desktop_gallery_agent">Ask questions, see what waits and what runs</string>
     <string name="w_desktop_gallery_backups">Last and running backups</string>
     <string name="w_desktop_gallery_camera">Picture of a camera of the NVR</string>
     <string name="w_desktop_gallery_clock">Time and date</string>
@@ -655,13 +654,6 @@
     <string name="w_desktop_wallpaper_wave">Wave</string>
     <string name="w_desktop_wallpaper_weltraum">Space</string>
     <string name="w_desktop_wallpaper_wueste">Desert</string>
-    <string name="w_desktop_widget_agent">AI agent</string>
-    <string name="w_desktop_widget_agentAsk">Ask the agent …</string>
-    <string name="w_desktop_widget_agentIdle">Nothing open. Ask a question.</string>
-    <string name="w_desktop_widget_agentOff">The AI agent is not switched on or not allowed for this account.</string>
-    <string name="w_desktop_widget_agentOpen">Open the AI agent</string>
-    <string name="w_desktop_widget_agentRuns">working</string>
-    <string name="w_desktop_widget_agentWaits">waits for you</string>
     <string name="w_desktop_widget_allGood">All good</string>
     <string name="w_desktop_widget_allGoodText">Volumes without findings</string>
     <string name="w_desktop_widget_attention">Please check</string>
@@ -2440,7 +2432,7 @@
     <string name="w_netx_vlans_title">VLANs</string>
     <string name="w_netx_vlans_use">Use VLANs</string>
     <string name="w_netx_warning">Notice</string>
-    <string name="w_notify_askAgent">Let the agent look</string>
+    <string name="w_notify_askAgent">Let Kyce look</string>
     <string name="w_notify_askAgentMessage">The NAS reported: {title}\n{text}\n(kind: {kind}, about: {subject})\n\nLook into it and tell me what you found and what you suggest.</string>
     <string name="w_notify_botToken">Bot token</string>
     <string name="w_notify_channels">Channels</string>
@@ -2882,8 +2874,8 @@
     <string name="w_nvr_menu_recordings">Recordings</string>
     <string name="w_nvr_menu_settings">Settings</string>
     <string name="w_nvr_notify_admin">Administrator</string>
-    <string name="w_nvr_notify_agent">AI agent</string>
-    <string name="w_nvr_notify_agentHint">The AI agent gets this camera\'s messages too.</string>
+    <string name="w_nvr_notify_agent">Kyce</string>
+    <string name="w_nvr_notify_agentHint">Kyce gets this camera\'s messages too.</string>
     <string name="w_nvr_notify_always">Reports at any time</string>
     <string name="w_nvr_notify_daily">daily</string>
     <string name="w_nvr_notify_day_1">Mon</string>
@@ -2914,7 +2906,7 @@
     <string name="w_nvr_notify_loading">Loading the accounts …</string>
     <string name="w_nvr_notify_main">Messages of the cameras</string>
     <string name="w_nvr_notify_mainOff">The messages of all cameras are switched off (NVR › Settings › Notifications). Until they are on again, this camera reports nothing.</string>
-    <string name="w_nvr_notify_mainOffHint">Off: no camera reports anything – no bell, no push, no e-mail, nothing to the AI agent. Home Assistant still gets the cameras\' states.</string>
+    <string name="w_nvr_notify_mainOffHint">Off: no camera reports anything – no bell, no push, no e-mail, nothing to Kyce. Home Assistant still gets the cameras\' states.</string>
     <string name="w_nvr_notify_mainOnHint">On: each camera reports as set for it. Below is who gets what.</string>
     <string name="w_nvr_notify_noAddress">E-mail: the account has not entered an e-mail address of its own.</string>
     <string name="w_nvr_notify_noDevice">Push: the account has no device signed up for notifications.</string>
@@ -3715,9 +3707,9 @@
     <string name="w_push_enable">Turn on notifications</string>
     <string name="w_push_enabled">Notifications are on for this device.</string>
     <string name="w_push_homeScreen">On iPhone and iPad notifications only work for TitanOS on the home screen: in Safari tap \"Share\" › \"Add to Home Screen\", open TitanOS from there and turn them on here. The page needs a valid certificate for that (for example through Tailscale or Let\'s Encrypt).</string>
-    <string name="w_push_intro">This device then shows messages of TitanOS (the same as the bell, from the level under \"Send from\"), of the AI agent and of the cameras where an administrator chose you as a recipient, even while TitanOS is not open; each can be switched off per device. They travel through the push service of the browser (at Apple, Google, Mozilla or Microsoft); the NAS needs internet access for that.</string>
-    <string name="w_push_introPersonal">This device then shows the messages of your AI agent: task done, approval needed, reminders, and the messages of cameras where an administrator chose you as a recipient. Messages of the NAS go to owners and administrators only. They travel through the push service of the browser (at Apple, Google, Mozilla or Microsoft).</string>
-    <string name="w_push_kindAgent">AI agent</string>
+    <string name="w_push_intro">This device then shows messages of TitanOS (the same as the bell, from the level under \"Send from\"), of Kyce and of the cameras where an administrator chose you as a recipient, even while TitanOS is not open; each can be switched off per device. They travel through the push service of the browser (at Apple, Google, Mozilla or Microsoft); the NAS needs internet access for that.</string>
+    <string name="w_push_introPersonal">This device then shows the messages of Kyce (task done, approval needed, reminders) and the messages of cameras where an administrator chose you as a recipient. Messages of the NAS go to owners and administrators only. They travel through the push service of the browser (at Apple, Google, Mozilla or Microsoft).</string>
+    <string name="w_push_kindAgent">Kyce</string>
     <string name="w_push_kindCamera">Cameras</string>
     <string name="w_push_kindNas">Messages of TitanOS</string>
     <string name="w_push_none">No device turned on yet.</string>

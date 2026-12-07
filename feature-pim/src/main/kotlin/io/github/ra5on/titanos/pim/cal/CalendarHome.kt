@@ -133,11 +133,7 @@ fun CalendarScreen(
     }
     var route by remember { mutableStateOf(startRoute) }
     val go: (CalRoute) -> Unit = { route = it }
-    // Agent-Panel wie im Web: der Tag und ein offener Termin gehen als Bezug mit.
-    val agent = remember(nas) { io.github.ra5on.titanos.agent.chat.AgentApi(nas, stream) }
-    val ev = (route as? CalRoute.Detail)?.event?.takeIf { it.kind == "event" }
-    val agentContext = io.github.ra5on.titanos.agent.panel.PanelContext.calendar(model.anchor.toString(), ev?.calendar, ev?.id, ev?.occurrence?.ifEmpty { null })
-    io.github.ra5on.titanos.agent.panel.AgentPanelFrame(agent, "calendar", agentContext) { CalendarRoute(model, route, go, onClose, onSyncSettings) }
+    CalendarRoute(model, route, go, onClose, onSyncSettings)
 }
 
 @Composable
@@ -159,7 +155,7 @@ private fun CalendarRoute(model: CalendarModel, route: CalRoute, go: (CalRoute) 
 internal fun CalTop(title: String, onBack: (() -> Unit)?, backLabel: String = stringResource(UiR.string.ui_back), actions: @Composable () -> Unit = {}) {
     Box(Modifier.statusBarsPadding()) {
         io.github.ra5on.titanos.ui.components.TopBar(title, onBack = onBack, backLabel = backLabel) {
-            io.github.ra5on.titanos.agent.panel.AgentPanelButton()
+            io.github.ra5on.titanos.ui.KyceButton()
             actions()
         }
     }
@@ -268,7 +264,7 @@ private fun HomeBar(model: CalendarModel, width: Width, go: (CalRoute) -> Unit, 
             IconButton(listIcon, stringResource(if (model.view == CalView.List) R.string.cal_view_month else R.string.cal_view_list), {
                 model.view = if (model.view == CalView.List) CalView.Month else CalView.List
             })
-            io.github.ra5on.titanos.agent.panel.AgentPanelButton()
+            io.github.ra5on.titanos.ui.KyceButton()
             IconButton(TitanIcons.search, stringResource(UiR.string.ui_search), { go(CalRoute.Search) })
             IconButton(TitanIcons.plus, stringResource(R.string.cal_new_event), onNew, tint = c.accent)
         }

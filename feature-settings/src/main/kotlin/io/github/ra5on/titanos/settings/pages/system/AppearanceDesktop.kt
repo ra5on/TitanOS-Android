@@ -203,13 +203,15 @@ private val SYSTEM_APPS = listOf(
     SystemApp("docker", "docker", "blue", true, "docker"), SystemApp("vms", "vm", "violet", true, "vms"), SystemApp("lxc", "lxc", "teal", true, "lxc"),
     SystemApp("appcenter", "store", "pink", true), SystemApp("backup", "backup", "green", true), SystemApp("nvr", "nvr", "red", true),
     SystemApp("mail", "mail", "blue", false, optIn = true), SystemApp("calendar", "calendar", "violet", false, optIn = true),
-    SystemApp("contacts", "contacts", "green", false, optIn = true), SystemApp("agent", "agent", "ember", false, optIn = true),
+    SystemApp("contacts", "contacts", "green", false, optIn = true),
+    // Kyce (TitanOS 1.92) mit der Kennung des alten KI-Agenten wie apps.ts; nur mit `services.kyce`.
+    SystemApp("agent", "agent", "ember", false, service = "kyce", optIn = true),
     SystemApp("monitor", "monitor", "dark", true), SystemApp("logs", "logs", "grey", true), SystemApp("planner", "planner", "teal", true),
     SystemApp("terminal", "terminal", "dark", true), SystemApp("users", "users", "blue", true), SystemApp("security", "shield", "green", true),
     SystemApp("account", "account", "grey", false), SystemApp("settings", "settings", "grey", false),
 )
 
-private val DOCK_DEFAULT_PINNED = listOf("app:files", "app:docker", "app:vms", "app:agent", "app:monitor", "app:settings")
+private val DOCK_DEFAULT_PINNED = listOf("app:files", "app:docker", "app:vms", "app:monitor", "app:settings")
 private val LETTER_GRADIENTS = listOf("blue", "violet", "teal", "green", "orange", "pink", "red", "yellow")
 
 /** Die Programme, die dieses Konto hat: Systemprogramme, Docker-Apps, Web-Apps. */
@@ -218,7 +220,7 @@ internal suspend fun loadPrograms(env: SettingsEnv, tr: io.github.ra5on.titanos.
     services["mail"] = JsonPrimitive(runCatching { env.api.obj("mail/access").bool("enabled") }.getOrDefault(false))
     val out = SYSTEM_APPS.filter { app ->
         if (app.admin && !env.admin) return@filter false
-        val on = (services[app.id] as? JsonPrimitive)?.content
+        val on = (services[if (app.optIn) app.service ?: app.id else app.id] as? JsonPrimitive)?.content
         if (app.optIn) on == "true" else app.service == null || (services[app.service] as? JsonPrimitive)?.content != "false"
     }.map { Program("app:" + it.id, tr.t("desktop.app.${it.id}").replace("\u00AD", ""), it.glyph, it.gradient) }.toMutableList()
     runCatching { env.api.obj("apps/mine").a("apps").objects() }.getOrNull()?.let { mine ->

@@ -83,7 +83,7 @@ class PairingModel(
     private val store: PairingStore,
     private val shared: OkHttpClient,
     defaultName: String,
-    /** Welche App sich koppelt (`titanos` oder `agent`, docs/ANDROID-APP.md Ablauf 2). */
+    /** Welche App sich koppelt (`titanos`, docs/ANDROID-APP.md Ablauf 2). */
     private val app: String = PairingClient.APP,
     private val onPaired: (Pairing) -> Unit,
 ) : ViewModel() {

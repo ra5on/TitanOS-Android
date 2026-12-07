@@ -78,7 +78,7 @@ private fun openStore(context: Context, packageName: String) {
     }
 }
 
-/** „Über die App“ der Play-Variante: Version und NAS; Updates über Google Play. Den KI-Agenten hat seit 1.01 diese App selbst. */
+/** „Über die App“ der Play-Variante: Version und NAS; Updates über Google Play. */
 @Composable
 fun AboutScreen(nasVersion: String?, onBack: () -> Unit) {
     val context = LocalContext.current

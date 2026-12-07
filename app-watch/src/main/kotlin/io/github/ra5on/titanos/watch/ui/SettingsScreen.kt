@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.SwitchButton
 import io.github.ra5on.titanos.ui.Format
 import io.github.ra5on.titanos.ui.theme.TitanIcons
 import io.github.ra5on.titanos.update.AppKind
@@ -33,31 +32,12 @@ fun SettingsRoute(onDisclaimer: () -> Unit = {}) {
     val context = LocalContext.current
     val g = context.graph
     val scope = rememberCoroutineScope()
-    var readAloud by remember { mutableStateOf(g.settings.readAloud) }
-    var nasVoice by remember { mutableStateOf(g.settings.nasVoice) }
     var confirmUnpair by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf(false) }
     val step = UpdateState.step
     val found = UpdateState.available
     Page {
         item { Header(stringResource(R.string.w_settings)) }
-        item {
-            SwitchButton(
-                checked = readAloud,
-                onCheckedChange = { readAloud = it; g.settings.readAloud = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { WText(stringResource(R.string.w_set_read_aloud), style = MaterialTheme.typography.labelMedium) },
-            )
-        }
-        item {
-            SwitchButton(
-                checked = nasVoice,
-                onCheckedChange = { nasVoice = it; g.settings.nasVoice = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { WText(stringResource(R.string.w_set_nas_voice), style = MaterialTheme.typography.labelMedium) },
-                secondaryLabel = { WText(stringResource(R.string.w_set_nas_voice_sub), style = MaterialTheme.typography.labelSmall) },
-            )
-        }
         item { Header(stringResource(R.string.w_update)) }
         item { WText(stringResource(R.string.w_version, versionName(context)), center = true) }
         // Haftungsausschluss (Inhaber 23.11.2026), wie „Über die App“ am Handy.

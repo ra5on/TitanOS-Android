@@ -18,7 +18,6 @@ dependencies {
     lintChecks(project(":lint-rules"))
     implementation(project(":core-net"))
     implementation(project(":core-ui"))
-    implementation(project(":feature-agent"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

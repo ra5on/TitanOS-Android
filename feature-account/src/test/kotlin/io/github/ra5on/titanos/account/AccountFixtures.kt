@@ -29,7 +29,6 @@ fun FakeNas.account(role: String = "owner", twoFactor: Boolean = false) {
            "events":{"backups":true,"storage":true,"system":true,"updates":false},"content":"summary","quiet":{"enabled":true,"from":"22:00","to":"07:00"},"origin":"https://titan.example.org","persistQuiet":false,"fallback":"","future":{"x":1}}}""",
     )
     on("GET homeassistant/notify-services", """{"services":["mobile_app_pixel_9"],"connections":[{"id":"main","name":""}]}""")
-    on("GET agent/protect/me", """{"alerts":0,"emergency":false,"guard":false,"handbook":false}""")
     on("GET notifications/push", """{"publicKey":"pk_beispiel","devices":[{"id":"p1","name":"Firefox · Linux","service":"mozilla","app":"titanos","created":"2026-11-01T10:00:00Z","off":["camera"]}]}""")
     on("GET services/state", """{"mail":true,"calendar":true,"contacts":true}""")
     on("GET nvr/cameras", """{"cameras":[{"id":"haustuer","name":"Haustür"}]}""")

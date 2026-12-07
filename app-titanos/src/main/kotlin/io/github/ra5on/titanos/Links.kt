@@ -56,7 +56,7 @@ internal fun linkTarget(raw: String): LinkTarget {
     val p = normalize(path)
     val first = p.removePrefix("/").substringBefore('?').substringBefore('#').substringBefore('/')
     return when (first) {
-        // Auch der KI-Agent („agent“ in PROGRAMS): seit 1.01 nur noch in dieser App, nie die alte Agent-App.
+        // `/agent` ist Kyce (KYCE_PROGRAM, Kennung wie im Web): die Kyce-App oder Einstellungen › Kyce.
         in SETTINGS_PROGRAMS, in PROGRAMS, in ADMIN_PROGRAMS, in COMPUTE_PROGRAMS, FILES_PROGRAM -> LinkTarget.Program(first, p)
         else -> LinkTarget.WebOnly
     }

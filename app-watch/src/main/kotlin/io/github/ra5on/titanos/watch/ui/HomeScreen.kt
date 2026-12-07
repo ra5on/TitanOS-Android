@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,21 +36,10 @@ import java.io.IOException
 
 /** Die Startseite: Zustand und was die Uhr kann. */
 @Composable
-fun HomeScreen(status: WatchStatus?, approvals: Int, problem: Int?, onOpen: (String) -> Unit) {
+fun HomeScreen(status: WatchStatus?, problem: Int?, onOpen: (String) -> Unit) {
     Page {
         item { Header(status?.hostname?.takeIf { it.isNotBlank() } ?: stringResource(R.string.w_app_name)) }
         item { StatusCard(status, problem, onClick = { onOpen(Routes.NOTIFICATIONS) }) }
-        item { RowButton(stringResource(R.string.w_agent), onClick = { onOpen(Routes.AGENT) }, icon = TitanIcons.mic, filled = true) }
-        if (approvals > 0) {
-            item {
-                RowButton(
-                    stringResource(R.string.w_approvals),
-                    sub = pluralStringResource(R.plurals.w_approvals_waiting, approvals, approvals),
-                    onClick = { onOpen(Routes.APPROVALS) },
-                    icon = TitanIcons.shield,
-                )
-            }
-        }
         item { RowButton(stringResource(R.string.w_switch), onClick = { onOpen(Routes.SWITCH) }, icon = TitanIcons.bolt) }
         item { RowButton(stringResource(R.string.w_cameras), onClick = { onOpen(Routes.CAMERAS) }, icon = TitanIcons.video) }
         item { RowButton(stringResource(R.string.w_messages), onClick = { onOpen(Routes.NOTIFICATIONS) }, icon = TitanIcons.bell) }
@@ -91,7 +79,6 @@ fun HomeRoute(onOpen: (String) -> Unit) {
     val g = context.graph
     var status by remember { mutableStateOf(g.status.cached()) }
     var problem by remember { mutableStateOf<Int?>(null) }
-    var approvals by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Einmal nach der Kopplung fragen, wie das Handy beim Einrichten: Heimnetz-Adressen
     // (Android 17, „lokales Netzwerk“) und Mitteilungen (Hinweis auf ein Update).
@@ -116,10 +103,9 @@ fun HomeRoute(onOpen: (String) -> Unit) {
                 } catch (e: IOException) {
                     problem = R.string.w_err_reach
                 }
-                approvals = runCatching { api.chats().count { it.state == "waiting" } }.getOrDefault(0)
                 delay(60_000)
             }
         }
     }
-    HomeScreen(status, approvals, problem, onOpen)
+    HomeScreen(status, problem, onOpen)
 }

@@ -5,7 +5,6 @@
     <string name="app_unpaired">The NAS no longer knows this phone (ended or expired). Please pair again.</string>
     <string name="app_unpair_do">Remove pairing</string>
     <string name="app_share_label">Save to TitanOS</string>
-    <string name="agent_share_label">Ask agent</string>
     <!-- Several NAS and accounts -->
     <!-- Befehlspalette: Bereich der Seiten, die es nur in der App gibt (VPN, NAS und Konten …). -->
     <string name="palette_app">In the app</string>
@@ -38,8 +37,6 @@
     <string name="nas_cluster_offline">Not reachable</string>
     <string name="nas_ended">“%1$s” no longer knows this phone. The pairing with this NAS is removed, the others stay.</string>
     <!-- Shortcuts and quick settings -->
-    <string name="sc_ask">Ask agent</string>
-    <string name="sc_ask_long">Ask the AI agent</string>
     <string name="sc_upload">Upload</string>
     <string name="sc_upload_long">Upload a file to the NAS</string>
     <string name="sc_photos">Back up photos</string>
@@ -54,8 +51,6 @@
     <string name="tile_photos_refused">Android does not allow the backup right now. It runs next time with the chosen conditions.</string>
     <string name="tile_photos_paused_toast">Photo backup paused until you resume it.</string>
     <string name="tile_nas">NAS status</string>
-    <string name="tile_agent">Ask agent</string>
-    <string name="tile_agent_sub">Write or speak</string>
     <string name="widget_nas_title">NAS for this widget</string>
     <string name="widget_nas_follow">Always the selected NAS</string>
     <string name="widget_nas_follow_sub">Follows the switcher in the app</string>

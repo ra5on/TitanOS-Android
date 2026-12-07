@@ -129,14 +129,6 @@ internal fun TopBar(state: WorkspaceState, onSearchFocus: () -> Unit) {
                 Text(name, style = TitanType.small.copy(fontWeight = FontWeight.SemiBold), color = c.text)
             }
         }
-                // Der KI-Agent als Leiste rechts (wie die Seitenleiste des Agenten im Web), wenn das Konto ihn hat.
-        state.programOf("app:agent")?.let { agent ->
-            val label = stringResource(R.string.ws_agent_panel)
-            Box(
-                Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { state.agentPanel() }
-                    .semantics { contentDescription = label }.padding(6.dp),
-            ) { io.github.ra5on.titanos.ui.components.AppIcon(agent.glyph, agent.gradient, icon + 4.dp) }
-        }
         Status(state, compact = room < 900, tiny = room < 640)
     }
 }

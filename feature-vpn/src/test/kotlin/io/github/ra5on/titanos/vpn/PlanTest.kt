@@ -47,9 +47,9 @@ class PlanTest {
         assertEquals("titan.dyndns.example:51820", chosen.endpoint)
         assertEquals(1420, chosen.mtu)
         assertEquals(0, chosen.keepalive)
-        // Die Agent-App nur, wenn sie installiert ist (addAllowedApplication schlägt sonst fehl).
+        // Kyce nur, wenn die App installiert ist (addAllowedApplication schlägt sonst fehl).
         assertEquals(listOf(Plans.TITANOS), chosen.apps)
-        assertEquals(listOf(Plans.TITANOS, Plans.AGENT, "io.github.ra5on.kyce"), Plans.plan(profile, VpnSettings(apps = VpnApps.TitanOnly)) { true }!!.apps)
+        assertEquals(listOf(Plans.TITANOS, Plans.KYCE), Plans.plan(profile, VpnSettings(apps = VpnApps.TitanOnly)) { true }!!.apps)
         // Eine Adresse, die das NAS nicht mehr nennt, gilt nicht; IPv6 in Klammern.
         assertEquals("nas.example.org:51820", Plans.plan(profile, VpnSettings(endpoint = "alt.example"))!!.endpoint)
         assertEquals("[2001:db8::1]:51820", Plans.plan(profile.copy(endpoints = listOf("2001:db8::1")), VpnSettings())!!.endpoint)

@@ -97,7 +97,7 @@ private fun decimal(tr: Tr, v: Double): String =
 /**
  * Sprachdienste (routes/settings/speech, PLAN 92): Spracherkennung
  * (faster-whisper) und Sprachausgabe (Piper) auf diesem NAS für Home
- * Assistant (Wyoming) und den KI-Agenten – Schalter, Grafikkarte oder
+ * Assistant (Wyoming) und Kyce – Schalter, Grafikkarte oder
  * Prozessor, Volume, Modelle und Stimmen laden, aktivieren und entfernen,
  * Hörprobe, Mikrofon ausprobieren, Adressen für Home Assistant und wer sie
  * erreichen darf.

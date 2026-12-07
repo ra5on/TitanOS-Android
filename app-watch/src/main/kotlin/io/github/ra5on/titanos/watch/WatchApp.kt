@@ -88,16 +88,6 @@ val Context.graph: WatchGraph get() = (applicationContext as WatchApp).graph
 class WatchSettings(context: Context) {
     private val prefs = context.getSharedPreferences("watch", Context.MODE_PRIVATE)
 
-    /** Antworten des Agenten von selbst vorlesen (ab Werk aus). */
-    var readAloud: Boolean
-        get() = prefs.getBoolean("readAloud", false)
-        set(v) = prefs.edit().putBoolean("readAloud", v).apply()
-
-    /** Vorlesen mit der Stimme des NAS (Piper) statt der der Uhr. */
-    var nasVoice: Boolean
-        get() = prefs.getBoolean("nasVoice", false)
-        set(v) = prefs.edit().putBoolean("nasVoice", v).apply()
-
     /** Nach der Kopplung einmal nach „lokales Netzwerk“ und Mitteilungen gefragt. */
     var askedPermissions: Boolean
         get() = prefs.getBoolean("askedPermissions", false)

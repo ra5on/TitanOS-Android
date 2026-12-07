@@ -2,8 +2,6 @@ package io.github.ra5on.titanos.watch.data
 
 import io.github.ra5on.titanos.model.StorageInfo
 import io.github.ra5on.titanos.model.SystemInfo
-import io.github.ra5on.titanos.net.AgentJob
-import io.github.ra5on.titanos.net.PersonalAgent
 import io.github.ra5on.titanos.net.ApiException
 import io.github.ra5on.titanos.net.NasConnection
 import io.github.ra5on.titanos.net.decode
@@ -13,7 +11,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
@@ -33,33 +30,6 @@ data class AppNotification(
 
 @Serializable
 data class AppNotifications(val epoch: String = "", val latest: String = "", val reset: Boolean = false, val items: List<AppNotification> = emptyList())
-
-@Serializable
-data class Pending(val id: String = "", val tool: String = "", val level: String = "normal", val summary: String = "", val why: String? = null, @kotlinx.serialization.Transient val job: AgentJob? = null)
-
-@Serializable
-data class Entry(val id: String = "", val role: String = "", val content: String? = null, val kind: String? = null)
-
-@Serializable
-data class Chat(val id: String = "", val title: String = "", val state: String = "idle", val error: String? = null, val pending: Pending? = null, val entries: List<Entry> = emptyList())
-
-@Serializable
-data class ChatInfo(val id: String = "", val title: String = "", val state: String = "idle", val updated: String = "")
-
-@Serializable
-data class ChatList(val chats: List<ChatInfo> = emptyList())
-
-@Serializable
-internal data class MessageRequest(val message: String)
-
-@Serializable
-internal data class DecideRequest(val id: String, val approve: Boolean)
-
-@Serializable
-internal data class SayRequest(val text: String)
-
-@Serializable
-internal data class Transcript(val text: String = "")
 
 @Serializable
 data class HaEntity(val id: String = "", val name: String = "", val area: String? = null, val state: String = "", val domain: String = "")
@@ -112,9 +82,6 @@ class WatchApi(private val nas: NasConnection) {
     private suspend inline fun <reified T> get(path: String, query: List<Pair<String, String>> = emptyList()): T =
         withContext(Dispatchers.IO) { nas.execute { Request.Builder().url(url(it, path, query)).build() }.decode<T>() }
 
-    private suspend inline fun <reified B, reified T> post(path: String, body: B): T =
-        withContext(Dispatchers.IO) { nas.execute { Request.Builder().url(url(it, path)).post(jsonBody(body)).build() }.decode<T>() }
-
     private suspend inline fun <reified B> postNoContent(path: String, body: B) = withContext(Dispatchers.IO) {
         nas.execute { Request.Builder().url(url(it, path)).post(jsonBody(body)).build() }.use { it.throwIfError() }
     }
@@ -132,66 +99,6 @@ class WatchApi(private val nas: NasConnection) {
     suspend fun storage(): StorageInfo = get("storage")
     suspend fun notifications(since: String?): AppNotifications =
         get("app/notifications", since?.takeIf { it.isNotBlank() }?.let { listOf("since" to it) }.orEmpty())
-
-    private val personal = PersonalAgent(nas)
-
-    // A watch card represents one job. Never look up a newer approval token when tapped.
-    private fun card(job: AgentJob): Chat {
-        val pending = if (job.approvable) Pending(
-            id = job.id + "/" + job.updated, tool = job.request.tool, summary = job.preview!!.details(), job = job,
-        ) else null
-        val state = when {
-            job.active -> "running"
-            pending != null -> "waiting"
-            job.status == "failed" -> "error"
-            job.status == "done" -> "idle"
-            else -> "interrupted"
-        }
-        return Chat(job.id, job.request.prompt.ifBlank { job.request.tool }, state, job.error.ifBlank { null }, pending,
-            buildList {
-                add(Entry(job.id, "user", job.request.prompt))
-                job.result?.let { add(Entry(job.id + "/answer", "assistant", it.text.ifBlank { it.title })) }
-            })
-    }
-
-    suspend fun chats(): List<ChatInfo> = if (personal.supported()) personal.state().jobs.map {
-        val c = card(it)
-        ChatInfo(c.id, c.title, c.state, it.updated)
-    } else get<ChatList>("agent/chats").chats
-
-    suspend fun chat(id: String): Chat = if (personal.supported()) card(personal.job(id)) else get("agent/chats/$id")
-
-    suspend fun ask(chatId: String?, text: String): Chat {
-        if (personal.supported()) {
-            val thread = chatId?.let { id ->
-                try { personal.job(id).request.chatId } catch (e: ApiException) { if (e.status == 404) null else throw e }
-            }
-            return card(personal.ask(thread, text))
-        }
-        return if (chatId == null) post("agent/chats", MessageRequest(text)) else post("agent/chats/$chatId/messages", MessageRequest(text))
-    }
-
-    suspend fun decide(chatId: String, pending: Pending, approve: Boolean) {
-        val job = pending.job
-        if (job != null) {
-            require(job.id == chatId)
-            personal.act(job, if (approve) "approve" else "cancel")
-        } else postNoContent("agent/chats/$chatId/decide", DecideRequest(pending.id, approve))
-    }
-
-    /** Whisper am NAS, WAV mit 16 kHz mono. */
-    suspend fun transcribe(wav: ByteArray, lang: String): String = withContext(Dispatchers.IO) {
-        val path = if (personal.supported()) "agent/speech/hear" else "agent/transcribe"
-        nas.execute {
-            Request.Builder().url(url(it, path, listOf("lang" to lang))).post(wav.toRequestBody("audio/wav".toMediaType())).build()
-        }.decode<Transcript>().text.trim()
-    }
-
-    /** Vorlesen mit den Sprachdiensten des NAS: Tondatei. */
-    suspend fun say(text: String): ByteArray = withContext(Dispatchers.IO) {
-        nas.execute { Request.Builder().url(url(it, "agent/speech/say")).post(jsonBody(SayRequest(text.take(4000)))).build() }
-            .use { r -> r.throwIfError(); r.body.bytes() }
-    }
 
     // Schalten.
     suspend fun haEntities(): List<HaEntity> = get<HaEntities>("homeassistant/entities").entities

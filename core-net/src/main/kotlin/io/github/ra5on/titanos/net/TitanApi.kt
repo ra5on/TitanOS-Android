@@ -43,7 +43,7 @@ class TitanApi(private val nas: NasConnection) {
     /** Messwerte der letzten 24 Stunden; 403 für Konten ohne Verwaltungsrecht, leer ohne Monitoring. */
     suspend fun monitoring(hours: Int = 24): List<MonitorSample> = get("monitoring/history", listOf("hours" to hours.toString()))
 
-    /** `GET /services/state`: welche Bereiche eingeschaltet sind (docker, vms, lxc, agent, mail, calendar, contacts). */
+    /** `GET /services/state`: welche Bereiche eingeschaltet sind (docker, vms, lxc, kyce, mail, calendar, contacts). */
     suspend fun services(): Map<String, Boolean> = get("services/state")
 
     /** Sichtbarkeit nur für das Konto, dem das NAS eine eigene Nod-Instanz meldet. */

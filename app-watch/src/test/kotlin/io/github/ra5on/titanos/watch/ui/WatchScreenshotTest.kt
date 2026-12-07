@@ -22,12 +22,8 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.ra5on.titanos.watch.data.AppNotification
 import io.github.ra5on.titanos.watch.data.Camera
 import io.github.ra5on.titanos.watch.data.CameraEvent
-import io.github.ra5on.titanos.watch.data.Chat
-import io.github.ra5on.titanos.watch.data.ChatInfo
 import io.github.ra5on.titanos.watch.data.Container
-import io.github.ra5on.titanos.watch.data.Entry
 import io.github.ra5on.titanos.watch.data.HaEntity
-import io.github.ra5on.titanos.watch.data.Pending
 import io.github.ra5on.titanos.watch.data.Vm
 import io.github.ra5on.titanos.watch.data.VolumeProblem
 import io.github.ra5on.titanos.watch.data.WatchStatus
@@ -95,25 +91,14 @@ class WatchScreenshotTest {
         c.drawCircle(160f, 90f, 50f, Paint().apply { color = Color.rgb(200, 180, 120) })
     }
 
-    private val chat = Chat(
-        "c1", "Uhr", "waiting", null,
-        Pending("p1", "vm_action", "high", "VM „haos“ neu starten, damit das Update greift."),
-        listOf(Entry("u", "user", "Starte Home Assistant neu"), Entry("a", "assistant", "Das Update ist installiert. Für den Neustart brauche ich deine Freigabe.")),
-    )
-
     private val screens: List<Pair<String, @Composable () -> Unit>> = listOf(
         "koppeln" to { PairScreen() },
         "koppeln-adresse" to { TextEntry("Adresse des NAS", "192.168.178.20", uri = true, onDone = {}, onCancel = {}) },
         "koppeln-zertifikat" to { PairScreen(initial = PairView.Failed(R.string.w_pair_err_cert, "192.168.178.20:443")) },
         "koppeln-abgemeldet" to { PairScreen(unpairedByNas = true) },
         "koppeln-zahl" to { CodeContent("titanos", "482913", listOf("63B5 2A1F 0C9D 7E44", "A1B2 C3D4 E5F6 0718")) },
-        "start" to { HomeScreen(ok, 0, null) {} },
-        "start-warnung" to { HomeScreen(bad, 2, R.string.w_err_reach) {} },
-        "agent" to { AgentScreen(AgentView.Idle, {}, {}, {}, {}, { _, _ -> }, {}) },
-        "agent-zuhoeren" to { AgentScreen(AgentView.Recording, {}, {}, {}, {}, { _, _ -> }, {}) },
-        "agent-arbeitet" to { AgentScreen(AgentView.Working("Wie voll ist das NAS?"), {}, {}, {}, {}, { _, _ -> }, {}) },
-        "agent-freigabe" to { AgentScreen(AgentView.Answer("Starte Home Assistant neu", chat), {}, {}, {}, {}, { _, _ -> }, {}) },
-        "freigaben" to { ApprovalsScreen(listOf(chat), null, null) { _, _ -> } },
+        "start" to { HomeScreen(ok, null) {} },
+        "start-warnung" to { HomeScreen(bad, R.string.w_err_reach) {} },
         "schalten" to {
             SwitchScreen(
                 SwitchData(
@@ -133,7 +118,7 @@ class WatchScreenshotTest {
             NotificationsScreen(
                 listOf(
                     AppNotification("1-3", "2026-11-22T10:15:00Z", "nas", "warning", "Volume „Daten“ eingeschränkt", "Eine Platte fehlt. Der Speicher läuft ohne Ausfallsicherheit."),
-                    AppNotification("1-2", "2026-11-22T09:00:00Z", "agent", "info", "Agent", "Die tägliche Sicherung ist fertig."),
+                    AppNotification("1-2", "2026-11-22T09:00:00Z", "nas", "info", "Sicherung fertig", "Die tägliche Sicherung ist fertig."),
                 ),
                 null,
             )

@@ -26,9 +26,9 @@ fun groupFor(nas: String): String = "notify" + NasNames.suffix(nas)
 /** Ruhiger Kanal der dauerhaften Mitteilung „Mit dem NAS verbunden“. */
 const val CHANNEL_LIVE = "notify-live"
 
-/** Wichtigkeit je Art: NAS-Warnungen und Agent laut, NVR laut, Mail und Termine normal. */
+/** Wichtigkeit je Art: NAS-Warnungen und NVR laut, Mail und Termine normal. */
 fun importanceFor(c: Category): Int = when (c) {
-    Category.Nas, Category.Agent, Category.Nvr -> NotificationManager.IMPORTANCE_HIGH
+    Category.Nas, Category.Nvr -> NotificationManager.IMPORTANCE_HIGH
     Category.Mail, Category.Calendar -> NotificationManager.IMPORTANCE_DEFAULT
 }
 
@@ -36,7 +36,6 @@ fun titleRes(c: Category): Int = when (c) {
     Category.Nas -> R.string.notify_kind_nas
     Category.Mail -> R.string.notify_kind_mail
     Category.Calendar -> R.string.notify_kind_calendar
-    Category.Agent -> R.string.notify_kind_agent
     Category.Nvr -> R.string.notify_kind_nvr
 }
 
@@ -44,7 +43,6 @@ fun textRes(c: Category): Int = when (c) {
     Category.Nas -> R.string.notify_kind_nas_text
     Category.Mail -> R.string.notify_kind_mail_text
     Category.Calendar -> R.string.notify_kind_calendar_text
-    Category.Agent -> R.string.notify_kind_agent_text
     Category.Nvr -> R.string.notify_kind_nvr_text
 }
 
@@ -69,6 +67,8 @@ object Poster {
         val group = groupFor(nas.id)
         // Der Name der Gruppe ist der NAS-Name; ohne Namen „Mitteilungen“. Gleiche Kennung: Android nimmt den neuen Namen.
         nm.createNotificationChannelGroup(NotificationChannelGroup(group, nas.name.ifBlank { context.getString(R.string.notify_title) }))
+        // Den Kanal „KI-Agent“ (bis 1.08) gibt es nicht mehr: TitanOS 1.92 hat den Agenten nicht, Kyce meldet sich selbst.
+        runCatching { nm.deleteNotificationChannel("notify-agent" + NasNames.suffix(nas.id)) }
         for (c in Category.entries) {
             nm.createNotificationChannel(
                 NotificationChannel(channelFor(c, nas.id), context.getString(titleRes(c)), importanceFor(c)).apply {
@@ -104,15 +104,12 @@ object Poster {
     /** Tag einer Mitteilung in der Leiste; je NAS eigen, damit gleiche Kennungen zweier NAS sich nicht ersetzen. */
     fun tagOf(nas: String, note: Note): String = tagOf(nas, note.notificationTag)
 
-    /** Tag in der Leiste zum Tag [tag] einer Mitteilung des NAS [nas] (die Antwort des KI-Agenten: `agent-<chat>`). */
+    /** Tag in der Leiste zum Tag [tag] einer Mitteilung des NAS [nas]. */
     fun tagOf(nas: String, tag: String): String = if (nas == NasRegistry.LEGACY_ID) tag else "$nas|$tag"
 
     /**
      * Öffnet die App an der passenden Stelle des NAS [nas] (die App wechselt
      * dorthin): mit Link das Programm dort, sonst die Liste der Mitteilungen.
-     * Antworten des KI-Agenten öffnen seit 1.01 den Agenten in dieser App,
-     * auch wenn die alte Agent-App noch installiert ist (sie wird nicht mehr
-     * weiterentwickelt).
      */
     fun openIntent(context: Context, note: Note?, nas: String? = null): PendingIntent? {
         val pm = context.packageManager

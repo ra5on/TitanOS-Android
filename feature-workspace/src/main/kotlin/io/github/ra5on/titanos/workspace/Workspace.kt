@@ -118,7 +118,6 @@ fun Workspace(
                 if ("docker" in kinds) state.data.dockerList()
                 if ("vms" in kinds) state.data.vmList()
                 if ("backups" in kinds) state.data.backupList()
-                if ("agent" in kinds) state.data.agent()
                 if ("homeassistant" in kinds) state.data.homeAssistant()
                 delay(15_000)
             }
