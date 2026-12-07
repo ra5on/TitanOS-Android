@@ -14,7 +14,7 @@ class NotesNavigationTest {
             assertFalse(allowedApps(role, emptyMap()).any { it.id == "notes" })
             assertEquals(listOf("notes"), visiblePrograms(role, mapOf("notes" to true)).filter { it.id == "notes" }.map { it.id })
             assertEquals(listOf("notes"), allowedApps(role, mapOf("notes" to true)).filter { it.id == "notes" }.map { it.id })
-            // Nod gibt es seit 1.09 nicht mehr, auch wenn ein altes NAS ihn meldet.
+            // Nod gibt es seit 1.11 nicht mehr, auch wenn ein altes NAS ihn meldet.
             assertFalse(visiblePrograms(role, mapOf("nod" to true)).any { it.id == "nod" })
             assertFalse(allowedApps(role, mapOf("nod" to true)).any { it.id == "nod" })
         }

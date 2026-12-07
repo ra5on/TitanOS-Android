@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** 1.09: Was der eingebaute KI-Agent und Nod bis 1.08 abgelegt haben, geht beim Start; Fremdes bleibt. */
+/** 1.11: Was der eingebaute KI-Agent und Nod bis 1.10 abgelegt haben, geht beim Start; Fremdes bleibt. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AgentLeftoversTest {

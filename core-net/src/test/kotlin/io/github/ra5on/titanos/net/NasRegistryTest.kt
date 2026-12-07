@@ -104,7 +104,7 @@ class NasRegistryTest {
 
     @Test
     fun aRegistryWithTheOldAgentFlagStillLoads() {
-        // Bis 1.08 stand je NAS „agent“ (die Agent-App darf es übernehmen); seit 1.09 gibt es das nicht mehr.
+        // Bis 1.10 stand je NAS „agent“ (die Agent-App darf es übernehmen); seit 1.11 gibt es das nicht mehr.
         val old = NasRegistryState(listOf(NasProfile("n1", pairing())), "n1")
         val json = TitanJson.encodeToString(NasRegistryState.serializer(), old).replace("\"key\":\"\"", "\"key\":\"\",\"agent\":false")
         assertEquals(true, json.contains("\"agent\":false"))

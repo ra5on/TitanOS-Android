@@ -67,7 +67,7 @@ object Poster {
         val group = groupFor(nas.id)
         // Der Name der Gruppe ist der NAS-Name; ohne Namen „Mitteilungen“. Gleiche Kennung: Android nimmt den neuen Namen.
         nm.createNotificationChannelGroup(NotificationChannelGroup(group, nas.name.ifBlank { context.getString(R.string.notify_title) }))
-        // Den Kanal „KI-Agent“ (bis 1.08) gibt es nicht mehr: TitanOS 1.92 hat den Agenten nicht, Kyce meldet sich selbst.
+        // Den Kanal „KI-Agent“ (bis 1.10) gibt es nicht mehr: TitanOS 1.92 hat den Agenten nicht, Kyce meldet sich selbst.
         runCatching { nm.deleteNotificationChannel("notify-agent" + NasNames.suffix(nas.id)) }
         for (c in Category.entries) {
             nm.createNotificationChannel(

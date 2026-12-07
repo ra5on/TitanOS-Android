@@ -2,7 +2,7 @@
 
 Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS-Betriebssystem, das vom USB-Stick bootet und im RAM läuft. Alles, was TitanOS im Browser kann, geht auch in der App, im selben Stil wie die Weboberfläche und mit dem, was nur eine App kann: Foto-Sicherung im Hintergrund, Kontakte und Kalender in den Apps des Handys, Mitteilungen ohne Google, eigenes VPN, Widgets.
 
-**Version 1.09** für Android und Wear OS. Die Basisfunktionen setzen TitanOS 1.19 voraus. Den eingebauten KI-Agenten gibt es seit 1.09 nicht mehr; ihn ersetzt Kyce, eine eigene App, die TitanOS 1.92 braucht.
+**Version 1.11** für Android und Wear OS. Die Basisfunktionen setzen TitanOS 1.19 voraus. Den eingebauten KI-Agenten gibt es seit 1.11 nicht mehr; ihn ersetzt Kyce, eine eigene App, die TitanOS 1.92 braucht.
 
 <p>
 <img src="docs/screenshots/01-willkommen-dunkel.png" width="200" alt="Willkommen">
@@ -21,9 +21,9 @@ Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS
 
 Beide Apps sind mit demselben Schlüssel signiert.
 
-**Kyce statt KI-Agent:** Bis 1.08 brachte die TitanOS-App den KI-Agenten des NAS mit (Programm, Panel in Mail, Kalender und Kontakte, Teilen → „Agent fragen“, Widget, Kachel, Assistent, Notizen-App, Android Auto, Agent auf der Uhr). TitanOS 1.92 hat diesen Agenten nicht mehr; an seine Stelle tritt **Kyce**, ein Assistent je Konto mit eigener Android-App (`io.github.ra5on.kyce`). Die TitanOS-App öffnet Kyce nur noch: Ist auf dem NAS Kyce für dein Konto eingeschaltet, steht **Kyce** auf der Startseite und am Arbeitsplatz, und Mail, Kalender und Kontakte zeigen oben den Knopf **Mit Kyce öffnen**. Ist die Kyce-App nicht installiert, führt der Weg zu **Einstellungen › Kyce**.
+**Kyce statt KI-Agent:** Bis 1.10 brachte die TitanOS-App den KI-Agenten des NAS mit (Programm, Panel in Mail, Kalender und Kontakte, Teilen → „Agent fragen“, Widget, Kachel, Assistent, Notizen-App, Android Auto, Agent auf der Uhr). TitanOS 1.92 hat diesen Agenten nicht mehr; an seine Stelle tritt **Kyce**, ein Assistent je Konto mit eigener Android-App (`io.github.ra5on.kyce`). Die TitanOS-App öffnet Kyce nur noch: Ist auf dem NAS Kyce für dein Konto eingeschaltet, steht **Kyce** auf der Startseite und am Arbeitsplatz, und Mail, Kalender und Kontakte zeigen oben den Knopf **Mit Kyce öffnen**. Ist die Kyce-App nicht installiert, führt der Weg zu **Einstellungen › Kyce**.
 
-**Nod** gibt es seit 1.09 ebenfalls nicht mehr; TitanOS 1.92 hat ihn entfernt.
+**Nod** gibt es seit 1.11 ebenfalls nicht mehr; TitanOS 1.92 hat ihn entfernt.
 
 **Die alte Agent-App (`io.github.ra5on.titanos.agent`) wird nicht mehr weiterentwickelt** und ab TitanOS 1.92 nicht mehr bedient. Wer sie noch hat, kann sie deinstallieren (**Konto › Über die App** öffnet ihre App-Info).
 
@@ -117,7 +117,7 @@ Kyce ist ab TitanOS 1.92 der Assistent je Konto und löst den eingebauten KI-Age
 - **Mail, Kalender, Kontakte:** der Knopf **Mit Kyce öffnen** oben, nur mit eingeschaltetem Kyce und installierter Kyce-App.
 - **VPN:** „Nur TitanOS und Kyce“ lässt auch die Kyce-App durch den Tunnel, wenn sie installiert ist.
 
-Was die App vom alten Agenten noch auf dem Gerät hatte (zwischengespeicherte Chats, Geräteeinstellungen, Mitteilungskanäle), räumt sie beim ersten Start von 1.09 weg. Dasselbe gilt für Nod (Kurzbefehl, Web-Speicher seiner Seiten). Widgets „Agent fragen“, die Kachel, der Kurzbefehl und das Teilen an den Agenten sind entfallen; ein schon platziertes Widget zeigt Android danach als nicht mehr verfügbar.
+Was die App vom alten Agenten noch auf dem Gerät hatte (zwischengespeicherte Chats, Geräteeinstellungen, Mitteilungskanäle), räumt sie beim ersten Start von 1.11 weg. Dasselbe gilt für Nod (Kurzbefehl, Web-Speicher seiner Seiten). Widgets „Agent fragen“, die Kachel, der Kurzbefehl und das Teilen an den Agenten sind entfallen; ein schon platziertes Widget zeigt Android danach als nicht mehr verfügbar.
 
 ## Uhr (Wear OS)
 
@@ -164,7 +164,7 @@ TitanOS und die Apps sind ein privates, nicht kommerzielles Projekt, kostenlos u
 
 ## Schnittstelle für andere Apps
 
-Bis 1.08 nahm die TitanOS-App die Aktionen `io.github.ra5on.titanos.agent.ASK` (neuer Chat beim Agenten) und `io.github.ra5on.titanos.OPEN_OFFICE` (Office für die Agent-App) an. Beide gibt es seit 1.09 nicht mehr, mit dem Agenten ist auch die Kopplung über die Agent-App (`SIBLING`) entfallen. Für den Assistenten ist jetzt die App Kyce zuständig.
+Bis 1.10 nahm die TitanOS-App die Aktionen `io.github.ra5on.titanos.agent.ASK` (neuer Chat beim Agenten) und `io.github.ra5on.titanos.OPEN_OFFICE` (Office für die Agent-App) an. Beide gibt es seit 1.11 nicht mehr, mit dem Agenten ist auch die Kopplung über die Agent-App (`SIBLING`) entfallen. Für den Assistenten ist jetzt die App Kyce zuständig.
 
 ## Bauen
 

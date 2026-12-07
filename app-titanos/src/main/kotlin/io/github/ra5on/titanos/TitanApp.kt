@@ -128,9 +128,9 @@ class TitanApp : Application(), Configuration.Provider {
                     .putExtra(io.github.ra5on.titanos.vpn.VpnNotify.EXTRA_OPEN_VPN, true)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
         })
-        // Bis 1.08 der eingebaute KI-Agent: seine Chats im Zwischenspeicher gehen mit (TitanOS 1.92 hat ihn nicht mehr).
+        // Bis 1.10 der eingebaute KI-Agent: seine Chats im Zwischenspeicher gehen mit (TitanOS 1.92 hat ihn nicht mehr).
         forgetAgentLeftovers(this)
-        // Bis 1.08 Nod: sein Kurzbefehl und, einmal, was seine Seite im WebView gespeichert hat.
+        // Bis 1.10 Nod: sein Kurzbefehl und, einmal, was seine Seite im WebView gespeichert hat.
         forgetNodLeftovers(this)
     }
 }
@@ -542,9 +542,9 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
 }
 
 /**
- * Was der eingebaute KI-Agent bis 1.08 auf dem Gerät abgelegt hat: die Chats
+ * Was der eingebaute KI-Agent bis 1.10 auf dem Gerät abgelegt hat: die Chats
  * je NAS (`agent-titanos-<NAS>.json`), seine Geräteeinstellungen, geteilte
- * Anhänge und seinen Mitteilungskanal. Seit 1.09
+ * Anhänge und seinen Mitteilungskanal. Seit 1.11
  * gibt es ihn nicht mehr (Kyce ersetzt ihn), also weg damit.
  */
 internal fun forgetAgentLeftovers(context: android.content.Context) {
@@ -557,11 +557,11 @@ internal fun forgetAgentLeftovers(context: android.content.Context) {
     }
 }
 
-/** Kennung des Kurzbefehls, den Nod bis 1.08 als zuletzt geöffnetes Programm bekam (Shortcuts.opened). */
+/** Kennung des Kurzbefehls, den Nod bis 1.10 als zuletzt geöffnetes Programm bekam (Shortcuts.opened). */
 internal const val NOD_SHORTCUT = "p-nod"
 
 /**
- * Nod gab es bis 1.08 (TitanOS 1.92 hat ihn entfernt): seinen Kurzbefehl am
+ * Nod gab es bis 1.10 (TitanOS 1.92 hat ihn entfernt): seinen Kurzbefehl am
  * App-Symbol weg, angeheftet abgeschaltet; einmal den Web-Speicher seiner
  * Seiten (`https://nod-<id>.…`) im WebView löschen.
  */

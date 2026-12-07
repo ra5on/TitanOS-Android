@@ -44,7 +44,7 @@ object Kyce {
 val LocalKyceOn = compositionLocalOf { false }
 
 /**
- * „Mit Kyce öffnen“ im Kopf von Mail, Kalender und Kontakte (wo bis 1.08 der
+ * „Mit Kyce öffnen“ im Kopf von Mail, Kalender und Kontakte (wo bis 1.10 der
  * KI-Agent stand): nur, wenn das Konto Kyce hat und die Kyce-App installiert ist.
  */
 @Composable

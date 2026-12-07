@@ -26,7 +26,7 @@
     <string name="notes_web_blocks">Zeichnungen und andere Spezialblöcke sind in TitanOS im Browser verfügbar.</string>
     <string name="notes_downloaded">Anhang gespeichert.</string>
     <string name="notes_search_failed">Suche nicht verfügbar.</string>
-    <!-- Markdown der Notizen (bis 1.09 im Modul des KI-Agenten). -->
+    <!-- Markdown der Notizen (bis 1.10 im Modul des KI-Agenten). -->
     <string name="notes_md_checked">erledigt</string>
     <string name="notes_md_unchecked">offen</string>
     <string name="notes_md_code">Code</string>

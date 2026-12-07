@@ -2,8 +2,8 @@
 
 Die Android-App zeigt Notizen unter „Apps“, auf dem Startbildschirm und am
 Arbeitsplatz an, wenn die vorhandene NAS-Kopplung sie für dieses Konto meldet.
-Die App richtet Notizen nicht am NAS ein. (Nod gab es bis 1.08; TitanOS 1.92
-hat ihn entfernt, die App seit 1.09 auch.)
+Die App richtet Notizen nicht am NAS ein. (Nod gab es bis 1.10; TitanOS 1.92
+hat ihn entfernt, die App seit 1.11 auch.)
 
 - **Notizen:** Sichtbar, wenn das NAS `/services/state` mit `notes: true`
   beantwortet. Die App nutzt die vorhandene Notizen-Schnittstelle für eigene
