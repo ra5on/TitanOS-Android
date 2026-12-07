@@ -364,7 +364,7 @@ private fun Jobs(state: DockerState, status: DockerStatus) {
     val idle = status.apps.filter { a -> status.containers.none { it.app == a } && jobs.keys.none { it == a } }
     for (app in idle) {
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Note(t("docker.appIdle", "app" to app))
+            Note(t("docker.appIdleTitle", "app" to app) + " " + t("docker.appIdleNext"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallButton(t("docker.appStart"), TitanIcons.play, { state.act(ui, "app:$app", app) { state.api.updateApp(app) } })
                 SmallButton(t("docker.remove"), TitanIcons.trash, { ui.sheet = { RemoveAppSheet(state, app) } }, danger = true)

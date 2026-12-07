@@ -52,7 +52,6 @@ include(
     ":feature-mail",
     ":feature-pim",
     ":feature-notes",
-    ":feature-nod",
     ":feature-vpn",
     // Arbeitsplatz wie im Web: Fenster, Dock, Widgets (PLAN 116 F1).
     ":feature-workspace",

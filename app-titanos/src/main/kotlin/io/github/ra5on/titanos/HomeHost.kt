@@ -114,7 +114,7 @@ internal fun dockIcon(key: String): ImageVector = when (key) {
         "mail" -> TitanIcons.mail
         "calendar", "planner" -> TitanIcons.cal
         "contacts", "users", "account" -> TitanIcons.user
-        "agent", "nod" -> TitanIcons.sparkle
+        "agent" -> TitanIcons.sparkle
         "notes" -> TitanIcons.file
         "storage" -> TitanIcons.hdd
         "shares" -> TitanIcons.share

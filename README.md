@@ -23,6 +23,8 @@ Beide Apps sind mit demselben Schlüssel signiert.
 
 **Kyce statt KI-Agent:** Bis 1.08 brachte die TitanOS-App den KI-Agenten des NAS mit (Programm, Panel in Mail, Kalender und Kontakte, Teilen → „Agent fragen“, Widget, Kachel, Assistent, Notizen-App, Android Auto, Agent auf der Uhr). TitanOS 1.92 hat diesen Agenten nicht mehr; an seine Stelle tritt **Kyce**, ein Assistent je Konto mit eigener Android-App (`io.github.ra5on.kyce`). Die TitanOS-App öffnet Kyce nur noch: Ist auf dem NAS Kyce für dein Konto eingeschaltet, steht **Kyce** auf der Startseite und am Arbeitsplatz, und Mail, Kalender und Kontakte zeigen oben den Knopf **Mit Kyce öffnen**. Ist die Kyce-App nicht installiert, führt der Weg zu **Einstellungen › Kyce**.
 
+**Nod** gibt es seit 1.09 ebenfalls nicht mehr; TitanOS 1.92 hat ihn entfernt.
+
 **Die alte Agent-App (`io.github.ra5on.titanos.agent`) wird nicht mehr weiterentwickelt** und ab TitanOS 1.92 nicht mehr bedient. Wer sie noch hat, kann sie deinstallieren (**Konto › Über die App** öffnet ihre App-Info).
 
 ## Was du brauchst
@@ -115,7 +117,7 @@ Kyce ist ab TitanOS 1.92 der Assistent je Konto und löst den eingebauten KI-Age
 - **Mail, Kalender, Kontakte:** der Knopf **Mit Kyce öffnen** oben, nur mit eingeschaltetem Kyce und installierter Kyce-App.
 - **VPN:** „Nur TitanOS und Kyce“ lässt auch die Kyce-App durch den Tunnel, wenn sie installiert ist.
 
-Was die App vom alten Agenten noch auf dem Gerät hatte (zwischengespeicherte Chats, Geräteeinstellungen, Mitteilungskanäle), räumt sie beim ersten Start von 1.09 weg. Widgets „Agent fragen“, die Kachel, der Kurzbefehl und das Teilen an den Agenten sind entfallen; ein schon platziertes Widget zeigt Android danach als nicht mehr verfügbar.
+Was die App vom alten Agenten noch auf dem Gerät hatte (zwischengespeicherte Chats, Geräteeinstellungen, Mitteilungskanäle), räumt sie beim ersten Start von 1.09 weg. Dasselbe gilt für Nod (Kurzbefehl, Web-Speicher seiner Seiten). Widgets „Agent fragen“, die Kachel, der Kurzbefehl und das Teilen an den Agenten sind entfallen; ein schon platziertes Widget zeigt Android danach als nicht mehr verfügbar.
 
 ## Uhr (Wear OS)
 

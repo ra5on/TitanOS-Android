@@ -89,7 +89,6 @@ fun programLabelRes(id: String): Int = (
         "contacts" -> R.string.app_contacts
         "agent" -> R.string.app_agent
         "notes" -> R.string.app_notes
-        "nod" -> R.string.app_nod
         "backup" -> R.string.app_backup
         "nvr" -> R.string.app_nvr
         "terminal" -> R.string.app_terminal

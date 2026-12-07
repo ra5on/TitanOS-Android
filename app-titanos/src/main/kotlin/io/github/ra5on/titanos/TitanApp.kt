@@ -130,6 +130,8 @@ class TitanApp : Application(), Configuration.Provider {
         })
         // Bis 1.08 der eingebaute KI-Agent: seine Chats im Zwischenspeicher gehen mit (TitanOS 1.92 hat ihn nicht mehr).
         forgetAgentLeftovers(this)
+        // Bis 1.08 Nod: sein Kurzbefehl und, einmal, was seine Seite im WebView gespeichert hat.
+        forgetNodLeftovers(this)
     }
 }
 
@@ -554,3 +556,37 @@ internal fun forgetAgentLeftovers(context: android.content.Context) {
         context.getSystemService(android.app.NotificationManager::class.java)?.deleteNotificationChannel("agent-answers")
     }
 }
+
+/** Kennung des Kurzbefehls, den Nod bis 1.08 als zuletzt geöffnetes Programm bekam (Shortcuts.opened). */
+internal const val NOD_SHORTCUT = "p-nod"
+
+/**
+ * Nod gab es bis 1.08 (TitanOS 1.92 hat ihn entfernt): seinen Kurzbefehl am
+ * App-Symbol weg, angeheftet abgeschaltet; einmal den Web-Speicher seiner
+ * Seiten (`https://nod-<id>.…`) im WebView löschen.
+ */
+internal fun forgetNodLeftovers(context: android.content.Context) {
+    runCatching {
+        androidx.core.content.pm.ShortcutManagerCompat.removeDynamicShortcuts(context, listOf(NOD_SHORTCUT))
+        androidx.core.content.pm.ShortcutManagerCompat.disableShortcuts(context, listOf(NOD_SHORTCUT), null)
+    }
+    val prefs = context.getSharedPreferences("leftovers", android.content.Context.MODE_PRIVATE)
+    if (prefs.getBoolean("nod-web", false)) return
+    prefs.edit().putBoolean("nod-web", true).apply()
+    // WebStorage nur auf dem Hauptfaden und erst nach dem Start (es lädt das WebView).
+    Handler(Looper.getMainLooper()).post {
+        runCatching {
+            val storage = android.webkit.WebStorage.getInstance()
+            storage.getOrigins { origins ->
+                origins?.values?.forEach { o ->
+                    val origin = (o as? android.webkit.WebStorage.Origin)?.origin ?: return@forEach
+                    if (isNodOrigin(origin)) storage.deleteOrigin(origin)
+                }
+            }
+        }
+    }
+}
+
+/** Eine Seite von Nod: `https://nod-<10 Hex>.<Name des NAS>`. */
+internal fun isNodOrigin(origin: String): Boolean =
+    Regex("^https://nod-[0-9a-f]{10}\\.[^/]+/?$").matches(origin)

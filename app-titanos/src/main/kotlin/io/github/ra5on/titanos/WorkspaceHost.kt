@@ -204,7 +204,6 @@ internal fun WorkspaceProgram(graph: AppGraph, win: Win, close: () -> Unit, sele
         id == "photos" -> graph.photos?.let { io.github.ra5on.titanos.photos.PhotosTab(it, {}, graph.files) }
         id == "notifications" -> io.github.ra5on.titanos.notify.NotifyTab(nav = {})
         id == KYCE_PROGRAM -> KyceProgram(graph, close)
-        id == "nod" -> NodProgram(graph, close)
         id in PROGRAMS || id == PIM_SYNC -> PimWindow(graph, id, win.href, close)
         // Links (Mitteilungen, Systemsteuerung, andere Programme) landen an ihrer Stelle (Links.kt, I1).
         id == "appcenter" -> ComputeProgramAt("docker", graph, win.href.ifEmpty { "/docker/catalog" }, close)

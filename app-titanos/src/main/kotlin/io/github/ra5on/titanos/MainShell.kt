@@ -130,7 +130,7 @@ internal fun MainShell(graph: AppGraph) {
     // Je Kopplung (und Cluster-Knoten) ein eigenes Modell, sonst behielte es nach neuem Koppeln die alte Verbindung.
     val home: HomeModel = viewModel(key = "home-" + graph.activeId + "-" + pairing.device + "-" + pairing.node + "-" + pairing.addresses.hashCode()) {
         val compute = io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
-        HomeModel(api, { graph.sessions.user?.role ?: "user" }, pairing.nodeName.ifBlank { pairing.hostname }, directNas = pairing.node.isEmpty(), ownApps = {
+        HomeModel(api, { graph.sessions.user?.role ?: "user" }, pairing.nodeName.ifBlank { pairing.hostname }, ownApps = {
             ownApps(compute, direct = pairing.node.isEmpty())
         }) { kind ->
             // Widgets „Container“ und „VMs“ mit denselben Listen wie am Arbeitsplatz.

@@ -46,15 +46,6 @@ class TitanApi(private val nas: NasConnection) {
     /** `GET /services/state`: welche Bereiche eingeschaltet sind (docker, vms, lxc, kyce, mail, calendar, contacts). */
     suspend fun services(): Map<String, Boolean> = get("services/state")
 
-    /** Sichtbarkeit nur für das Konto, dem das NAS eine eigene Nod-Instanz meldet. */
-    suspend fun hasNod(): Boolean = try {
-        get<kotlinx.serialization.json.JsonObject>("nod/mine")["nod"] is kotlinx.serialization.json.JsonObject
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        false
-    }
-
     // Dateien.
     suspend fun roots(): List<FileRoot> = get("files/roots")
 

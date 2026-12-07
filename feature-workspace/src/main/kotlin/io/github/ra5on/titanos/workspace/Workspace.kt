@@ -102,7 +102,8 @@ fun Workspace(
                     "photos" -> photosLabel
                     "notifications" -> notificationsLabel
                     "notes" -> notesLabel
-                    "nod" -> "Nod"
+                    // Kyce hat die Kennung des alten Agenten, den Namen aber unter `desktop.app.kyce` (apps.ts).
+                    "agent" -> context.webText("desktop.app.kyce")
                     else -> context.webText("desktop.app.$id").replace("­", "")
                 }
             }

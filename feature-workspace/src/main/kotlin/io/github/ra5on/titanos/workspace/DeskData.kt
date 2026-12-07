@@ -89,7 +89,7 @@ class DeskData(private val access: ComputeAccess?) {
     suspend fun dockerList() = access?.let { a ->
         runCatching {
             val mine = a.tree("GET", "/apps/mine").a("apps")
-            docker = mine.filter { it.s("stream") != "nod" }.map { Item("docker:" + it.s("app"), it.s("title").ifEmpty { it.s("app") }, it.b("running") == true || it.s("state") == "running") }
+            docker = mine.map { Item("docker:" + it.s("app"), it.s("title").ifEmpty { it.s("app") }, it.b("running") == true || it.s("state") == "running") }
         }
     }
 
