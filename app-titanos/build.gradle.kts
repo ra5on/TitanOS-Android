@@ -120,7 +120,6 @@ dependencies {
     implementation(project(":feature-mail"))
     implementation(project(":feature-pim"))
     implementation(project(":feature-notes"))
-    implementation(project(":feature-nod"))
     implementation(project(":feature-vpn"))
     // Arbeitsplatz wie im Web (PLAN 116 F1).
     implementation(project(":feature-workspace"))

@@ -18,9 +18,6 @@ if len(sys.argv) > 2:
 
 required = {(verb.upper(), path.replace("$id", "{id}"))
             for verb, path in re.findall(r'\b(get|post)(?:<[^>]+>)?\("([^"]+)"', (net / "TitanApi.kt").read_text())}
-# Nod ends with TitanOS 1.92; the app treats a missing nod/mine as "no Nod".
-if not (server / "nod.go").exists():
-    required.discard(("GET", "nod/mine"))
 required.update({("GET", "openapi.json"), ("GET", "notifications"), ("POST", "notifications/read"),
                  ("POST", "notifications/dismiss"), ("POST", "apps/{app}/window"), ("GET", "certs/{file}")})
 # Delete dialog of the users program, from TitanOS 1.92 (older NAS: 404, the dialog without the list).

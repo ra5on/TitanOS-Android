@@ -4,7 +4,7 @@ package io.github.ra5on.titanos.compute
 /** Schlüssel der Weboberfläche (z. B. `docker.start`) → Ressource in core-compute. */
 internal object WebKeys {
     val map: Map<String, Int> by lazy {
-        HashMap<String, Int>(9496).apply {
+        HashMap<String, Int>(9844).apply {
             part0(this)
             part1(this)
             part2(this)
@@ -21,10 +21,22 @@ internal object WebKeys {
             part13(this)
             part14(this)
             part15(this)
+            part16(this)
         }
     }
 
     private fun part0(m: HashMap<String, Int>) {
+        m["agent.nasChosen"] = R.string.w_agent_nasChosen
+        m["agent.nasEmpty"] = R.string.w_agent_nasEmpty
+        m["agent.nasNoHits"] = R.string.w_agent_nasNoHits
+        m["agent.nasNone"] = R.string.w_agent_nasNone
+        m["agent.nasRights"] = R.string.w_agent_nasRights
+        m["agent.nasSearch"] = R.string.w_agent_nasSearch
+        m["agent.nasShares"] = R.string.w_agent_nasShares
+        m["agent.nasTake"] = R.string.w_agent_nasTake
+        m["agent.nasTakeNone"] = R.string.w_agent_nasTakeNone
+        m["agent.nasTitle"] = R.string.w_agent_nasTitle
+        m["agent.nasWhere"] = R.string.w_agent_nasWhere
         m["appIcon.color"] = R.string.w_appIcon_color
         m["appIcon.default"] = R.string.w_appIcon_default
         m["appIcon.image"] = R.string.w_appIcon_image
@@ -238,8 +250,8 @@ internal object WebKeys {
         m["apps.import"] = R.string.w_apps_import
         m["apps.install"] = R.string.w_apps_install
         m["apps.installed"] = R.string.w_apps_installed
-        m["apps.known.bigbear"] = R.string.w_apps_known_bigbear
         m["apps.known.casaos"] = R.string.w_apps_known_casaos
+        m["apps.known.linuxserver"] = R.string.w_apps_known_linuxserver
         m["apps.knownAdd"] = R.string.w_apps_knownAdd
         m["apps.knownTitle"] = R.string.w_apps_knownTitle
         m["apps.loading"] = R.string.w_apps_loading
@@ -274,6 +286,7 @@ internal object WebKeys {
         m["apps.panelSource"] = R.string.w_apps_panelSource
         m["apps.pathInvalid"] = R.string.w_apps_pathInvalid
         m["apps.pathVolatile"] = R.string.w_apps_pathVolatile
+        m["apps.perAccount"] = R.string.w_apps_perAccount
         m["apps.portDefault"] = R.string.w_apps_portDefault
         m["apps.portDuplicate"] = R.string.w_apps_portDuplicate
         m["apps.portFree"] = R.string.w_apps_portFree
@@ -313,6 +326,9 @@ internal object WebKeys {
         m["apps.summaryOne"] = R.string.w_apps_summaryOne
         m["apps.system"] = R.string.w_apps_system
         m["apps.templateBroken"] = R.string.w_apps_templateBroken
+    }
+
+    private fun part1(m: HashMap<String, Int>) {
         m["apps.tips"] = R.string.w_apps_tips
         m["apps.title"] = R.string.w_apps_title
         m["auth.code"] = R.string.w_auth_code
@@ -325,9 +341,6 @@ internal object WebKeys {
         m["autoUpdate.everyDay"] = R.string.w_autoUpdate_everyDay
         m["autoUpdate.intro"] = R.string.w_autoUpdate_intro
         m["autoUpdate.next"] = R.string.w_autoUpdate_next
-    }
-
-    private fun part1(m: HashMap<String, Int>) {
         m["autoUpdate.noApps"] = R.string.w_autoUpdate_noApps
         m["autoUpdate.outcome.current"] = R.string.w_autoUpdate_outcome_current
         m["autoUpdate.outcome.failed"] = R.string.w_autoUpdate_outcome_failed
@@ -366,6 +379,7 @@ internal object WebKeys {
         m["bridge.hint"] = R.string.w_bridge_hint
         m["bridge.port"] = R.string.w_bridge_port
         m["bridge.ready"] = R.string.w_bridge_ready
+        m["calendar.today"] = R.string.w_calendar_today
         m["cleanup.checked"] = R.string.w_cleanup_checked
         m["cleanup.confirmTitle"] = R.string.w_cleanup_confirmTitle
         m["cleanup.empty"] = R.string.w_cleanup_empty
@@ -379,17 +393,22 @@ internal object WebKeys {
         m["cleanup.title"] = R.string.w_cleanup_title
         m["cleanup.versions"] = R.string.w_cleanup_versions
         m["cluster.back"] = R.string.w_cluster_back
+        m["cluster.listUnavailable"] = R.string.w_cluster_listUnavailable
         m["cluster.manageCluster"] = R.string.w_cluster_manageCluster
         m["cluster.managing"] = R.string.w_cluster_managing
+        m["cluster.noOtherNas"] = R.string.w_cluster_noOtherNas
         m["cluster.offline"] = R.string.w_cluster_offline
         m["cluster.online"] = R.string.w_cluster_online
         m["cluster.pairButton"] = R.string.w_cluster_pairButton
         m["cluster.pairHint"] = R.string.w_cluster_pairHint
         m["cluster.pairNode"] = R.string.w_cluster_pairNode
         m["cluster.pairNone"] = R.string.w_cluster_pairNone
+        m["cluster.refreshList"] = R.string.w_cluster_refreshList
         m["cluster.restarting"] = R.string.w_cluster_restarting
+        m["cluster.returnHere"] = R.string.w_cluster_returnHere
         m["cluster.switch"] = R.string.w_cluster_switch
         m["cluster.switchCurrent"] = R.string.w_cluster_switchCurrent
+        m["cluster.switchNas"] = R.string.w_cluster_switchNas
         m["cluster.thisNode"] = R.string.w_cluster_thisNode
         m["cluster.updateNamed"] = R.string.w_cluster_updateNamed
         m["cluster.versionShort"] = R.string.w_cluster_versionShort
@@ -417,13 +436,13 @@ internal object WebKeys {
         m["delete.title"] = R.string.w_delete_title
         m["delete.warning"] = R.string.w_delete_warning
         m["desktop.app.account"] = R.string.w_desktop_app_account
-        m["desktop.app.agent"] = R.string.w_desktop_app_agent
         m["desktop.app.appcenter"] = R.string.w_desktop_app_appcenter
         m["desktop.app.backup"] = R.string.w_desktop_app_backup
         m["desktop.app.calendar"] = R.string.w_desktop_app_calendar
         m["desktop.app.contacts"] = R.string.w_desktop_app_contacts
         m["desktop.app.docker"] = R.string.w_desktop_app_docker
         m["desktop.app.files"] = R.string.w_desktop_app_files
+        m["desktop.app.kyce"] = R.string.w_desktop_app_kyce
         m["desktop.app.logs"] = R.string.w_desktop_app_logs
         m["desktop.app.lxc"] = R.string.w_desktop_app_lxc
         m["desktop.app.monitor"] = R.string.w_desktop_app_monitor
@@ -436,7 +455,10 @@ internal object WebKeys {
         m["desktop.app.terminal"] = R.string.w_desktop_app_terminal
         m["desktop.app.users"] = R.string.w_desktop_app_users
         m["desktop.app.vms"] = R.string.w_desktop_app_vms
+        m["desktop.badge.installing"] = R.string.w_desktop_badge_installing
+        m["desktop.badge.starting"] = R.string.w_desktop_badge_starting
         m["desktop.badge.updates"] = R.string.w_desktop_badge_updates
+        m["desktop.badge.updating"] = R.string.w_desktop_badge_updating
         m["desktop.badge.vms"] = R.string.w_desktop_badge_vms
         m["desktop.badge.volumes"] = R.string.w_desktop_badge_volumes
         m["desktop.bar.load"] = R.string.w_desktop_bar_load
@@ -465,10 +487,17 @@ internal object WebKeys {
         m["desktop.ctx.wallpaper"] = R.string.w_desktop_ctx_wallpaper
         m["desktop.ctx.whoMay"] = R.string.w_desktop_ctx_whoMay
         m["desktop.ctx.widgets"] = R.string.w_desktop_ctx_widgets
+        m["desktop.direct.busy.installing"] = R.string.w_desktop_direct_busy_installing
+        m["desktop.direct.busy.starting"] = R.string.w_desktop_direct_busy_starting
+        m["desktop.direct.busy.updating"] = R.string.w_desktop_direct_busy_updating
+        m["desktop.direct.busyText"] = R.string.w_desktop_direct_busyText
         m["desktop.direct.notReached"] = R.string.w_desktop_direct_notReached
         m["desktop.direct.starting"] = R.string.w_desktop_direct_starting
         m["desktop.direct.useDirect"] = R.string.w_desktop_direct_useDirect
         m["desktop.direct.useRemote"] = R.string.w_desktop_direct_useRemote
+        m["desktop.direct.waiting"] = R.string.w_desktop_direct_waiting
+        m["desktop.direct.waitingText"] = R.string.w_desktop_direct_waitingText
+        m["desktop.dock.activeWindow"] = R.string.w_desktop_dock_activeWindow
         m["desktop.dock.border"] = R.string.w_desktop_dock_border
         m["desktop.dock.borderOff"] = R.string.w_desktop_dock_borderOff
         m["desktop.dock.borderOn"] = R.string.w_desktop_dock_borderOn
@@ -484,6 +513,7 @@ internal object WebKeys {
         m["desktop.dock.magnifyOff"] = R.string.w_desktop_dock_magnifyOff
         m["desktop.dock.magnifyStrong"] = R.string.w_desktop_dock_magnifyStrong
         m["desktop.dock.menu"] = R.string.w_desktop_dock_menu
+        m["desktop.dock.minimizedWindow"] = R.string.w_desktop_dock_minimizedWindow
         m["desktop.dock.opacity"] = R.string.w_desktop_dock_opacity
         m["desktop.dock.pin"] = R.string.w_desktop_dock_pin
         m["desktop.dock.position"] = R.string.w_desktop_dock_position
@@ -494,6 +524,8 @@ internal object WebKeys {
         m["desktop.dock.title"] = R.string.w_desktop_dock_title
         m["desktop.dock.unpin"] = R.string.w_desktop_dock_unpin
         m["desktop.dock.unpinNamed"] = R.string.w_desktop_dock_unpinNamed
+        m["desktop.dock.window"] = R.string.w_desktop_dock_window
+        m["desktop.dock.windows"] = R.string.w_desktop_dock_windows
         m["desktop.error.text"] = R.string.w_desktop_error_text
         m["desktop.error.title"] = R.string.w_desktop_error_title
         m["desktop.files.drop"] = R.string.w_desktop_files_drop
@@ -537,6 +569,11 @@ internal object WebKeys {
         m["desktop.menu.arrangeHint"] = R.string.w_desktop_menu_arrangeHint
         m["desktop.menu.arrangeHintTouch"] = R.string.w_desktop_menu_arrangeHintTouch
         m["desktop.menu.arrangeOff"] = R.string.w_desktop_menu_arrangeOff
+        m["desktop.menu.categories"] = R.string.w_desktop_menu_categories
+        m["desktop.menu.category.account"] = R.string.w_desktop_menu_category_account
+        m["desktop.menu.category.compute"] = R.string.w_desktop_menu_category_compute
+        m["desktop.menu.category.data"] = R.string.w_desktop_menu_category_data
+        m["desktop.menu.category.monitor"] = R.string.w_desktop_menu_category_monitor
         m["desktop.menu.context"] = R.string.w_desktop_menu_context
         m["desktop.menu.docker"] = R.string.w_desktop_menu_docker
         m["desktop.menu.dragHint"] = R.string.w_desktop_menu_dragHint
@@ -582,7 +619,6 @@ internal object WebKeys {
         m["desktop.side.accountsServices"] = R.string.w_desktop_side_accountsServices
         m["desktop.side.activity"] = R.string.w_desktop_side_activity
         m["desktop.side.adoptVm"] = R.string.w_desktop_side_adoptVm
-        m["desktop.side.agent"] = R.string.w_desktop_side_agent
         m["desktop.side.allSettings"] = R.string.w_desktop_side_allSettings
         m["desktop.side.api"] = R.string.w_desktop_side_api
         m["desktop.side.appearance"] = R.string.w_desktop_side_appearance
@@ -593,6 +629,9 @@ internal object WebKeys {
         m["desktop.side.catalog"] = R.string.w_desktop_side_catalog
         m["desktop.side.certificates"] = R.string.w_desktop_side_certificates
         m["desktop.side.cleanup"] = R.string.w_desktop_side_cleanup
+    }
+
+    private fun part2(m: HashMap<String, Int>) {
         m["desktop.side.cluster"] = R.string.w_desktop_side_cluster
         m["desktop.side.configuration"] = R.string.w_desktop_side_configuration
         m["desktop.side.containers"] = R.string.w_desktop_side_containers
@@ -627,9 +666,6 @@ internal object WebKeys {
         m["desktop.side.notifications"] = R.string.w_desktop_side_notifications
         m["desktop.side.overview"] = R.string.w_desktop_side_overview
         m["desktop.side.ownApp"] = R.string.w_desktop_side_ownApp
-    }
-
-    private fun part2(m: HashMap<String, Int>) {
         m["desktop.side.plugins"] = R.string.w_desktop_side_plugins
         m["desktop.side.powerButton"] = R.string.w_desktop_side_powerButton
         m["desktop.side.programs"] = R.string.w_desktop_side_programs
@@ -658,6 +694,10 @@ internal object WebKeys {
         m["desktop.sort.kind"] = R.string.w_desktop_sort_kind
         m["desktop.sort.name"] = R.string.w_desktop_sort_name
         m["desktop.sort.recent"] = R.string.w_desktop_sort_recent
+        m["desktop.status.backupFailed"] = R.string.w_desktop_status_backupFailed
+        m["desktop.status.missingUSB"] = R.string.w_desktop_status_missingUSB
+        m["desktop.status.noIssues"] = R.string.w_desktop_status_noIssues
+        m["desktop.status.waitingUSB"] = R.string.w_desktop_status_waitingUSB
         m["desktop.switcher.keys"] = R.string.w_desktop_switcher_keys
         m["desktop.switcher.title"] = R.string.w_desktop_switcher_title
         m["desktop.toast.drop"] = R.string.w_desktop_toast_drop
@@ -689,6 +729,9 @@ internal object WebKeys {
         m["desktop.widget.attention"] = R.string.w_desktop_widget_attention
         m["desktop.widget.backupRunning"] = R.string.w_desktop_widget_backupRunning
         m["desktop.widget.backups"] = R.string.w_desktop_widget_backups
+        m["desktop.widget.backupsFailed"] = R.string.w_desktop_widget_backupsFailed
+        m["desktop.widget.backupsStale"] = R.string.w_desktop_widget_backupsStale
+        m["desktop.widget.backupsUnavailable"] = R.string.w_desktop_widget_backupsUnavailable
         m["desktop.widget.camera"] = R.string.w_desktop_widget_camera
         m["desktop.widget.cameraChoice"] = R.string.w_desktop_widget_cameraChoice
         m["desktop.widget.cameraNone"] = R.string.w_desktop_widget_cameraNone
@@ -753,6 +796,21 @@ internal object WebKeys {
         m["digest.errorsNow"] = R.string.w_digest_errorsNow
         m["digest.hint"] = R.string.w_digest_hint
         m["digest.time"] = R.string.w_digest_time
+        m["disclaimer.accept"] = R.string.w_disclaimer_accept
+        m["disclaimer.askIntro"] = R.string.w_disclaimer_askIntro
+        m["disclaimer.askTitle"] = R.string.w_disclaimer_askTitle
+        m["disclaimer.continue"] = R.string.w_disclaimer_continue
+        m["disclaimer.data"] = R.string.w_disclaimer_data
+        m["disclaimer.dataTitle"] = R.string.w_disclaimer_dataTitle
+        m["disclaimer.intro"] = R.string.w_disclaimer_intro
+        m["disclaimer.liability"] = R.string.w_disclaimer_liability
+        m["disclaimer.license"] = R.string.w_disclaimer_license
+        m["disclaimer.network"] = R.string.w_disclaimer_network
+        m["disclaimer.networkTitle"] = R.string.w_disclaimer_networkTitle
+        m["disclaimer.plugins"] = R.string.w_disclaimer_plugins
+        m["disclaimer.pluginsTitle"] = R.string.w_disclaimer_pluginsTitle
+        m["disclaimer.promise"] = R.string.w_disclaimer_promise
+        m["disclaimer.promiseTitle"] = R.string.w_disclaimer_promiseTitle
         m["dnet.cleanup"] = R.string.w_dnet_cleanup
         m["dnet.cleanupHint"] = R.string.w_dnet_cleanupHint
         m["dnet.create"] = R.string.w_dnet_create
@@ -788,7 +846,8 @@ internal object WebKeys {
         m["dnsProvider.secretsNotMoved"] = R.string.w_dnsProvider_secretsNotMoved
         m["dnsProvider.title"] = R.string.w_dnsProvider_title
         m["docker.actionsFor"] = R.string.w_docker_actionsFor
-        m["docker.appIdle"] = R.string.w_docker_appIdle
+        m["docker.appIdleNext"] = R.string.w_docker_appIdleNext
+        m["docker.appIdleTitle"] = R.string.w_docker_appIdleTitle
         m["docker.appRemoveHint"] = R.string.w_docker_appRemoveHint
         m["docker.appStart"] = R.string.w_docker_appStart
         m["docker.autoUpdateHint"] = R.string.w_docker_autoUpdateHint
@@ -863,6 +922,7 @@ internal object WebKeys {
         m["docker.noCurrentData"] = R.string.w_docker_noCurrentData
         m["docker.noMatch"] = R.string.w_docker_noMatch
         m["docker.onVolume"] = R.string.w_docker_onVolume
+        m["docker.openApp"] = R.string.w_docker_openApp
         m["docker.ownContainer"] = R.string.w_docker_ownContainer
         m["docker.ownContainerHint"] = R.string.w_docker_ownContainerHint
         m["docker.pageMenu"] = R.string.w_docker_pageMenu
@@ -872,6 +932,9 @@ internal object WebKeys {
         m["docker.primaryUnavailable"] = R.string.w_docker_primaryUnavailable
         m["docker.proxyWebui"] = R.string.w_docker_proxyWebui
         m["docker.proxyWebuiLabel"] = R.string.w_docker_proxyWebuiLabel
+    }
+
+    private fun part3(m: HashMap<String, Int>) {
         m["docker.publicWebui"] = R.string.w_docker_publicWebui
         m["docker.ram"] = R.string.w_docker_ram
         m["docker.remove"] = R.string.w_docker_remove
@@ -923,9 +986,6 @@ internal object WebKeys {
         m["docker.table.colName"] = R.string.w_docker_table_colName
         m["docker.table.colState"] = R.string.w_docker_table_colState
         m["docker.table.consoleOf"] = R.string.w_docker_table_consoleOf
-    }
-
-    private fun part3(m: HashMap<String, Int>) {
         m["docker.table.containers"] = R.string.w_docker_table_containers
         m["docker.table.filterAll"] = R.string.w_docker_table_filterAll
         m["docker.table.filterRunning"] = R.string.w_docker_table_filterRunning
@@ -959,6 +1019,7 @@ internal object WebKeys {
         m["docker.tailnetWebuiLabel"] = R.string.w_docker_tailnetWebuiLabel
         m["docker.tailscaleShort"] = R.string.w_docker_tailscaleShort
         m["docker.tailscaleWebui"] = R.string.w_docker_tailscaleWebui
+        m["docker.technicalDetails"] = R.string.w_docker_technicalDetails
         m["docker.title"] = R.string.w_docker_title
         m["docker.totals"] = R.string.w_docker_totals
         m["docker.update"] = R.string.w_docker_update
@@ -1126,30 +1187,10 @@ internal object WebKeys {
         m["editor.webuiHint"] = R.string.w_editor_webuiHint
         m["editor.yamlError"] = R.string.w_editor_yamlError
         m["error.account_disabled"] = R.string.w_error_account_disabled
+        m["error.account_locked"] = R.string.w_error_account_locked
         m["error.action_gone"] = R.string.w_error_action_gone
         m["error.advisor_running"] = R.string.w_error_advisor_running
-        m["error.agent_blocked"] = R.string.w_error_agent_blocked
-        m["error.agent_busy"] = R.string.w_error_agent_busy
-        m["error.agent_cluster"] = R.string.w_error_agent_cluster
-        m["error.agent_feature_off"] = R.string.w_error_agent_feature_off
-        m["error.agent_features_changed"] = R.string.w_error_agent_features_changed
-        m["error.agent_limit"] = R.string.w_error_agent_limit
-        m["error.agent_move"] = R.string.w_error_agent_move
-        m["error.agent_moving"] = R.string.w_error_agent_moving
-        m["error.agent_no_volume"] = R.string.w_error_agent_no_volume
         m["error.agent_not_allowed"] = R.string.w_error_agent_not_allowed
-        m["error.agent_nothing_pending"] = R.string.w_error_agent_nothing_pending
-        m["error.agent_same_volume"] = R.string.w_error_agent_same_volume
-        m["error.agent_share_elsewhere"] = R.string.w_error_agent_share_elsewhere
-        m["error.agent_store"] = R.string.w_error_agent_store
-        m["error.agent_unavailable"] = R.string.w_error_agent_unavailable
-        m["error.agent_unreadable"] = R.string.w_error_agent_unreadable
-        m["error.agent_volume_full"] = R.string.w_error_agent_volume_full
-        m["error.agent_volume_missing"] = R.string.w_error_agent_volume_missing
-        m["error.agent_volume_move"] = R.string.w_error_agent_volume_move
-        m["error.agent_volume_not_empty"] = R.string.w_error_agent_volume_not_empty
-        m["error.agent_volume_required"] = R.string.w_error_agent_volume_required
-        m["error.agent_volume_unknown"] = R.string.w_error_agent_volume_unknown
         m["error.already_mounted"] = R.string.w_error_already_mounted
         m["error.api_token_not_found"] = R.string.w_error_api_token_not_found
         m["error.app_access_admin"] = R.string.w_error_app_access_admin
@@ -1158,8 +1199,11 @@ internal object WebKeys {
         m["error.app_exists"] = R.string.w_error_app_exists
         m["error.app_forbidden"] = R.string.w_error_app_forbidden
         m["error.app_limit"] = R.string.w_error_app_limit
+        m["error.app_per_account"] = R.string.w_error_app_per_account
         m["error.app_session_required"] = R.string.w_error_app_session_required
         m["error.app_unknown"] = R.string.w_error_app_unknown
+        m["error.application_backup_checking"] = R.string.w_error_application_backup_checking
+        m["error.application_backup_review"] = R.string.w_error_application_backup_review
         m["error.application_backup_running"] = R.string.w_error_application_backup_running
         m["error.apps_unavailable"] = R.string.w_error_apps_unavailable
         m["error.attachment_not_text"] = R.string.w_error_attachment_not_text
@@ -1182,16 +1226,6 @@ internal object WebKeys {
         m["error.backup_target_no_tailscale"] = R.string.w_error_backup_target_no_tailscale
         m["error.bad_request"] = R.string.w_error_bad_request
         m["error.browser_session_required"] = R.string.w_error_browser_session_required
-        m["error.buddy_address"] = R.string.w_error_buddy_address
-        m["error.buddy_code"] = R.string.w_error_buddy_code
-        m["error.buddy_data"] = R.string.w_error_buddy_data
-        m["error.buddy_full"] = R.string.w_error_buddy_full
-        m["error.buddy_job"] = R.string.w_error_buddy_job
-        m["error.buddy_off"] = R.string.w_error_buddy_off
-        m["error.buddy_pair_failed"] = R.string.w_error_buddy_pair_failed
-        m["error.buddy_paired"] = R.string.w_error_buddy_paired
-        m["error.buddy_running"] = R.string.w_error_buddy_running
-        m["error.buddy_token"] = R.string.w_error_buddy_token
         m["error.ca_unavailable"] = R.string.w_error_ca_unavailable
         m["error.calendar_busy"] = R.string.w_error_calendar_busy
         m["error.calendar_conflict"] = R.string.w_error_calendar_conflict
@@ -1201,6 +1235,9 @@ internal object WebKeys {
         m["error.calendar_invalid"] = R.string.w_error_calendar_invalid
         m["error.calendar_last"] = R.string.w_error_calendar_last
         m["error.calendar_move_series"] = R.string.w_error_calendar_move_series
+    }
+
+    private fun part4(m: HashMap<String, Int>) {
         m["error.calendar_not_found"] = R.string.w_error_calendar_not_found
         m["error.calendar_read_only"] = R.string.w_error_calendar_read_only
         m["error.calendar_too_large"] = R.string.w_error_calendar_too_large
@@ -1212,9 +1249,6 @@ internal object WebKeys {
         m["error.catalog_changed"] = R.string.w_error_catalog_changed
         m["error.catalog_off"] = R.string.w_error_catalog_off
         m["error.catalog_unknown_tool"] = R.string.w_error_catalog_unknown_tool
-        m["error.chat_busy"] = R.string.w_error_chat_busy
-        m["error.chat_full"] = R.string.w_error_chat_full
-        m["error.chat_not_found"] = R.string.w_error_chat_not_found
         m["error.cluster_backups_failed"] = R.string.w_error_cluster_backups_failed
         m["error.cluster_backups_off"] = R.string.w_error_cluster_backups_off
         m["error.cluster_feature_missing"] = R.string.w_error_cluster_feature_missing
@@ -1226,9 +1260,6 @@ internal object WebKeys {
         m["error.cluster_member"] = R.string.w_error_cluster_member
         m["error.cluster_node_self"] = R.string.w_error_cluster_node_self
         m["error.cluster_node_unknown"] = R.string.w_error_cluster_node_unknown
-    }
-
-    private fun part4(m: HashMap<String, Int>) {
         m["error.cluster_none"] = R.string.w_error_cluster_none
         m["error.cluster_not_permitted"] = R.string.w_error_cluster_not_permitted
         m["error.cluster_restarting"] = R.string.w_error_cluster_restarting
@@ -1264,6 +1295,7 @@ internal object WebKeys {
         m["error.device_not_found"] = R.string.w_error_device_not_found
         m["error.device_unavailable"] = R.string.w_error_device_unavailable
         m["error.direct_unreachable"] = R.string.w_error_direct_unreachable
+        m["error.disclaimer_changed"] = R.string.w_error_disclaimer_changed
         m["error.disk_not_found"] = R.string.w_error_disk_not_found
         m["error.disk_test_not_found"] = R.string.w_error_disk_test_not_found
         m["error.disk_test_running"] = R.string.w_error_disk_test_running
@@ -1275,8 +1307,6 @@ internal object WebKeys {
         m["error.docker_not_found"] = R.string.w_error_docker_not_found
         m["error.docker_not_running"] = R.string.w_error_docker_not_running
         m["error.docker_remove_needs_engine"] = R.string.w_error_docker_remove_needs_engine
-        m["error.docs_off"] = R.string.w_error_docs_off
-        m["error.docs_running"] = R.string.w_error_docs_running
         m["error.download_blocked"] = R.string.w_error_download_blocked
         m["error.download_failed"] = R.string.w_error_download_failed
         m["error.download_hash_mismatch"] = R.string.w_error_download_hash_mismatch
@@ -1312,8 +1342,6 @@ internal object WebKeys {
         m["error.firewall_switch_manual"] = R.string.w_error_firewall_switch_manual
         m["error.folder_unreadable"] = R.string.w_error_folder_unreadable
         m["error.forbidden"] = R.string.w_error_forbidden
-        m["error.guard_action"] = R.string.w_error_guard_action
-        m["error.guard_restore"] = R.string.w_error_guard_restore
         m["error.ha_changed"] = R.string.w_error_ha_changed
         m["error.ha_connection_missing"] = R.string.w_error_ha_connection_missing
         m["error.ha_not_allowed"] = R.string.w_error_ha_not_allowed
@@ -1354,8 +1382,6 @@ internal object WebKeys {
         m["error.invalid"] = R.string.w_error_invalid
         m["error.invalid_access"] = R.string.w_error_invalid_access
         m["error.invalid_address"] = R.string.w_error_invalid_address
-        m["error.invalid_agent_features"] = R.string.w_error_invalid_agent_features
-        m["error.invalid_agent_settings"] = R.string.w_error_invalid_agent_settings
         m["error.invalid_api_token"] = R.string.w_error_invalid_api_token
         m["error.invalid_app"] = R.string.w_error_invalid_app
         m["error.invalid_app_icon"] = R.string.w_error_invalid_app_icon
@@ -1366,7 +1392,6 @@ internal object WebKeys {
         m["error.invalid_backup_job"] = R.string.w_error_invalid_backup_job
         m["error.invalid_backup_settings"] = R.string.w_error_invalid_backup_settings
         m["error.invalid_backup_target"] = R.string.w_error_invalid_backup_target
-        m["error.invalid_buddy"] = R.string.w_error_invalid_buddy
         m["error.invalid_certificate"] = R.string.w_error_invalid_certificate
         m["error.invalid_checksum"] = R.string.w_error_invalid_checksum
         m["error.invalid_code"] = R.string.w_error_invalid_code
@@ -1398,6 +1423,8 @@ internal object WebKeys {
         m["error.invalid_key"] = R.string.w_error_invalid_key
         m["error.invalid_key_name"] = R.string.w_error_invalid_key_name
         m["error.invalid_key_network"] = R.string.w_error_invalid_key_network
+        m["error.invalid_kyce_models"] = R.string.w_error_invalid_kyce_models
+        m["error.invalid_kyce_rights"] = R.string.w_error_invalid_kyce_rights
         m["error.invalid_lan_network"] = R.string.w_error_invalid_lan_network
         m["error.invalid_letsencrypt"] = R.string.w_error_invalid_letsencrypt
         m["error.invalid_level"] = R.string.w_error_invalid_level
@@ -1405,7 +1432,6 @@ internal object WebKeys {
         m["error.invalid_lxc"] = R.string.w_error_invalid_lxc
         m["error.invalid_lxc_display_name"] = R.string.w_error_invalid_lxc_display_name
         m["error.invalid_lxc_name"] = R.string.w_error_invalid_lxc_name
-        m["error.invalid_memory"] = R.string.w_error_invalid_memory
         m["error.invalid_message"] = R.string.w_error_invalid_message
         m["error.invalid_model"] = R.string.w_error_invalid_model
         m["error.invalid_name"] = R.string.w_error_invalid_name
@@ -1419,7 +1445,6 @@ internal object WebKeys {
         m["error.invalid_power_schedule"] = R.string.w_error_invalid_power_schedule
         m["error.invalid_prefs"] = R.string.w_error_invalid_prefs
         m["error.invalid_profile"] = R.string.w_error_invalid_profile
-        m["error.invalid_project"] = R.string.w_error_invalid_project
         m["error.invalid_push_subscription"] = R.string.w_error_invalid_push_subscription
         m["error.invalid_query"] = R.string.w_error_invalid_query
         m["error.invalid_receipt"] = R.string.w_error_invalid_receipt
@@ -1428,12 +1453,10 @@ internal object WebKeys {
         m["error.invalid_response"] = R.string.w_error_invalid_response
         m["error.invalid_role"] = R.string.w_error_invalid_role
         m["error.invalid_scenario"] = R.string.w_error_invalid_scenario
-        m["error.invalid_schedule"] = R.string.w_error_invalid_schedule
         m["error.invalid_scope"] = R.string.w_error_invalid_scope
         m["error.invalid_server"] = R.string.w_error_invalid_server
         m["error.invalid_settings"] = R.string.w_error_invalid_settings
         m["error.invalid_share_name"] = R.string.w_error_invalid_share_name
-        m["error.invalid_skill"] = R.string.w_error_invalid_skill
         m["error.invalid_source_url"] = R.string.w_error_invalid_source_url
         m["error.invalid_speech_settings"] = R.string.w_error_invalid_speech_settings
         m["error.invalid_ssh_key"] = R.string.w_error_invalid_ssh_key
@@ -1461,6 +1484,25 @@ internal object WebKeys {
         m["error.job_not_found"] = R.string.w_error_job_not_found
         m["error.key_in_use"] = R.string.w_error_key_in_use
         m["error.key_not_found"] = R.string.w_error_key_not_found
+        m["error.kyce_action"] = R.string.w_error_kyce_action
+        m["error.kyce_admin_stop"] = R.string.w_error_kyce_admin_stop
+        m["error.kyce_busy"] = R.string.w_error_kyce_busy
+        m["error.kyce_confirm"] = R.string.w_error_kyce_confirm
+        m["error.kyce_denied"] = R.string.w_error_kyce_denied
+        m["error.kyce_disk"] = R.string.w_error_kyce_disk
+        m["error.kyce_memory"] = R.string.w_error_kyce_memory
+        m["error.kyce_model_down"] = R.string.w_error_kyce_model_down
+        m["error.kyce_no_docker"] = R.string.w_error_kyce_no_docker
+        m["error.kyce_no_instance"] = R.string.w_error_kyce_no_instance
+        m["error.kyce_no_proxy"] = R.string.w_error_kyce_no_proxy
+        m["error.kyce_not_ready"] = R.string.w_error_kyce_not_ready
+        m["error.kyce_offline"] = R.string.w_error_kyce_offline
+        m["error.kyce_storage_unavailable"] = R.string.w_error_kyce_storage_unavailable
+        m["error.kyce_trash_changed"] = R.string.w_error_kyce_trash_changed
+        m["error.kyce_trash_gone"] = R.string.w_error_kyce_trash_gone
+        m["error.kyce_unavailable"] = R.string.w_error_kyce_unavailable
+        m["error.kyce_unknown"] = R.string.w_error_kyce_unknown
+        m["error.kyce_volume_unmounted"] = R.string.w_error_kyce_volume_unmounted
         m["error.lan_exists"] = R.string.w_error_lan_exists
         m["error.lan_in_use"] = R.string.w_error_lan_in_use
         m["error.last_active_owner"] = R.string.w_error_last_active_owner
@@ -1496,6 +1538,9 @@ internal object WebKeys {
         m["error.memory_policy_failed"] = R.string.w_error_memory_policy_failed
         m["error.model_tool_parse"] = R.string.w_error_model_tool_parse
         m["error.morning_exists"] = R.string.w_error_morning_exists
+    }
+
+    private fun part5(m: HashMap<String, Int>) {
         m["error.move_failed"] = R.string.w_error_move_failed
         m["error.nas_connected"] = R.string.w_error_nas_connected
         m["error.nas_unreachable"] = R.string.w_error_nas_unreachable
@@ -1518,6 +1563,17 @@ internal object WebKeys {
         m["error.no_previous_logs"] = R.string.w_error_no_previous_logs
         m["error.no_space"] = R.string.w_error_no_space
         m["error.no_volume"] = R.string.w_error_no_volume
+        m["error.nod_busy"] = R.string.w_error_nod_busy
+        m["error.nod_disk"] = R.string.w_error_nod_disk
+        m["error.nod_exists"] = R.string.w_error_nod_exists
+        m["error.nod_mcp_off"] = R.string.w_error_nod_mcp_off
+        m["error.nod_memory"] = R.string.w_error_nod_memory
+        m["error.nod_model"] = R.string.w_error_nod_model
+        m["error.nod_no_docker"] = R.string.w_error_nod_no_docker
+        m["error.nod_no_proxy"] = R.string.w_error_nod_no_proxy
+        m["error.nod_not_ready"] = R.string.w_error_nod_not_ready
+        m["error.nod_unavailable"] = R.string.w_error_nod_unavailable
+        m["error.nod_unknown"] = R.string.w_error_nod_unknown
         m["error.not_a_backup"] = R.string.w_error_not_a_backup
         m["error.not_available"] = R.string.w_error_not_available
         m["error.not_confirmed"] = R.string.w_error_not_confirmed
@@ -1529,9 +1585,6 @@ internal object WebKeys {
         m["error.note_changed"] = R.string.w_error_note_changed
         m["error.note_invalid"] = R.string.w_error_note_invalid
         m["error.notify_test_failed"] = R.string.w_error_notify_test_failed
-    }
-
-    private fun part5(m: HashMap<String, Int>) {
         m["error.nvr_access_admin"] = R.string.w_error_nvr_access_admin
         m["error.nvr_camera_exists"] = R.string.w_error_nvr_camera_exists
         m["error.nvr_camera_limit"] = R.string.w_error_nvr_camera_limit
@@ -1568,12 +1621,13 @@ internal object WebKeys {
         m["error.nvr_volume_sleeps"] = R.string.w_error_nvr_volume_sleeps
         m["error.ollama_failed"] = R.string.w_error_ollama_failed
         m["error.operation_failed"] = R.string.w_error_operation_failed
+        m["error.organize_changed"] = R.string.w_error_organize_changed
+        m["error.organize_failed"] = R.string.w_error_organize_failed
+        m["error.origin_refused"] = R.string.w_error_origin_refused
+        m["error.owner_only"] = R.string.w_error_owner_only
         m["error.pairing_code"] = R.string.w_error_pairing_code
         m["error.pairing_limit"] = R.string.w_error_pairing_limit
         m["error.pairing_state"] = R.string.w_error_pairing_state
-        m["error.paper_failed"] = R.string.w_error_paper_failed
-        m["error.paper_off"] = R.string.w_error_paper_off
-        m["error.paper_running"] = R.string.w_error_paper_running
         m["error.passkey_address"] = R.string.w_error_passkey_address
         m["error.passkey_exists"] = R.string.w_error_passkey_exists
         m["error.passkey_expired"] = R.string.w_error_passkey_expired
@@ -1583,8 +1637,20 @@ internal object WebKeys {
         m["error.password_too_long"] = R.string.w_error_password_too_long
         m["error.password_too_short"] = R.string.w_error_password_too_short
         m["error.pdf"] = R.string.w_error_pdf
+        m["error.personal_backup_busy"] = R.string.w_error_personal_backup_busy
+        m["error.personal_backup_changed"] = R.string.w_error_personal_backup_changed
+        m["error.personal_backup_invalid"] = R.string.w_error_personal_backup_invalid
+        m["error.personal_backup_unavailable"] = R.string.w_error_personal_backup_unavailable
+        m["error.personal_model_metadata_unavailable"] = R.string.w_error_personal_model_metadata_unavailable
+        m["error.personal_model_not_ready"] = R.string.w_error_personal_model_not_ready
+        m["error.personal_model_test_busy"] = R.string.w_error_personal_model_test_busy
+        m["error.personal_model_tools_unavailable"] = R.string.w_error_personal_model_tools_unavailable
         m["error.photos_too_many"] = R.string.w_error_photos_too_many
         m["error.photos_unavailable"] = R.string.w_error_photos_unavailable
+        m["error.pimshare_invalid"] = R.string.w_error_pimshare_invalid
+        m["error.pimshare_not_found"] = R.string.w_error_pimshare_not_found
+        m["error.pimshare_owner_only"] = R.string.w_error_pimshare_owner_only
+        m["error.pimshare_read_only"] = R.string.w_error_pimshare_read_only
         m["error.plugin_busy"] = R.string.w_error_plugin_busy
         m["error.plugin_conflict"] = R.string.w_error_plugin_conflict
         m["error.plugin_download_failed"] = R.string.w_error_plugin_download_failed
@@ -1643,12 +1709,10 @@ internal object WebKeys {
         m["error.setup_not_local"] = R.string.w_error_setup_not_local
         m["error.share_changed"] = R.string.w_error_share_changed
         m["error.share_exists"] = R.string.w_error_share_exists
-        m["error.share_guard_locked"] = R.string.w_error_share_guard_locked
         m["error.share_in_use"] = R.string.w_error_share_in_use
         m["error.share_not_found"] = R.string.w_error_share_not_found
         m["error.share_path_unsafe"] = R.string.w_error_share_path_unsafe
         m["error.share_purge_running"] = R.string.w_error_share_purge_running
-        m["error.skill_exists"] = R.string.w_error_skill_exists
         m["error.smart_history_unavailable"] = R.string.w_error_smart_history_unavailable
         m["error.snapshot_locked"] = R.string.w_error_snapshot_locked
         m["error.snapshot_path_not_found"] = R.string.w_error_snapshot_path_not_found
@@ -1658,11 +1722,19 @@ internal object WebKeys {
         m["error.source_not_found"] = R.string.w_error_source_not_found
         m["error.source_unreachable"] = R.string.w_error_source_unreachable
         m["error.speech_active"] = R.string.w_error_speech_active
+        m["error.speech_apply"] = R.string.w_error_speech_apply
         m["error.speech_busy"] = R.string.w_error_speech_busy
+        m["error.speech_device"] = R.string.w_error_speech_device
         m["error.speech_failed"] = R.string.w_error_speech_failed
+        m["error.speech_migrating"] = R.string.w_error_speech_migrating
+        m["error.speech_no_app"] = R.string.w_error_speech_no_app
+        m["error.speech_no_migrate"] = R.string.w_error_speech_no_migrate
+        m["error.speech_not_app"] = R.string.w_error_speech_not_app
         m["error.speech_not_running"] = R.string.w_error_speech_not_running
         m["error.speech_not_there"] = R.string.w_error_speech_not_there
+        m["error.speech_timeout"] = R.string.w_error_speech_timeout
         m["error.speech_volume"] = R.string.w_error_speech_volume
+        m["error.speech_volume_locked"] = R.string.w_error_speech_volume_locked
         m["error.ssh_key_exists"] = R.string.w_error_ssh_key_exists
         m["error.ssh_key_not_found"] = R.string.w_error_ssh_key_not_found
         m["error.ssh_network_excludes_you"] = R.string.w_error_ssh_network_excludes_you
@@ -1684,14 +1756,15 @@ internal object WebKeys {
         m["error.terminal_off"] = R.string.w_error_terminal_off
         m["error.text_conflict"] = R.string.w_error_text_conflict
         m["error.thumb_unsupported"] = R.string.w_error_thumb_unsupported
+        m["error.token_mcp_only"] = R.string.w_error_token_mcp_only
         m["error.too_few_disks"] = R.string.w_error_too_few_disks
         m["error.too_large"] = R.string.w_error_too_large
         m["error.too_many"] = R.string.w_error_too_many
         m["error.too_many_backup_sources"] = R.string.w_error_too_many_backup_sources
         m["error.too_many_keys"] = R.string.w_error_too_many_keys
         m["error.too_many_passkeys"] = R.string.w_error_too_many_passkeys
-        m["error.too_many_projects"] = R.string.w_error_too_many_projects
         m["error.too_many_push_devices"] = R.string.w_error_too_many_push_devices
+        m["error.too_many_requests"] = R.string.w_error_too_many_requests
         m["error.too_many_sources"] = R.string.w_error_too_many_sources
         m["error.too_many_ssh_keys"] = R.string.w_error_too_many_ssh_keys
         m["error.trash_too_many"] = R.string.w_error_trash_too_many
@@ -1768,6 +1841,9 @@ internal object WebKeys {
         m["error.volume_has_docker"] = R.string.w_error_volume_has_docker
         m["error.volume_has_lxc"] = R.string.w_error_volume_has_lxc
         m["error.volume_has_maintenance"] = R.string.w_error_volume_has_maintenance
+    }
+
+    private fun part6(m: HashMap<String, Int>) {
         m["error.volume_has_monitoring"] = R.string.w_error_volume_has_monitoring
         m["error.volume_has_plugins"] = R.string.w_error_volume_has_plugins
         m["error.volume_has_recovery"] = R.string.w_error_volume_has_recovery
@@ -1793,9 +1869,13 @@ internal object WebKeys {
         m["error.webapp_unknown"] = R.string.w_error_webapp_unknown
         m["error.webapps_unavailable"] = R.string.w_error_webapps_unavailable
         m["error.whatif_unavailable"] = R.string.w_error_whatif_unavailable
+        m["error.wireguard_admin_only"] = R.string.w_error_wireguard_admin_only
         m["error.wireguard_failed"] = R.string.w_error_wireguard_failed
+        m["error.wireguard_key_used"] = R.string.w_error_wireguard_key_used
         m["error.wireguard_name_used"] = R.string.w_error_wireguard_name_used
+        m["error.wireguard_no_endpoint"] = R.string.w_error_wireguard_no_endpoint
         m["error.wireguard_not_found"] = R.string.w_error_wireguard_not_found
+        m["error.wireguard_off"] = R.string.w_error_wireguard_off
         m["error.wireguard_too_many"] = R.string.w_error_wireguard_too_many
         m["error.wrong_password"] = R.string.w_error_wrong_password
         m["fans.celsius"] = R.string.w_fans_celsius
@@ -1812,6 +1892,11 @@ internal object WebKeys {
         m["fans.safety"] = R.string.w_fans_safety
         m["fans.sensor"] = R.string.w_fans_sensor
         m["fans.title"] = R.string.w_fans_title
+        m["folderPicker.empty"] = R.string.w_folderPicker_empty
+        m["folderPicker.none"] = R.string.w_folderPicker_none
+        m["folderPicker.read"] = R.string.w_folderPicker_read
+        m["folderPicker.this"] = R.string.w_folderPicker_this
+        m["folderPicker.write"] = R.string.w_folderPicker_write
         m["ha.conn.first"] = R.string.w_ha_conn_first
         m["hardware.alsoIn"] = R.string.w_hardware_alsoIn
         m["hardware.assigned"] = R.string.w_hardware_assigned
@@ -1832,9 +1917,6 @@ internal object WebKeys {
         m["hardware.intro"] = R.string.w_hardware_intro
         m["hardware.kind.gpu"] = R.string.w_hardware_kind_gpu
         m["hardware.kind.igpu"] = R.string.w_hardware_kind_igpu
-    }
-
-    private fun part6(m: HashMap<String, Int>) {
         m["hardware.kind.npu"] = R.string.w_hardware_kind_npu
         m["hardware.noDriver"] = R.string.w_hardware_noDriver
         m["hardware.noGroup"] = R.string.w_hardware_noGroup
@@ -1943,6 +2025,29 @@ internal object WebKeys {
         m["lan.subnet"] = R.string.w_lan_subnet
         m["lan.title"] = R.string.w_lan_title
         m["lang.label"] = R.string.w_lang_label
+        m["live.close"] = R.string.w_live_close
+        m["live.cpu"] = R.string.w_live_cpu
+        m["live.failed"] = R.string.w_live_failed
+        m["live.free"] = R.string.w_live_free
+        m["live.gpu"] = R.string.w_live_gpu
+        m["live.gpuMemory"] = R.string.w_live_gpuMemory
+        m["live.hint"] = R.string.w_live_hint
+        m["live.kind.docker"] = R.string.w_live_kind_docker
+        m["live.kind.lxc"] = R.string.w_live_kind_lxc
+        m["live.kind.system"] = R.string.w_live_kind_system
+        m["live.kind.vm"] = R.string.w_live_kind_vm
+        m["live.loading"] = R.string.w_live_loading
+        m["live.memory"] = R.string.w_live_memory
+        m["live.network"] = R.string.w_live_network
+        m["live.noVolume"] = R.string.w_live_noVolume
+        m["live.open"] = R.string.w_live_open
+        m["live.rate"] = R.string.w_live_rate
+        m["live.rates"] = R.string.w_live_rates
+        m["live.sortBy"] = R.string.w_live_sortBy
+        m["live.storage"] = R.string.w_live_storage
+        m["live.system"] = R.string.w_live_system
+        m["live.threads"] = R.string.w_live_threads
+        m["live.title"] = R.string.w_live_title
         m["lxc.autostart"] = R.string.w_lxc_autostart
         m["lxc.console"] = R.string.w_lxc_console
         m["lxc.cpus"] = R.string.w_lxc_cpus
@@ -2039,6 +2144,9 @@ internal object WebKeys {
         m["lxc.state.creating"] = R.string.w_lxc_state_creating
         m["lxc.state.failed"] = R.string.w_lxc_state_failed
         m["lxc.state.running"] = R.string.w_lxc_state_running
+    }
+
+    private fun part7(m: HashMap<String, Int>) {
         m["lxc.state.stopped"] = R.string.w_lxc_state_stopped
         m["lxc.statusBar"] = R.string.w_lxc_statusBar
         m["lxc.stop"] = R.string.w_lxc_stop
@@ -2113,16 +2221,6 @@ internal object WebKeys {
         m["menubar.account.twoFactorOff"] = R.string.w_menubar_account_twoFactorOff
         m["menubar.account.twoFactorOn"] = R.string.w_menubar_account_twoFactorOn
         m["menubar.account.webdav"] = R.string.w_menubar_account_webdav
-        m["menubar.agent.inProject"] = R.string.w_menubar_agent_inProject
-        m["menubar.agent.inbox"] = R.string.w_menubar_agent_inbox
-        m["menubar.agent.know"] = R.string.w_menubar_agent_know
-        m["menubar.agent.knowledge"] = R.string.w_menubar_agent_knowledge
-        m["menubar.agent.model"] = R.string.w_menubar_agent_model
-        m["menubar.agent.newChat"] = R.string.w_menubar_agent_newChat
-        m["menubar.agent.notes"] = R.string.w_menubar_agent_notes
-        m["menubar.agent.planned"] = R.string.w_menubar_agent_planned
-        m["menubar.agent.project"] = R.string.w_menubar_agent_project
-        m["menubar.agent.settings"] = R.string.w_menubar_agent_settings
         m["menubar.appcenter.all"] = R.string.w_menubar_appcenter_all
         m["menubar.appcenter.categories"] = R.string.w_menubar_appcenter_categories
         m["menubar.appcenter.fromLink"] = R.string.w_menubar_appcenter_fromLink
@@ -2135,9 +2233,6 @@ internal object WebKeys {
         m["menubar.backup.now"] = R.string.w_menubar_backup_now
         m["menubar.backup.restore"] = R.string.w_menubar_backup_restore
         m["menubar.backup.stick"] = R.string.w_menubar_backup_stick
-    }
-
-    private fun part7(m: HashMap<String, Int>) {
         m["menubar.backup.stickNow"] = R.string.w_menubar_backup_stickNow
         m["menubar.desktop"] = R.string.w_menubar_desktop
         m["menubar.docker.checkUpdates"] = R.string.w_menubar_docker_checkUpdates
@@ -2206,7 +2301,6 @@ internal object WebKeys {
         m["menubar.lxc.snapshot"] = R.string.w_menubar_lxc_snapshot
         m["menubar.lxc.stop"] = R.string.w_menubar_lxc_stop
         m["menubar.menu.account"] = R.string.w_menubar_menu_account
-        m["menubar.menu.agent"] = R.string.w_menubar_menu_agent
         m["menubar.menu.app"] = R.string.w_menubar_menu_app
         m["menubar.menu.container"] = R.string.w_menubar_menu_container
         m["menubar.menu.edit"] = R.string.w_menubar_menu_edit
@@ -2353,6 +2447,9 @@ internal object WebKeys {
         m["network.ipv4"] = R.string.w_network_ipv4
         m["network.ipv6"] = R.string.w_network_ipv6
         m["network.mac"] = R.string.w_network_mac
+    }
+
+    private fun part8(m: HashMap<String, Int>) {
         m["network.mbit"] = R.string.w_network_mbit
         m["netx.actions"] = R.string.w_netx_actions
         m["netx.actionsFor"] = R.string.w_netx_actionsFor
@@ -2438,9 +2535,6 @@ internal object WebKeys {
         m["netx.purpose"] = R.string.w_netx_purpose
         m["netx.purpose.apps"] = R.string.w_netx_purpose_apps
         m["netx.purpose.custom"] = R.string.w_netx_purpose_custom
-    }
-
-    private fun part8(m: HashMap<String, Int>) {
         m["netx.purpose.management"] = R.string.w_netx_purpose_management
         m["netx.purpose.storage"] = R.string.w_netx_purpose_storage
         m["netx.remoteInstall"] = R.string.w_netx_remoteInstall
@@ -2480,8 +2574,13 @@ internal object WebKeys {
         m["netx.vlans.title"] = R.string.w_netx_vlans_title
         m["netx.vlans.use"] = R.string.w_netx_vlans_use
         m["netx.warning"] = R.string.w_netx_warning
+        m["nodpage.failed.title"] = R.string.w_nodpage_failed_title
+        m["nodpage.locked.title"] = R.string.w_nodpage_locked_title
+        m["nord.apps.catalog"] = R.string.w_nord_apps_catalog
+        m["nord.apps.noContainers"] = R.string.w_nord_apps_noContainers
+        m["nord.notices.unread"] = R.string.w_nord_notices_unread
+        m["nord.notices.yesterday"] = R.string.w_nord_notices_yesterday
         m["notify.askAgent"] = R.string.w_notify_askAgent
-        m["notify.askAgentMessage"] = R.string.w_notify_askAgentMessage
         m["notify.botToken"] = R.string.w_notify_botToken
         m["notify.channels"] = R.string.w_notify_channels
         m["notify.chatId"] = R.string.w_notify_chatId
@@ -2651,6 +2750,9 @@ internal object WebKeys {
         m["nvr.detect.title"] = R.string.w_nvr_detect_title
         m["nvr.detect.vehicles"] = R.string.w_nvr_detect_vehicles
         m["nvr.detector.active"] = R.string.w_nvr_detector_active
+    }
+
+    private fun part9(m: HashMap<String, Int>) {
         m["nvr.detector.auto"] = R.string.w_nvr_detector_auto
         m["nvr.detector.coralPlugin"] = R.string.w_nvr_detector_coralPlugin
         m["nvr.detector.coralPluginHint"] = R.string.w_nvr_detector_coralPluginHint
@@ -2741,15 +2843,15 @@ internal object WebKeys {
         m["nvr.events.allCameras"] = R.string.w_nvr_events_allCameras
         m["nvr.events.allKinds"] = R.string.w_nvr_events_allKinds
         m["nvr.events.allSeen"] = R.string.w_nvr_events_allSeen
-    }
-
-    private fun part9(m: HashMap<String, Int>) {
         m["nvr.events.autoplayMuted"] = R.string.w_nvr_events_autoplayMuted
+        m["nvr.events.captureTime"] = R.string.w_nvr_events_captureTime
         m["nvr.events.clipSave"] = R.string.w_nvr_events_clipSave
+        m["nvr.events.clipTimeline"] = R.string.w_nvr_events_clipTimeline
         m["nvr.events.deleteKeptText"] = R.string.w_nvr_events_deleteKeptText
         m["nvr.events.deleteKeptTitle"] = R.string.w_nvr_events_deleteKeptTitle
         m["nvr.events.deleteText"] = R.string.w_nvr_events_deleteText
         m["nvr.events.deleteTitle"] = R.string.w_nvr_events_deleteTitle
+        m["nvr.events.detected"] = R.string.w_nvr_events_detected
         m["nvr.events.fromRecording"] = R.string.w_nvr_events_fromRecording
         m["nvr.events.inRecordings"] = R.string.w_nvr_events_inRecordings
         m["nvr.events.keep"] = R.string.w_nvr_events_keep
@@ -2786,6 +2888,7 @@ internal object WebKeys {
         m["nvr.events.unkeepTitle"] = R.string.w_nvr_events_unkeepTitle
         m["nvr.events.unkeepVideo"] = R.string.w_nvr_events_unkeepVideo
         m["nvr.events.unseen"] = R.string.w_nvr_events_unseen
+        m["nvr.events.vehicleDetected"] = R.string.w_nvr_events_vehicleDetected
         m["nvr.events.view"] = R.string.w_nvr_events_view
         m["nvr.events.viewGrid"] = R.string.w_nvr_events_viewGrid
         m["nvr.events.viewList"] = R.string.w_nvr_events_viewList
@@ -2906,6 +3009,7 @@ internal object WebKeys {
         m["nvr.live.noneTitle"] = R.string.w_nvr_live_noneTitle
         m["nvr.live.noneUser"] = R.string.w_nvr_live_noneUser
         m["nvr.live.onlyRecordings"] = R.string.w_nvr_live_onlyRecordings
+        m["nvr.live.picture"] = R.string.w_nvr_live_picture
         m["nvr.live.recording"] = R.string.w_nvr_live_recording
         m["nvr.live.solo"] = R.string.w_nvr_live_solo
         m["nvr.live.soloOff"] = R.string.w_nvr_live_soloOff
@@ -2949,6 +3053,9 @@ internal object WebKeys {
         m["nvr.notify.kind.offline"] = R.string.w_nvr_notify_kind_offline
         m["nvr.notify.kind.persons"] = R.string.w_nvr_notify_kind_persons
         m["nvr.notify.kind.plate"] = R.string.w_nvr_notify_kind_plate
+    }
+
+    private fun part10(m: HashMap<String, Int>) {
         m["nvr.notify.kind.vehicles"] = R.string.w_nvr_notify_kind_vehicles
         m["nvr.notify.kinds"] = R.string.w_nvr_notify_kinds
         m["nvr.notify.kindsHint"] = R.string.w_nvr_notify_kindsHint
@@ -3044,9 +3151,6 @@ internal object WebKeys {
         m["nvr.plates.title"] = R.string.w_nvr_plates_title
         m["nvr.plates.tooMany"] = R.string.w_nvr_plates_tooMany
         m["nvr.plates.unused"] = R.string.w_nvr_plates_unused
-    }
-
-    private fun part10(m: HashMap<String, Int>) {
         m["nvr.privacy.dismiss"] = R.string.w_nvr_privacy_dismiss
         m["nvr.privacy.failed"] = R.string.w_nvr_privacy_failed
         m["nvr.privacy.read"] = R.string.w_nvr_privacy_read
@@ -3252,6 +3356,9 @@ internal object WebKeys {
         m["nvr.state.noVolume"] = R.string.w_nvr_state_noVolume
         m["nvr.state.noVolumeHint"] = R.string.w_nvr_state_noVolumeHint
         m["nvr.state.pulling"] = R.string.w_nvr_state_pulling
+    }
+
+    private fun part11(m: HashMap<String, Int>) {
         m["nvr.state.pullingProgress"] = R.string.w_nvr_state_pullingProgress
         m["nvr.state.pullingStart"] = R.string.w_nvr_state_pullingStart
         m["nvr.state.starting"] = R.string.w_nvr_state_starting
@@ -3347,9 +3454,6 @@ internal object WebKeys {
         m["ops.choose"] = R.string.w_ops_choose
         m["ops.clone"] = R.string.w_ops_clone
         m["ops.cloneHint"] = R.string.w_ops_cloneHint
-    }
-
-    private fun part11(m: HashMap<String, Int>) {
         m["ops.cloneRecovery"] = R.string.w_ops_cloneRecovery
         m["ops.cpu"] = R.string.w_ops_cpu
         m["ops.daily"] = R.string.w_ops_daily
@@ -3555,6 +3659,9 @@ internal object WebKeys {
         m["phone.edit.back"] = R.string.w_phone_edit_back
         m["phone.edit.bar"] = R.string.w_phone_edit_bar
         m["phone.edit.done"] = R.string.w_phone_edit_done
+    }
+
+    private fun part12(m: HashMap<String, Int>) {
         m["phone.edit.fromDock"] = R.string.w_phone_edit_fromDock
         m["phone.edit.hint"] = R.string.w_phone_edit_hint
         m["phone.edit.newPage"] = R.string.w_phone_edit_newPage
@@ -3568,22 +3675,42 @@ internal object WebKeys {
         m["phone.folder.new"] = R.string.w_phone_folder_new
         m["phone.folder.rename"] = R.string.w_phone_folder_rename
         m["phone.folder.takeOut"] = R.string.w_phone_folder_takeOut
+        m["phone.nord.add"] = R.string.w_phone_nord_add
+        m["phone.nord.chooseApp"] = R.string.w_phone_nord_chooseApp
+        m["phone.nord.customize"] = R.string.w_phone_nord_customize
+        m["phone.nord.dock"] = R.string.w_phone_nord_dock
+        m["phone.nord.dockPages"] = R.string.w_phone_nord_dockPages
+        m["phone.nord.earlier"] = R.string.w_phone_nord_earlier
+        m["phone.nord.glance"] = R.string.w_phone_nord_glance
+        m["phone.nord.home"] = R.string.w_phone_nord_home
+        m["phone.nord.later"] = R.string.w_phone_nord_later
+        m["phone.nord.noFavorites"] = R.string.w_phone_nord_noFavorites
+        m["phone.nord.noNotices"] = R.string.w_phone_nord_noNotices
+        m["phone.nord.remove"] = R.string.w_phone_nord_remove
+        m["phone.nord.showDock"] = R.string.w_phone_nord_showDock
+        m["phone.nord.size"] = R.string.w_phone_nord_size
+        m["phone.nord.system"] = R.string.w_phone_nord_system
         m["phone.notices.allRead"] = R.string.w_phone_notices_allRead
-        m["phone.notices.dark"] = R.string.w_phone_notices_dark
-        m["phone.notices.live"] = R.string.w_phone_notices_live
         m["phone.notices.new"] = R.string.w_phone_notices_new
-        m["phone.notices.quick"] = R.string.w_phone_notices_quick
         m["phone.notices.read"] = R.string.w_phone_notices_read
-        m["phone.notices.readOne"] = R.string.w_phone_notices_readOne
-        m["phone.notices.swipeHint"] = R.string.w_phone_notices_swipeHint
         m["phone.page"] = R.string.w_phone_page
         m["phone.pages"] = R.string.w_phone_pages
-        m["phone.search.settings"] = R.string.w_phone_search_settings
-        m["phone.settings.dock"] = R.string.w_phone_settings_dock
+        m["phone.settings.bottom"] = R.string.w_phone_settings_bottom
+        m["phone.tabs.apps"] = R.string.w_phone_tabs_apps
+        m["phone.tabs.label"] = R.string.w_phone_tabs_label
         m["phone.widgets.add"] = R.string.w_phone_widgets_add
         m["phone.widgets.addTitle"] = R.string.w_phone_widgets_addTitle
         m["phone.widgets.remove"] = R.string.w_phone_widgets_remove
         m["phone.widgets.resize"] = R.string.w_phone_widgets_resize
+        m["phoneapps.filter.label"] = R.string.w_phoneapps_filter_label
+        m["phoneapps.none"] = R.string.w_phoneapps_none
+        m["phoneapps.search"] = R.string.w_phoneapps_search
+        m["phoneapps.status.containers"] = R.string.w_phoneapps_status_containers
+        m["phoneapps.status.storage"] = R.string.w_phoneapps_status_storage
+        m["phoneapps.vm.busy"] = R.string.w_phoneapps_vm_busy
+        m["phoneapps.vm.ioError"] = R.string.w_phoneapps_vm_ioError
+        m["phoneapps.vm.jobFailed"] = R.string.w_phoneapps_vm_jobFailed
+        m["phoneapps.vm.unavailable"] = R.string.w_phoneapps_vm_unavailable
         m["plugins.choice.buildHint"] = R.string.w_plugins_choice_buildHint
         m["plugins.choice.built"] = R.string.w_plugins_choice_built
         m["plugins.choice.bundled"] = R.string.w_plugins_choice_bundled
@@ -3610,6 +3737,7 @@ internal object WebKeys {
         m["plugins.driverTitle"] = R.string.w_plugins_driverTitle
         m["plugins.driverVersion"] = R.string.w_plugins_driverVersion
         m["plugins.errorDetails"] = R.string.w_plugins_errorDetails
+        m["plugins.sources"] = R.string.w_plugins_sources
         m["plugins.speed"] = R.string.w_plugins_speed
         m["plugins.step.download"] = R.string.w_plugins_step_download
         m["plugins.stepsDismiss"] = R.string.w_plugins_stepsDismiss
@@ -3625,6 +3753,8 @@ internal object WebKeys {
         m["power.preparingNothing"] = R.string.w_power_preparingNothing
         m["power.servicesNote"] = R.string.w_power_servicesNote
         m["power.stuck"] = R.string.w_power_stuck
+        m["power.viaContainer"] = R.string.w_power_viaContainer
+        m["power.vmsWithoutAgent"] = R.string.w_power_vmsWithoutAgent
         m["power.wakeOnLanNote"] = R.string.w_power_wakeOnLanNote
         m["power.workloadsNote"] = R.string.w_power_workloadsNote
         m["powerSchedule.days"] = R.string.w_powerSchedule_days
@@ -3650,9 +3780,6 @@ internal object WebKeys {
         m["proxy.aliasInvalid"] = R.string.w_proxy_aliasInvalid
         m["proxy.aliasTooMany"] = R.string.w_proxy_aliasTooMany
         m["proxy.aliases"] = R.string.w_proxy_aliases
-    }
-
-    private fun part12(m: HashMap<String, Int>) {
         m["proxy.aliasesHint"] = R.string.w_proxy_aliasesHint
         m["proxy.aliasesList"] = R.string.w_proxy_aliasesList
         m["proxy.aliasesPlaceholder"] = R.string.w_proxy_aliasesPlaceholder
@@ -3762,10 +3889,12 @@ internal object WebKeys {
         m["proxy.verifyChip"] = R.string.w_proxy_verifyChip
         m["proxy.verifyTLS"] = R.string.w_proxy_verifyTLS
         m["proxy.verifyTLSHint"] = R.string.w_proxy_verifyTLSHint
+        m["push.appGrid"] = R.string.w_push_appGrid
         m["push.blocked"] = R.string.w_push_blocked
         m["push.denied"] = R.string.w_push_denied
         m["push.enable"] = R.string.w_push_enable
         m["push.enabled"] = R.string.w_push_enabled
+        m["push.groups"] = R.string.w_push_groups
         m["push.homeScreen"] = R.string.w_push_homeScreen
         m["push.intro"] = R.string.w_push_intro
         m["push.introPersonal"] = R.string.w_push_introPersonal
@@ -3773,10 +3902,14 @@ internal object WebKeys {
         m["push.kindCamera"] = R.string.w_push_kindCamera
         m["push.kindNas"] = R.string.w_push_kindNas
         m["push.none"] = R.string.w_push_none
+        m["push.priorityOnly"] = R.string.w_push_priorityOnly
         m["push.remove"] = R.string.w_push_remove
         m["push.removeText"] = R.string.w_push_removeText
         m["push.since"] = R.string.w_push_since
+        m["push.startPage"] = R.string.w_push_startPage
+        m["push.startSaveError"] = R.string.w_push_startSaveError
         m["push.test"] = R.string.w_push_test
+        m["push.testOpened"] = R.string.w_push_testOpened
         m["push.testSent"] = R.string.w_push_testSent
         m["push.thisDevice"] = R.string.w_push_thisDevice
         m["push.title"] = R.string.w_push_title
@@ -3816,6 +3949,9 @@ internal object WebKeys {
         m["report.title"] = R.string.w_report_title
         m["report.weekday"] = R.string.w_report_weekday
         m["report.weekly"] = R.string.w_report_weekly
+        m["safeguard.lastData"] = R.string.w_safeguard_lastData
+        m["safeguard.lastProbe"] = R.string.w_safeguard_lastProbe
+        m["safeguard.unknown"] = R.string.w_safeguard_unknown
         m["schedule.advanced"] = R.string.w_schedule_advanced
         m["schedule.advancedHint"] = R.string.w_schedule_advancedHint
         m["schedule.cron"] = R.string.w_schedule_cron
@@ -3826,6 +3962,9 @@ internal object WebKeys {
         m["schedule.dayName.3"] = R.string.w_schedule_dayName_3
         m["schedule.dayName.4"] = R.string.w_schedule_dayName_4
         m["schedule.dayName.5"] = R.string.w_schedule_dayName_5
+    }
+
+    private fun part13(m: HashMap<String, Int>) {
         m["schedule.dayName.6"] = R.string.w_schedule_dayName_6
         m["schedule.dayShort.0"] = R.string.w_schedule_dayShort_0
         m["schedule.dayShort.1"] = R.string.w_schedule_dayShort_1
@@ -3953,9 +4092,6 @@ internal object WebKeys {
         m["snapshots.save"] = R.string.w_snapshots_save
         m["snapshots.scheduled"] = R.string.w_snapshots_scheduled
         m["snapshots.scope"] = R.string.w_snapshots_scope
-    }
-
-    private fun part13(m: HashMap<String, Int>) {
         m["snapshots.stopFirst"] = R.string.w_snapshots_stopFirst
         m["snapshots.stoppedInfo"] = R.string.w_snapshots_stoppedInfo
         m["snapshots.time"] = R.string.w_snapshots_time
@@ -3972,6 +4108,24 @@ internal object WebKeys {
         m["sound.tone"] = R.string.w_sound_tone
         m["sound.volume"] = R.string.w_sound_volume
         m["sound.when"] = R.string.w_sound_when
+        m["start.allFiles"] = R.string.w_start_allFiles
+        m["start.allNotices"] = R.string.w_start_allNotices
+        m["start.chooseFolders"] = R.string.w_start_chooseFolders
+        m["start.chooseHint"] = R.string.w_start_chooseHint
+        m["start.connected"] = R.string.w_start_connected
+        m["start.customize"] = R.string.w_start_customize
+        m["start.folders"] = R.string.w_start_folders
+        m["start.free"] = R.string.w_start_free
+        m["start.measuring"] = R.string.w_start_measuring
+        m["start.net"] = R.string.w_start_net
+        m["start.pages"] = R.string.w_start_pages
+        m["start.ram"] = R.string.w_start_ram
+        m["start.section.show"] = R.string.w_start_section_show
+        m["start.unreachable"] = R.string.w_start_unreachable
+        m["start.updates"] = R.string.w_start_updates
+        m["start.uptime"] = R.string.w_start_uptime
+        m["start.used"] = R.string.w_start_used
+        m["start.usedOf"] = R.string.w_start_usedOf
         m["state.checking"] = R.string.w_state_checking
         m["state.degraded"] = R.string.w_state_degraded
         m["state.failed"] = R.string.w_state_failed
@@ -4111,6 +4265,9 @@ internal object WebKeys {
         m["terminal.statusVm"] = R.string.w_terminal_statusVm
         m["terminal.title"] = R.string.w_terminal_title
         m["terminal.user"] = R.string.w_terminal_user
+    }
+
+    private fun part14(m: HashMap<String, Int>) {
         m["terminal.userDefault"] = R.string.w_terminal_userDefault
         m["terminal.vmBanner"] = R.string.w_terminal_vmBanner
         m["terminal.vmConsole"] = R.string.w_terminal_vmConsole
@@ -4161,14 +4318,11 @@ internal object WebKeys {
         m["ui.vmNoResults"] = R.string.w_ui_vmNoResults
         m["ui.vmSearch"] = R.string.w_ui_vmSearch
         m["ui.working"] = R.string.w_ui_working
-        m["users.agentData.calendarEvents"] = R.string.w_users_agentData_calendarEvents
-        m["users.agentData.contacts"] = R.string.w_users_agentData_contacts
-        m["users.agentData.handedOver"] = R.string.w_users_agentData_handedOver
-        m["users.agentData.nothing"] = R.string.w_users_agentData_nothing
-        m["users.agentData.part.calendar"] = R.string.w_users_agentData_part_calendar
-        m["users.agentData.part.folder"] = R.string.w_users_agentData_part_folder
-        m["users.agentData.part.shared"] = R.string.w_users_agentData_part_shared
-        m["users.agentData.unavailable"] = R.string.w_users_agentData_unavailable
+        m["users.accountData.calendarEvents"] = R.string.w_users_accountData_calendarEvents
+        m["users.accountData.contacts"] = R.string.w_users_accountData_contacts
+        m["users.accountData.nothing"] = R.string.w_users_accountData_nothing
+        m["users.accountData.part.calendar"] = R.string.w_users_accountData_part_calendar
+        m["users.accountData.reminders"] = R.string.w_users_accountData_reminders
         m["users.currentPassword"] = R.string.w_users_currentPassword
         m["users.newPassword"] = R.string.w_users_newPassword
         m["users.passwordNote"] = R.string.w_users_passwordNote
@@ -4230,6 +4384,9 @@ internal object WebKeys {
         m["viewer.mute"] = R.string.w_viewer_mute
         m["viewer.noAudio"] = R.string.w_viewer_noAudio
         m["viewer.noDownloads"] = R.string.w_viewer_noDownloads
+        m["viewer.open.open"] = R.string.w_viewer_open_open
+        m["viewer.open.text"] = R.string.w_viewer_open_text
+        m["viewer.open.title"] = R.string.w_viewer_open_title
         m["viewer.pill"] = R.string.w_viewer_pill
         m["viewer.q.auto"] = R.string.w_viewer_q_auto
         m["viewer.q.balanced"] = R.string.w_viewer_q_balanced
@@ -4256,9 +4413,6 @@ internal object WebKeys {
         m["viewer.settings.idleMinutes"] = R.string.w_viewer_settings_idleMinutes
         m["viewer.settings.idleNever"] = R.string.w_viewer_settings_idleNever
         m["viewer.settings.idleText"] = R.string.w_viewer_settings_idleText
-    }
-
-    private fun part14(m: HashMap<String, Int>) {
         m["viewer.settings.image"] = R.string.w_viewer_settings_image
         m["viewer.settings.imageDownloading"] = R.string.w_viewer_settings_imageDownloading
         m["viewer.settings.imageError"] = R.string.w_viewer_settings_imageError
@@ -4313,6 +4467,28 @@ internal object WebKeys {
         m["viewer.uploadHint"] = R.string.w_viewer_uploadHint
         m["viewer.volume"] = R.string.w_viewer_volume
         m["viewer.volumeValue"] = R.string.w_viewer_volumeValue
+        m["vmhw.autostartHint"] = R.string.w_vmhw_autostartHint
+        m["vmhw.bus"] = R.string.w_vmhw_bus
+        m["vmhw.busHint"] = R.string.w_vmhw_busHint
+        m["vmhw.cores"] = R.string.w_vmhw_cores
+        m["vmhw.cpusHint"] = R.string.w_vmhw_cpusHint
+        m["vmhw.disk"] = R.string.w_vmhw_disk
+        m["vmhw.diskHint"] = R.string.w_vmhw_diskHint
+        m["vmhw.fixed"] = R.string.w_vmhw_fixed
+        m["vmhw.grow"] = R.string.w_vmhw_grow
+        m["vmhw.home"] = R.string.w_vmhw_home
+        m["vmhw.homeHint"] = R.string.w_vmhw_homeHint
+        m["vmhw.less"] = R.string.w_vmhw_less
+        m["vmhw.memoryHint"] = R.string.w_vmhw_memoryHint
+        m["vmhw.more"] = R.string.w_vmhw_more
+        m["vmhw.noBridge"] = R.string.w_vmhw_noBridge
+        m["vmhw.own"] = R.string.w_vmhw_own
+        m["vmhw.power"] = R.string.w_vmhw_power
+        m["vmhw.private"] = R.string.w_vmhw_private
+        m["vmhw.privateHint"] = R.string.w_vmhw_privateHint
+        m["vmhw.runningHint"] = R.string.w_vmhw_runningHint
+        m["vmhw.saving"] = R.string.w_vmhw_saving
+        m["vmhw.start"] = R.string.w_vmhw_start
         m["vms.actionsFor"] = R.string.w_vms_actionsFor
         m["vms.adopt.change.autostart"] = R.string.w_vms_adopt_change_autostart
         m["vms.adopt.change.cpuPin"] = R.string.w_vms_adopt_change_cpuPin
@@ -4392,6 +4568,9 @@ internal object WebKeys {
         m["vms.form.biosWindows"] = R.string.w_vms_form_biosWindows
         m["vms.form.blockNote"] = R.string.w_vms_form_blockNote
         m["vms.form.companion"] = R.string.w_vms_form_companion
+    }
+
+    private fun part15(m: HashMap<String, Int>) {
         m["vms.form.connections"] = R.string.w_vms_form_connections
         m["vms.form.copyGrown"] = R.string.w_vms_form_copyGrown
         m["vms.form.copyNote"] = R.string.w_vms_form_copyNote
@@ -4545,6 +4724,12 @@ internal object WebKeys {
         m["vms.off"] = R.string.w_vms_off
         m["vms.openScreen"] = R.string.w_vms_openScreen
         m["vms.ov.address"] = R.string.w_vms_ov_address
+        m["vms.ov.agent"] = R.string.w_vms_ov_agent
+        m["vms.ov.agentConnected"] = R.string.w_vms_ov_agentConnected
+        m["vms.ov.agentInstall"] = R.string.w_vms_ov_agentInstall
+        m["vms.ov.agentMissing"] = R.string.w_vms_ov_agentMissing
+        m["vms.ov.agentMissingShort"] = R.string.w_vms_ov_agentMissingShort
+        m["vms.ov.agentMissingWindows"] = R.string.w_vms_ov_agentMissingWindows
         m["vms.ov.bridge"] = R.string.w_vms_ov_bridge
         m["vms.ov.cd"] = R.string.w_vms_ov_cd
         m["vms.ov.cdChange"] = R.string.w_vms_ov_cdChange
@@ -4559,9 +4744,7 @@ internal object WebKeys {
         m["vms.ov.cdTitle"] = R.string.w_vms_ov_cdTitle
         m["vms.ov.connection"] = R.string.w_vms_ov_connection
         m["vms.ov.copyAddress"] = R.string.w_vms_ov_copyAddress
-    }
-
-    private fun part15(m: HashMap<String, Int>) {
+        m["vms.ov.copyCommand"] = R.string.w_vms_ov_copyCommand
         m["vms.ov.cpuHistory"] = R.string.w_vms_ov_cpuHistory
         m["vms.ov.cpus"] = R.string.w_vms_ov_cpus
         m["vms.ov.devices"] = R.string.w_vms_ov_devices
@@ -4688,6 +4871,9 @@ internal object WebKeys {
         m["vms.touch.direct"] = R.string.w_vms_touch_direct
         m["vms.touch.directHint"] = R.string.w_vms_touch_directHint
         m["vms.touch.down"] = R.string.w_vms_touch_down
+    }
+
+    private fun part16(m: HashMap<String, Int>) {
         m["vms.touch.esc"] = R.string.w_vms_touch_esc
         m["vms.touch.fkeys"] = R.string.w_vms_touch_fkeys
         m["vms.touch.fkeysHint"] = R.string.w_vms_touch_fkeysHint

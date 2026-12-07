@@ -120,7 +120,6 @@
     <string name="acc_nas_chosen">selected</string>
     <string name="acc_new_badge">new</string>
     <string name="feature_back">Back</string>
-    <string name="nod_direct_nas">Open Nod through a direct pairing with this NAS.</string>
     <string name="own_app_browser">Open in browser</string>
     <string name="own_app_web_note">The web app opens in your browser. Sign into the NAS there if needed.</string>
     <string name="own_app_unreachable">The app address could not be opened.</string>

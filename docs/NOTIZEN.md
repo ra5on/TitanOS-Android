@@ -1,9 +1,9 @@
-# Notizen und Nod auf Android
+# Notizen auf Android
 
-Die Android-App zeigt beide Programme unter „Apps“, auf dem Startbildschirm und
-am Arbeitsplatz an, wenn die vorhandene NAS-Kopplung sie für dieses Konto
-meldet. Es sind zwei getrennte Programme; Nod ersetzt nicht den eingebauten
-KI-Agenten. Die App richtet weder Notizen noch Nod am NAS ein.
+Die Android-App zeigt Notizen unter „Apps“, auf dem Startbildschirm und am
+Arbeitsplatz an, wenn die vorhandene NAS-Kopplung sie für dieses Konto meldet.
+Die App richtet Notizen nicht am NAS ein. (Nod gab es bis 1.08; TitanOS 1.92
+hat ihn entfernt, die App seit 1.09 auch.)
 
 - **Notizen:** Sichtbar, wenn das NAS `/services/state` mit `notes: true`
   beantwortet. Die App nutzt die vorhandene Notizen-Schnittstelle für eigene
@@ -16,18 +16,9 @@ KI-Agenten. Die App richtet weder Notizen noch Nod am NAS ein.
   Rechner, PDF-Ausschnitte und Präsentationen) bleiben vollständig im
   Browser. Weitergeleitete Cluster-Zugriffe können serverseitig abgelehnt
   werden; dann die Kopplung zum jeweiligen NAS verwenden.
-- **Nod:** Sichtbar, wenn `/nod/mine` dem gekoppelten Konto eine eigene
-  Instanz meldet. Bei laufendem Nod verwendet Android den kurzlebigen
-  Einmalzugang der TitanOS-App-Freigabe. Die App übernimmt das vorhandene
-  Nod-Programm, nicht dessen Einrichtung oder Verwaltung. Der HTTPS-Name
-  der App muss erreichbar sein und Android muss dem Zertifikat vertrauen.
-  Die Browser-Option benutzt ausschließlich die öffentliche HTTPS-Adresse
-  ohne Einmalzugang und kann eine Anmeldung erfordern. Es gibt keine
-  TitanOS-Fernansicht für Nod.
 
 Die Änderungen setzen kein NAS-Update zusätzlich zu TitanOS 1.71 voraus.
-Zum Testen ein eigenes Konto mit installierten Notizen und eigenem Nod
-verwenden, mit einem zweiten Konto die Trennung prüfen.
+Zum Testen ein eigenes Konto mit installierten Notizen verwenden, mit einem zweiten Konto die Trennung prüfen.
 
 ## Auf dem Pixel testen
 

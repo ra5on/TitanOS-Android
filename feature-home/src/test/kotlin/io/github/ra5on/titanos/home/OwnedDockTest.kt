@@ -7,7 +7,6 @@ class OwnedDockTest {
     @Test fun onlyAvailableDesktopAppsFromPairedAccountAreEligible() {
         val docker = OwnDockerApps(listOf(
             OwnDockerApp("jellyfin", "Jellyfin", "/icons/jellyfin.svg", webui = "http://nas:8096"),
-            OwnDockerApp("nod-abc", stream = "nod", url = "https://nod.example"),
             OwnDockerApp("../bad", webui = "http://nas:8096"),
             OwnDockerApp("build-job"),
         ))

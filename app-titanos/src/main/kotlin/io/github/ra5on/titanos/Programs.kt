@@ -8,7 +8,7 @@ import io.github.ra5on.titanos.pim.ContactsApp
 import io.github.ra5on.titanos.notify.NotifyApi
 
 /** Die Programme der Startseite, die die App in voller Größe zeigt (Kyce unter der Kennung `agent` wie im Web, PLAN 116 F1). */
-internal val PROGRAMS = setOf("mail", "calendar", "contacts", KYCE_PROGRAM, "notes", "nod")
+internal val PROGRAMS = setOf("mail", "calendar", "contacts", KYCE_PROGRAM, "notes")
 
 /**
  * Kyce (ab TitanOS 1.92) hat die Kennung des alten KI-Agenten (apps.ts im Web:
@@ -34,10 +34,6 @@ internal fun ProgramHost(graph: AppGraph, id: String, onClose: () -> Unit) {
     val pairing = graph.pairing ?: return
     if (id == WORKSPACE_SETTINGS) {
         io.github.ra5on.titanos.workspace.WorkspaceSettingsPage(onClose)
-        return
-    }
-    if (id == "nod") {
-        NodProgram(graph, onClose)
         return
     }
     if (id == KYCE_PROGRAM) {
@@ -97,28 +93,4 @@ internal fun PimLive(graph: AppGraph) {
     val pairing = graph.pairing ?: return
     val stream = remember(pairing) { graph.connection(NotifyApi.streamClient(graph.shared)) } ?: return
     io.github.ra5on.titanos.pim.PimLiveSync(stream)
-}
-
-/** Nods eigenes Fenster/Programm; der Zugang bleibt an die gekoppelte Sitzung gebunden. */
-@Composable
-internal fun NodProgram(graph: AppGraph, onClose: () -> Unit) {
-    val pairing = graph.pairing ?: return
-    if (pairing.node.isNotEmpty()) {
-        androidx.activity.compose.BackHandler(onBack = onClose)
-        io.github.ra5on.titanos.ui.components.Page(topBar = {
-            io.github.ra5on.titanos.ui.components.TopBar(
-                "Nod", onBack = onClose, backLabel = androidx.compose.ui.res.stringResource(R.string.feature_back),
-            )
-        }) {
-            androidx.compose.material3.Text(
-                androidx.compose.ui.res.stringResource(R.string.nod_direct_nas),
-                color = io.github.ra5on.titanos.ui.theme.Titan.colors.text,
-            )
-        }
-        return
-    }
-    val access = remember(pairing) {
-        io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
-    }
-    io.github.ra5on.titanos.nod.NodRoot(access, onClose, pairing.addresses)
 }
