@@ -7,19 +7,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Android 17: Geräte im Heimnetz (das NAS unter 192.168.… oder nas.local) nur mit dieser Erlaubnis. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- Diktat ohne Spracheingabe des Systems: aufnehmen, Whisper am NAS schreibt mit. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Hinweis „Version … ist da“ (Selbst-Update). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <queries>
-        <intent>
-            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
-    </queries>
 
     <application
         android:name=".WatchApp"

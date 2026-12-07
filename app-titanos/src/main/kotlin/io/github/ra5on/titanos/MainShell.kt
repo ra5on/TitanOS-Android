@@ -381,7 +381,7 @@ internal fun MainShell(graph: AppGraph) {
     // Dock immer (ab Werk) auch in Programmen; aus: nur auf der Startseite, und wie in 1.00 auf den
     // ersten Seiten von Dateien, Fotos und Mitteilungen (die zeichnen es dann selbst).
     val ime = WindowInsets.isImeVisible
-    val shellDock = graph.openProgram != "agent" && shell.compute == null && !ime && (webBar || shown.dock.always || onHome)
+    val shellDock = shell.compute == null && !ime && (webBar || shown.dock.always || onHome)
     val tabNav: @Composable () -> Unit = if (webBar || shown.dock.always) ({}) else dock
     val content = @Composable {
         androidx.compose.runtime.CompositionLocalProvider(io.github.ra5on.titanos.home.LocalOwnAppIcon provides

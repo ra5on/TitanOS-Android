@@ -10,7 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 // Modelle, Regeln und Anfragen wie routes/users (+page.svelte, AccountDetail.svelte),
-// lib/users-view.ts, lib/account-agent-data.ts und PasswordDialog.svelte.
+// lib/users-view.ts, lib/account-data.ts und PasswordDialog.svelte.
 
 @Serializable
 data class Account(
@@ -55,21 +55,16 @@ data class CameraBody(val live: Boolean, val recordings: Boolean, val names: Boo
 @Serializable
 data class CamerasBody(val cameras: Map<String, CameraBody>)
 
-/** Antwort von /users/{name}/agent-data (sanitizeAgentData: Unbekanntes wird zu 0). */
+/**
+ * Antwort von /users/{name}/account-data (TitanOS 1.92, lib/account-data.ts):
+ * T-Mail-Postfächer und Termine, Kontakte und Erinnerungen des Kontos.
+ */
 @Serializable
-data class AgentData(
-    val available: Boolean? = null,
-    val chats: Double = 0.0,
-    val projects: Double = 0.0,
-    val handedOver: Double = 0.0,
-    val memories: Double = 0.0,
-    val skills: Double = 0.0,
-    val schedules: Double = 0.0,
-    val notes: Double = 0.0,
-    val folder: Boolean = false,
-    val mailAccounts: Double = 0.0,
+data class AccountData(
+    val mailAccounts: Double? = null,
     val calendarEvents: Double? = null,
     val contacts: Double? = null,
+    val reminders: Double? = null,
     val calendarUnknown: Boolean = false,
 )
 
@@ -125,42 +120,24 @@ fun hue(name: String): Int {
     return h
 }
 
-/** Zeilen des Löschdialogs für die Daten des KI-Agenten: (Schlüssel, Zahl) – Zahl null ohne Platzhalter. */
-data class AgentDataLines(val deleted: List<Pair<String, Int?>>, val kept: Pair<String, Int>?, val note: String?)
+/** Zeilen des Löschdialogs (accountDataText): (Schlüssel, Zahl) – Zahl null ohne Platzhalter. */
+data class AccountDataLines(val deleted: List<Pair<String, Int?>>, val note: String?)
 
-fun agentDataLines(raw: AgentData): AgentDataLines? {
-    val available = raw.available ?: return null
+/** Wie sanitizeAccountData + accountDataText; null, wenn die Antwort keine ist (der Dialog zeigt dann keine Liste). */
+fun accountDataLines(raw: AccountData): AccountDataLines? {
+    if (raw.mailAccounts == null) return null
     fun count(v: Double?) = if (v != null && v.isFinite() && v > 0) kotlin.math.floor(v).toInt() else 0
-    val projects = count(raw.projects)
-    val handedOver = minOf(count(raw.handedOver), projects)
-    val mail = mutableListOf<Pair<String, Int?>>()
-    if (count(raw.mailAccounts) > 0) mail += "users.agentData.mailAccounts" to count(raw.mailAccounts)
+    val deleted = mutableListOf<Pair<String, Int?>>()
+    if (count(raw.mailAccounts) > 0) deleted += "users.accountData.mailAccounts" to count(raw.mailAccounts)
+    // Ohne eingebundenes Daten-Volume genannt, nie „0“.
     if (raw.calendarUnknown) {
-        mail += "users.agentData.part.calendar" to null
+        deleted += "users.accountData.part.calendar" to null
     } else {
-        if (count(raw.calendarEvents) > 0) mail += "users.agentData.calendarEvents" to count(raw.calendarEvents)
-        if (count(raw.contacts) > 0) mail += "users.agentData.contacts" to count(raw.contacts)
+        if (count(raw.calendarEvents) > 0) deleted += "users.accountData.calendarEvents" to count(raw.calendarEvents)
+        if (count(raw.contacts) > 0) deleted += "users.accountData.contacts" to count(raw.contacts)
+        if (count(raw.reminders) > 0) deleted += "users.accountData.reminders" to count(raw.reminders)
     }
-    if (!available) {
-        val parts = listOf("chats", "projects", "memories", "skills", "schedules", "notes", "folder").map { "users.agentData.part.$it" to null }
-        return AgentDataLines(parts + mail, "users.agentData.part.shared" to 0, "users.agentData.unavailable")
-    }
-    val rows = listOf(
-        "users.agentData.chats" to count(raw.chats),
-        "users.agentData.projects" to projects - handedOver,
-        "users.agentData.memories" to count(raw.memories),
-        "users.agentData.skills" to count(raw.skills),
-        "users.agentData.schedules" to count(raw.schedules),
-        "users.agentData.notes" to count(raw.notes),
-    )
-    val deleted = rows.filter { it.second > 0 }.map { it.first to it.second as Int? }.toMutableList()
-    if (raw.folder) deleted += "users.agentData.part.folder" to null
-    deleted += mail
-    return AgentDataLines(
-        deleted,
-        if (handedOver > 0) "users.agentData.handedOver" to handedOver else null,
-        if (deleted.isNotEmpty() || handedOver > 0) null else "users.agentData.nothing",
-    )
+    return AccountDataLines(deleted, if (deleted.isEmpty()) "users.accountData.nothing" else null)
 }
 
 class UsersApi(private val http: AdminHttp) {
@@ -174,7 +151,7 @@ class UsersApi(private val http: AdminHttp) {
     suspend fun resetTwoFactor(name: String, role: String): JsonElement = http.put("users/${seg(name)}", RoleBody(role, resetTwoFactor = true))
     suspend fun lock(name: String, disabled: Boolean): JsonElement = http.call("POST", "users/${seg(name)}/${if (disabled) "lock" else "unlock"}")
     suspend fun delete(name: String): JsonElement = http.delete("users/${seg(name)}")
-    suspend fun agentData(name: String): AgentData = http.get("users/${seg(name)}/agent-data")
+    suspend fun accountData(name: String): AccountData = http.get("users/${seg(name)}/account-data")
     suspend fun password(name: String, password: String, current: String?): JsonElement =
         http.post("users/${seg(name)}/password", PasswordBody(password, current))
     suspend fun apps(name: String): UserApps = http.get("users/${seg(name)}/apps")

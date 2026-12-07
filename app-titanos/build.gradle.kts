@@ -122,9 +122,8 @@ dependencies {
     implementation(project(":feature-notes"))
     implementation(project(":feature-nod"))
     implementation(project(":feature-vpn"))
-    // Arbeitsplatz wie im Web und der KI-Agent in der TitanOS-App (PLAN 116 F1).
+    // Arbeitsplatz wie im Web (PLAN 116 F1).
     implementation(project(":feature-workspace"))
-    implementation(project(":feature-agent"))
     implementation(project(":feature-settings"))
     implementation(project(":feature-account"))
     implementation(libs.androidx.core.ktx)

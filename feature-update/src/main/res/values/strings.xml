@@ -32,6 +32,6 @@
     <string name="upd_confirm_title">Update bereit</string>
     <string name="upd_confirm_text">Android fragt noch, ob die neue Version installiert werden soll.</string>
     <string name="upd_agent_old">Agent-App %1$s</string>
-    <string name="upd_agent_old_text">Wird nicht mehr aktualisiert. Den KI-Agenten gibt es jetzt ganz in dieser App, mit Teilen → „Agent fragen“, Widget, Spracheingabe und Assistent. Du kannst die Agent-App deinstallieren.</string>
+    <string name="upd_agent_old_text">Wird nicht mehr aktualisiert und ab TitanOS 1.92 nicht mehr bedient. Den Assistenten gibt es jetzt als eigene App Kyce (braucht TitanOS 1.92). Du kannst die Agent-App deinstallieren.</string>
     <string name="upd_agent_info">App-Info öffnen</string>
 </resources>

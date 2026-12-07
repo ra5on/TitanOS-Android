@@ -47,28 +47,6 @@ object SmartHomeFixtures {
                   {"id":"en_GB-alba-medium","name":"alba","language":"en_GB","languageName":"English","country":"United Kingdom","quality":"medium","speakers":1,"bytes":63000000,"installed":false}],
         "volumes":["daten","medien"]}"""
 
-    val agentSettings = """{"enabled":true,"volume":"daten","ollama":"http://192.168.178.40:11434","model":"qwen3:8b","modelNames":{"qwen3:8b":"Hauskopf"},"think":"medium","context":32768,
-        "maxSteps":30,"maxMinutes":30,"users":["sam"],"instruction":"","weeklyReport":true,"react":true,
-        "policy":{"preset":"standard","folders":[{"root":"share:daten","path":"privat","mode":"deny"}],"extraAreas":{"history":"allow"}},
-        "locations":[{"name":"Rechnungen","root":"share:daten","path":"Rechnungen","note":"PDFs"}],
-        "homeassistant":{"release":{"domains":["light"],"extraDomains":["automation"],"entities":[]},"entities":{"domain:lock":"deny","entity:light.flur":"allow"},"notify":["notify.mobile_app_iphone"],"assist":true},
-        "voice":{},"search":{},"vision":{},"code":{"timeout":60,"memory":512},
-        "mcp":[{"id":"m1","name":"n8n","url":"https://n8n.example/mcp","enabled":true,"tokenSet":true}],
-        "features":{"docs":{},"rev":"x"},"unbekannt":{"a":1}}"""
-    val agentStatus = """{"admin":true,"allowed":true,"enabled":true,"reachable":true,"version":"0.12.3","model":"qwen3:8b","think":"medium","context":32768,"volume":true,"web":true,
-        "models":[{"name":"qwen3:8b","size":5200000000,"capabilities":["tools","thinking"],"contextLength":40960,"levels":["off","low","medium","high"],"defaultLevel":"medium"},
-                  {"name":"llava:7b","size":4700000000,"capabilities":["vision"],"levels":[]}],
-        "running":[{"name":"qwen3:8b","contextLength":32768,"vram":6100000000}]}"""
-    val agentTools = """{"tools":[{"name":"docs_search","area":"system","kind":"read","dangerous":false},{"name":"files_list","area":"files","kind":"read","dangerous":false},
-        {"name":"file_write","area":"files","kind":"create","dangerous":false},{"name":"calendar_list","area":"calendar","kind":"read","dangerous":false},
-        {"name":"contacts_list","area":"contacts","kind":"read","dangerous":false},{"name":"docker_list","area":"docker","kind":"read","dangerous":false},
-        {"name":"docker_container_stop","area":"docker","kind":"change","dangerous":true},{"name":"ha_states","area":"home","kind":"read","dangerous":false},
-        {"name":"ha_call","area":"home","kind":"change","dangerous":false},{"name":"history_read","area":"history","kind":"read","dangerous":false},
-        {"name":"nvr_events","area":"nvr","kind":"read","dangerous":false},{"name":"web_search","area":"web","kind":"read","dangerous":false}]}"""
-    val agentAssist = """{"actor":"alex","addresses":[{"kind":"lan","url":"http://192.168.178.20/agent-ollama"}],"areas":["home","system","web"],"consent":{},"dataAreas":["calendar","contacts"],
-        "dataLevels":{"calendar":"deny","contacts":"deny"},"isActor":true,"keySet":true,"last":{"at":"2026-11-20T07:30:00Z","from":"192.168.178.30","ok":true,"question":"Ist das Licht im Flur an?","millis":1840},
-        "levels":{"home":"change","system":"read","web":"deny"},"myConsent":{},"memories":3,"chats":12}"""
-
     fun install(nas: FakeNas) {
         nas.on("GET homeassistant/connections", haConnections)
         nas.on("GET homeassistant/settings", haSettings)
@@ -76,20 +54,8 @@ object SmartHomeFixtures {
         nas.on("GET homeassistant/entities", haEntities)
         nas.on("GET users", users)
         nas.on("GET speech", speech)
-        nas.on("GET agent/settings", agentSettings)
-        nas.on("GET agent/status", agentStatus)
-        nas.on("GET agent/tools", agentTools)
-        nas.on("GET agent/assist", agentAssist)
-        nas.on("GET agent/cluster", """{"admin":false,"member":false}""")
-        nas.on("GET agent/addresses", """{"addresses":[{"kind":"lan","url":"http://192.168.178.20/agent","https":false},{"kind":"tailscale","url":"https://titan.tail1234.ts.net/agent","https":true}]}""")
-        nas.on("GET agent/volumes", """{"current":"daten","move":null,"volumes":[{"name":"daten","sizeBytes":4000000000000,"freeBytes":2500000000000,"kind":"hdd","current":true},{"name":"ssd","sizeBytes":1000000000000,"freeBytes":800000000000,"kind":"ssd","current":false,"oldCopy":true}]}""")
-        nas.on("GET agent/speech", """{"hear":false,"say":false}""")
         nas.on("GET files/roots", """[{"id":"share:daten","name":"daten","kind":"share","writable":true},{"id":"vol:daten","name":"daten","kind":"volume","writable":true}]""")
         nas.on("GET docker", """{"containers":[]}""")
-        nas.on("GET agent/features", """{"docs":{},"guard":{"mode":"lock","known":5,"renames":30,"rewrites":30,"notes":3,"windowSec":60,"quietSec":120},"handbook":{},"emergency":{},"whatIf":{},"advisor":{"predict":true,"bottlenecks":true,"at":"03:30"},"buddy":{"protectDays":30,"every":"weekly","time":"02:00","probe":"monthly","probeFiles":50},"catalog":{},"rev":"d9009c339cec8ab9"}""")
-        nas.on("GET agent/features/me", """{"mine":{"docs":{},"paper":{}},"nas":{"docs":false,"deadlines":false,"paper":false,"guard":false,"catalog":false}}""")
-        nas.on("GET agent/protect/me", """{"alerts":0,"emergency":false,"guard":false,"handbook":false}""")
-        nas.on("GET agent/buddy", """{"volumes":["daten"]}""")
         nas.on("GET shares", """[{"name":"daten"}]""")
     }
 
@@ -101,7 +67,7 @@ object SmartHomeFixtures {
     }
 }
 
-/** Home Assistant, Sprachdienste und KI-Agent mit allen Reitern; hell, dunkel, 200 %, breit. */
+/** Home Assistant und Sprachdienste mit allen Reitern; hell, dunkel, 200 %, breit. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "de-w390dp-h844dp-xxhdpi", sdk = [36])
@@ -172,26 +138,6 @@ class SmartHomeShotsTest {
         shots.capture("speech-13-verwenden", dark)
     }
 
-    private fun agentA(dark: Boolean) {
-        val nav = open(dark, "/settings/agent", "agent/volumes")
-        shots.capture("agent-10-uebersicht", dark)
-        nav.tab = "connection"; shots.settle(900); shots.capture("agent-11-verbindung", dark)
-        scrollTo(SmartHomeFixtures.de("agent.mcp.title")); shots.capture("agent-12-mcp", dark)
-        nav.tab = "rights"; shots.settle(900); shots.capture("agent-13-rechte", dark)
-        scrollTo(SmartHomeFixtures.de("agentpim.rights.title")); shots.capture("agent-14-aktionen", dark)
-        nav.tab = "accounts"; shots.settle(900); shots.capture("agent-15-konten", dark)
-    }
-
-    private fun agentB(dark: Boolean) {
-        val nav = open(dark, "/settings/agent?tab=phone", "agent/addresses")
-        shots.capture("agent-20-handy", dark)
-        nav.tab = "ha"; shots.until { nas.requests.any { it.second.startsWith("agent/assist") } }; shots.settle(1200); shots.capture("agent-21-ha", dark)
-        scrollTo(SmartHomeFixtures.de("agent.haAssist")); shots.capture("agent-22-assist", dark)
-        nav.tab = "initiative"; shots.settle(900); shots.capture("agent-23-initiative", dark)
-        nav.tab = "instruction"; shots.settle(900); shots.capture("agent-24-anweisung", dark)
-        nav.tab = "features"; shots.settle(1500); shots.capture("agent-25-funktionen", dark)
-    }
-
     private fun wide() { shots.prefix = "breit-" }
     private fun big() { org.robolectric.RuntimeEnvironment.setFontScale(2f); shots.prefix = "schrift200-" }
 
@@ -204,14 +150,4 @@ class SmartHomeShotsTest {
     @Test fun speechDunkel() = speech(true)
     @Test @Config(qualifiers = "de-w1280dp-h800dp-xhdpi") fun speechBreit() { wide(); speech(true) }
     @Test fun speechSchrift200() { big(); speech(false) }
-
-    @Test fun agentAHell() = agentA(false)
-    @Test fun agentADunkel() = agentA(true)
-    @Test @Config(qualifiers = "de-w1280dp-h800dp-xhdpi") fun agentABreit() { wide(); agentA(true) }
-    @Test fun agentASchrift200() { big(); agentA(false) }
-
-    @Test fun agentBHell() = agentB(false)
-    @Test fun agentBDunkel() = agentB(true)
-    @Test @Config(qualifiers = "de-w1280dp-h800dp-xhdpi") fun agentBBreit() { wide(); agentB(true) }
-    @Test fun agentBSchrift200() { big(); agentB(false) }
 }

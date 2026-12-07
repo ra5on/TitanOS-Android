@@ -5,7 +5,6 @@
     <string name="app_unpaired">Das NAS kennt dieses Handy nicht mehr (beendet oder abgelaufen). Bitte neu koppeln.</string>
     <string name="app_unpair_do">Kopplung aufheben</string>
     <string name="app_share_label">Auf TitanOS speichern</string>
-    <string name="agent_share_label">Agent fragen</string>
     <!-- Mehrere NAS und Konten -->
     <!-- Befehlspalette: Bereich der Seiten, die es nur in der App gibt (VPN, NAS und Konten …). -->
     <string name="palette_app">In der App</string>
@@ -38,8 +37,6 @@
     <string name="nas_cluster_offline">Nicht erreichbar</string>
     <string name="nas_ended">„%1$s“ kennt dieses Handy nicht mehr. Die Kopplung mit diesem NAS ist aufgehoben, die anderen bleiben.</string>
     <!-- Kurzbefehle und Schnelleinstellungen -->
-    <string name="sc_ask">Agent fragen</string>
-    <string name="sc_ask_long">Den KI-Agenten fragen</string>
     <string name="sc_upload">Hochladen</string>
     <string name="sc_upload_long">Datei aufs NAS hochladen</string>
     <string name="sc_photos">Fotos sichern</string>
@@ -54,8 +51,6 @@
     <string name="tile_photos_refused">Android lässt die Sicherung gerade nicht zu. Sie läuft beim nächsten Mal mit den eingestellten Bedingungen.</string>
     <string name="tile_photos_paused_toast">Foto-Sicherung pausiert, bis man sie fortsetzt.</string>
     <string name="tile_nas">NAS-Zustand</string>
-    <string name="tile_agent">Agent fragen</string>
-    <string name="tile_agent_sub">Schreiben oder sprechen</string>
     <string name="widget_nas_title">NAS für dieses Widget</string>
     <string name="widget_nas_follow">Immer das gewählte NAS</string>
     <string name="widget_nas_follow_sub">Folgt dem Umschalter in der App</string>

@@ -1,7 +1,5 @@
 package io.github.ra5on.titanos
 
-import io.github.ra5on.titanos.pairing.Sibling
-import io.github.ra5on.titanos.pairing.SiblingHost
 import android.app.Application
 import androidx.work.Configuration
 import android.os.Handler
@@ -50,24 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class TitanApp : Application(), Configuration.Provider, SiblingHost, io.github.ra5on.titanos.agent.system.AgentHost {
-    // Der KI-Agent auch in dieser App (Assistent, Fenster, Agent-Panel; WorkspaceHost.kt).
-    override fun agentModel() = graph.agentModel()
-    override fun openAgent(context: android.content.Context, chatId: String?) = openAgentIn(context, chatId)
-
-    // Eine Kopplung für beide Apps (feature-pairing Sibling.kt): die gewählte.
-    override val siblingApp get() = "titanos"
-    override val siblingStore get() = graph.store
-    override val siblingKey get() = graph.key
-    override val siblingShared get() = graph.shared
-    override val siblingSessions get() = graph.sessions
-    override fun siblingPaired(pairing: Pairing) = graph.paired(pairing)
-    // Mehrere NAS: die Agent-App bekommt jedes NAS angeboten, das sie noch nicht hat (das gewählte zuerst).
-    // Nur NAS, die man in dieser App bewusst gekoppelt oder gewählt hat (nicht eines aus einem fremden Link).
-    override fun siblingPairings(): List<Pairing> =
-        graph.registry.let { r -> listOfNotNull(r.active) + r.profiles.filter { it.id != r.active?.id } }.filter { it.agent }.map { it.pairing }
-    override fun siblingSessionsFor(pairing: Pairing): SessionManager = graph.sessionsOf(pairing)
-
+class TitanApp : Application(), Configuration.Provider {
     /**
      * WorkManager nutzt JobScheduler-Kennungen unterhalb von 0x70000000;
      * darüber liegt die eigene Kennung von „Jetzt sichern“ (BackupNowService).
@@ -124,23 +105,6 @@ class TitanApp : Application(), Configuration.Provider, SiblingHost, io.github.r
         NotifyRuntime.api = { id -> graph.link(id)?.notifyApi() }
         NotifyRuntime.nasList = { graph.registry.profiles.map { NotifyNas(it.id, it.name) } }
         NotifyRuntime.active = { graph.activeId }
-        // Keine Mitteilung für die Antwort in einem Chat des KI-Agenten, der gerade offen und zu sehen ist
-        // (gleiche Regel wie Agent-App, NAS und Web); erscheint ein Chat, gehen seine Mitteilungen aus der Leiste.
-        val agentNote = { n: io.github.ra5on.titanos.notify.Note -> n.app == "agent" || n.kind == io.github.ra5on.titanos.notify.Category.Agent }
-        NotifyRuntime.onScreen = { n -> agentNote(n) && io.github.ra5on.titanos.agent.app.AgentVisible.shows(n.link) }
-        io.github.ra5on.titanos.agent.app.AgentVisible.onShown = { id ->
-            NotifyRuntime.readWhere(this) { n -> agentNote(n) && io.github.ra5on.titanos.agent.app.AgentVisible.chatOf(n.link) == id }
-        }
-        // Eine Antwort, zwei mögliche Melder (1.03): die App selbst (AnswerNotifier, solange ihr Modell dem Lauf
-        // folgt) und das NAS. Beide stehen unter demselben Schlüssel in der Leiste (Tag `agent-<chat>` des NAS),
-        // und wer zweitens kommt, klingelt nicht noch einmal (AgentNotices).
-        io.github.ra5on.titanos.agent.system.AnswerNotifier.slot = { chat ->
-            io.github.ra5on.titanos.notify.Poster.tagOf(graph.activeId, "agent-$chat") to io.github.ra5on.titanos.notify.Poster.ID
-        }
-        NotifyRuntime.shownElsewhere = { _, n ->
-            val chat = if (agentNote(n)) io.github.ra5on.titanos.agent.app.AgentVisible.chatOf(n.link) else null
-            chat != null && !io.github.ra5on.titanos.agent.app.AgentNotices.claim(chat, n.text, io.github.ra5on.titanos.agent.app.AgentNotices.Source.Nas)
-        }
         if (graph.pairing != null) NotifyScheduler.arm(this)
         // Kontakte und Kalender des Handys: ein Konto je Kopplung; der SyncAdapter holt sich die Verbindung seines NAS.
         io.github.ra5on.titanos.pim.sync.PimRuntime.nas = { account ->
@@ -164,8 +128,8 @@ class TitanApp : Application(), Configuration.Provider, SiblingHost, io.github.r
                     .putExtra(io.github.ra5on.titanos.vpn.VpnNotify.EXTRA_OPEN_VPN, true)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
         })
-        // Ungekoppelt und die Agent-App ist gekoppelt: sie koppelt diese App mit.
-        Sibling.ask(this, this)
+        // Bis 1.08 der eingebaute KI-Agent: seine Chats im Zwischenspeicher gehen mit (TitanOS 1.92 hat ihn nicht mehr).
+        forgetAgentLeftovers(this)
     }
 }
 
@@ -245,13 +209,6 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
     /** Aus der Mitteilung einer Übertragung: Dateien › Übertragungen. */
     var openTransfers by mutableStateOf(false)
 
-    /**
-     * Ein Wunsch an den KI-Agenten von außen (Teilen → „Agent fragen“, Widget,
-     * Kurzbefehl, Schnittstelle ASK): füllt nur das Eingabefeld eines neuen
-     * Chats, gesendet wird erst nach Tippen. Bis 1.00 gab es das nur in der Agent-App.
-     */
-    var pendingAsk by mutableStateOf<io.github.ra5on.titanos.agent.chat.AskRequest?>(null)
-
     /** „Über die App“ offen (Menü oder Mitteilung „Version … ist da“). */
     var openAbout by mutableStateOf(false)
 
@@ -290,27 +247,6 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
 
     /** Wird gesetzt, wenn das NAS das Gerät nicht mehr kennt und keine Kopplung übrig ist; die Willkommensseite sagt es dann. */
     var unpairedByNas by mutableStateOf(false)
-
-    private var agent: Pair<String, io.github.ra5on.titanos.agent.chat.AgentModel>? = null
-
-    /** Der KI-Agent des gewählten NAS (einmal je NAS und Kopplung, wie in der Agent-App); null ohne Kopplung. */
-    fun agentModel(): io.github.ra5on.titanos.agent.chat.AgentModel? {
-        val id = registry.active?.id ?: return null
-        val l = link(id) ?: return null
-        val p = l.pairing() ?: return null
-        val tag = id + "/" + p.device
-        agent?.takeIf { it.first == tag }?.let { return it.second }
-        return agentModelFor(app, id, p, shared, l.sessions, scope).also { model ->
-            agent = tag to model
-            model.api.personal.onSubmitted = { job ->
-                scope.launch {
-                    io.github.ra5on.titanos.agent.system.AnswerNotifier.followPersonal(app, model.api.personal, job) {
-                        registry.active?.id == id && agent?.second === model
-                    }
-                }
-            }
-        }
-    }
 
     /** Eine Verbindung zum gewählten NAS über [client] (Mail, Kalender, Kontakte, Abgleich); null ohne Kopplung. */
     fun connection(client: okhttp3.OkHttpClient = shared): NasConnection? = link(registry.active?.id)?.connection(client)
@@ -397,19 +333,14 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
     }
 
     /** Zu einem anderen gekoppelten NAS wechseln. */
-    fun switchTo(id: String, deliberate: Boolean = true) {
-        val p = registry.profile(id) ?: return
-        // Bewusst gewählt (Umschalter, Seite „NAS und Konten“): jetzt darf die Agent-App es auch übernehmen.
-        if (deliberate && !p.agent) registry.update(id) { it.copy(agent = true) }
-        if (id == registry.active?.id) return
+    fun switchTo(id: String) {
+        if (registry.profile(id) == null || id == registry.active?.id) return
         registry.setActive(id)
         rebuild()
         afterSwitch()
     }
 
     private fun afterSwitch() {
-        // Die Agent-App folgt dem gewählten NAS (wenn sie damit gekoppelt ist, sonst fragt sie danach).
-        registry.active?.let { p -> (app as? SiblingHost)?.let { Sibling.select(app, it, p.pairing) } }
         openProgram = null
         programLink = null
         openAbout = false
@@ -422,10 +353,8 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
         QuickTiles.refresh(app)
     }
 
-    /** Die gewählte Kopplung ist neu (erste Kopplung oder von der Agent-App). */
-    fun paired(p: Pairing) {
-        // Die Agent-App darf sich jetzt mitkoppeln lassen.
-        (app as? SiblingHost)?.let { Sibling.announce(app, it) }
+    /** Die gewählte Kopplung ist neu (erste Kopplung). */
+    fun paired(@Suppress("UNUSED_PARAMETER") p: Pairing) {
         linkOrNew(activeId).sessions.forget()
         unpairedByNas = false
         rebuild()
@@ -451,7 +380,7 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
 
     /**
      * [fromLink]: angestoßen von einem Kopplungslink (Browser, andere App). Dann
-     * wird das neue NAS nicht gewählt und nicht der Agent-App angeboten, bis man
+     * wird das neue NAS nicht gewählt, bis man
      * es selbst im Umschalter wählt.
      */
     fun beginAdd(fromLink: Boolean = false): AddingPairingStore =
@@ -478,14 +407,13 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
         synchronized(links) { links.remove(id) }
         s.replacedKey?.let { runCatching { KeystoreDeviceKey(it).delete() } }
         if (!s.activate) {
-            // Aus einem Link: dazu, aber nicht gewählt und (noch) nicht für die Agent-App.
+            // Aus einem Link: dazu, aber nicht gewählt.
             addedQuietly = registry.profile(id)?.name
             rebuild()
             armAll()
             return
         }
         registry.setActive(id)
-        (app as? SiblingHost)?.let { Sibling.announce(app, it) }
         rebuild()
         afterSwitch()
         armAll()
@@ -546,7 +474,6 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
         }
         if (addresses == old.addresses || registry.active != profile) return
         registry.update(profile.id) { if (it.pairing == old) it.copy(pairing = old.copy(addresses = addresses)) else it }
-        agent = null
         rebuild()
     }
 
@@ -573,11 +500,7 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
         }
         if (vpnHere) scope.launch { io.github.ra5on.titanos.vpn.VpnRuntime.forget(remote = false) }
         val wasActive = id == registry.active?.id
-        // Agent und Arbeitsplatz (Fenster, eigene Einrichtung) dieses NAS gehen mit.
-        if (agent?.first?.startsWith("$id/") == true) {
-            agent?.second?.forget()
-            agent = null
-        }
+        // Der Arbeitsplatz (Fenster, eigene Einrichtung) dieses NAS geht mit.
         io.github.ra5on.titanos.workspace.WorkspaceSettings.of(app).forgetNas(id)
         // Startbildschirm dieses NAS (Einrichtung eines NAS vor 1.19, zuletzt gesehener Stand).
         io.github.ra5on.titanos.home.HomeLocal(app).forgetNas(id)
@@ -613,5 +536,21 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
             if (wasActive) afterSwitch() else WidgetRefresh.now(app)
         }
         QuickTiles.refresh(app)
+    }
+}
+
+/**
+ * Was der eingebaute KI-Agent bis 1.08 auf dem Gerät abgelegt hat: die Chats
+ * je NAS (`agent-titanos-<NAS>.json`), seine Geräteeinstellungen, geteilte
+ * Anhänge und seinen Mitteilungskanal. Seit 1.09
+ * gibt es ihn nicht mehr (Kyce ersetzt ihn), also weg damit.
+ */
+internal fun forgetAgentLeftovers(context: android.content.Context) {
+    runCatching {
+        context.filesDir.listFiles { f -> f.name.startsWith("agent-titanos-") && f.name.endsWith(".json") }?.forEach { it.delete() }
+        context.deleteSharedPreferences("agent-device")
+        context.deleteSharedPreferences("agent-talk")
+        java.io.File(context.cacheDir, "agent-share").deleteRecursively()
+        context.getSystemService(android.app.NotificationManager::class.java)?.deleteNotificationChannel("agent-answers")
     }
 }

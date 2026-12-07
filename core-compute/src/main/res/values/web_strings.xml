@@ -390,7 +390,7 @@
     <string name="w_delete_title">Volume {volume} löschen?</string>
     <string name="w_delete_warning">Alle Daten auf dem Volume {volume} werden unwiderruflich gelöscht. Die Platten sind danach leer und frei.</string>
     <string name="w_desktop_app_account">Mein Konto</string>
-    <string name="w_desktop_app_agent">KI-Agent</string>
+    <string name="w_desktop_app_agent">Kyce</string>
     <string name="w_desktop_app_appcenter">App-Center</string>
     <string name="w_desktop_app_backup">Sicherung</string>
     <string name="w_desktop_app_calendar">Kalender</string>
@@ -476,7 +476,6 @@
     <string name="w_desktop_folder_rename">Umbenennen</string>
     <string name="w_desktop_folder_takeOutHint">Rechtsklick nimmt das Programm aus dem Ordner</string>
     <string name="w_desktop_gallery_addSize">{name} in Größe {size} hinzufügen</string>
-    <string name="w_desktop_gallery_agent">Fragen stellen, sehen, was wartet und was läuft</string>
     <string name="w_desktop_gallery_backups">Letzte und laufende Sicherungen</string>
     <string name="w_desktop_gallery_camera">Bild einer Kamera des NVR</string>
     <string name="w_desktop_gallery_clock">Uhrzeit und Datum</string>
@@ -655,13 +654,6 @@
     <string name="w_desktop_wallpaper_wave">Welle</string>
     <string name="w_desktop_wallpaper_weltraum">Weltraum</string>
     <string name="w_desktop_wallpaper_wueste">Wüste</string>
-    <string name="w_desktop_widget_agent">KI-Agent</string>
-    <string name="w_desktop_widget_agentAsk">Frag den Agenten …</string>
-    <string name="w_desktop_widget_agentIdle">Nichts offen. Stell eine Frage.</string>
-    <string name="w_desktop_widget_agentOff">Der KI-Agent ist nicht eingeschaltet oder für dieses Konto nicht freigegeben.</string>
-    <string name="w_desktop_widget_agentOpen">KI-Agent öffnen</string>
-    <string name="w_desktop_widget_agentRuns">arbeitet</string>
-    <string name="w_desktop_widget_agentWaits">wartet auf dich</string>
     <string name="w_desktop_widget_allGood">Alles in Ordnung</string>
     <string name="w_desktop_widget_allGoodText">Volumes ohne Befund</string>
     <string name="w_desktop_widget_attention">Bitte ansehen</string>
@@ -2882,8 +2874,8 @@
     <string name="w_nvr_menu_recordings">Aufnahmen</string>
     <string name="w_nvr_menu_settings">Einstellungen</string>
     <string name="w_nvr_notify_admin">Administrator</string>
-    <string name="w_nvr_notify_agent">KI-Agent</string>
-    <string name="w_nvr_notify_agentHint">Der KI-Agent bekommt die Meldungen dieser Kamera mit.</string>
+    <string name="w_nvr_notify_agent">Kyce</string>
+    <string name="w_nvr_notify_agentHint">Kyce bekommt die Meldungen dieser Kamera mit.</string>
     <string name="w_nvr_notify_always">Meldet jederzeit</string>
     <string name="w_nvr_notify_daily">täglich</string>
     <string name="w_nvr_notify_day_1">Mo</string>
@@ -2914,7 +2906,7 @@
     <string name="w_nvr_notify_loading">Die Konten werden geladen …</string>
     <string name="w_nvr_notify_main">Meldungen der Kameras</string>
     <string name="w_nvr_notify_mainOff">Die Meldungen aller Kameras sind ausgeschaltet (NVR › Einstellungen › Benachrichtigungen). Bis sie wieder an sind, meldet diese Kamera nichts.</string>
-    <string name="w_nvr_notify_mainOffHint">Aus: Keine Kamera meldet etwas – keine Glocke, kein Push, keine E-Mail, nichts an den KI-Agenten. Home Assistant bekommt die Zustände der Kameras weiter.</string>
+    <string name="w_nvr_notify_mainOffHint">Aus: Keine Kamera meldet etwas – keine Glocke, kein Push, keine E-Mail, nichts an Kyce. Home Assistant bekommt die Zustände der Kameras weiter.</string>
     <string name="w_nvr_notify_mainOnHint">An: Jede Kamera meldet, wie bei ihr eingestellt. Darunter steht, wer was bekommt.</string>
     <string name="w_nvr_notify_noAddress">E-Mail: Das Konto hat keine eigene E-Mail-Adresse eingetragen.</string>
     <string name="w_nvr_notify_noDevice">Push: Das Konto hat kein Gerät für Mitteilungen angemeldet.</string>
@@ -3715,9 +3707,9 @@
     <string name="w_push_enable">Mitteilungen einschalten</string>
     <string name="w_push_enabled">Mitteilungen sind auf diesem Gerät eingeschaltet.</string>
     <string name="w_push_homeScreen">Auf dem iPhone und iPad gibt es Mitteilungen nur für TitanOS auf dem Home-Bildschirm: in Safari auf „Teilen“ › „Zum Home-Bildschirm“ tippen, TitanOS von dort öffnen und hier einschalten. Die Seite braucht dafür ein gültiges Zertifikat (zum Beispiel über Tailscale oder Let\'s Encrypt).</string>
-    <string name="w_push_intro">Dieses Gerät zeigt dann Meldungen von TitanOS (dieselben wie die Glocke, ab der Stufe unter „Verschicken ab“) und Mitteilungen des KI-Agenten sowie Meldungen der Kameras, bei denen ein Administrator dich als Empfänger gewählt hat, auch wenn TitanOS gerade nicht offen ist; jede Art lässt sich je Gerät abwählen. Die Meldungen laufen über den Push-Dienst des Browsers (bei Apple, Google, Mozilla oder Microsoft); das NAS braucht dafür Internet.</string>
-    <string name="w_push_introPersonal">Dieses Gerät zeigt dann die Mitteilungen deines KI-Agenten: Auftrag fertig, Freigabe nötig, Erinnerungen, und Meldungen der Kameras, bei denen ein Administrator dich als Empfänger gewählt hat. Meldungen des NAS bekommen nur Besitzer und Administratoren. Die Mitteilungen laufen über den Push-Dienst des Browsers (bei Apple, Google, Mozilla oder Microsoft).</string>
-    <string name="w_push_kindAgent">KI-Agent</string>
+    <string name="w_push_intro">Dieses Gerät zeigt dann Meldungen von TitanOS (dieselben wie die Glocke, ab der Stufe unter „Verschicken ab“) und Mitteilungen von Kyce sowie Meldungen der Kameras, bei denen ein Administrator dich als Empfänger gewählt hat, auch wenn TitanOS gerade nicht offen ist; jede Art lässt sich je Gerät abwählen. Die Meldungen laufen über den Push-Dienst des Browsers (bei Apple, Google, Mozilla oder Microsoft); das NAS braucht dafür Internet.</string>
+    <string name="w_push_introPersonal">Dieses Gerät zeigt dann die Mitteilungen von Kyce (Auftrag fertig, Freigabe nötig, Erinnerungen) und Meldungen der Kameras, bei denen ein Administrator dich als Empfänger gewählt hat. Meldungen des NAS bekommen nur Besitzer und Administratoren. Die Mitteilungen laufen über den Push-Dienst des Browsers (bei Apple, Google, Mozilla oder Microsoft).</string>
+    <string name="w_push_kindAgent">Kyce</string>
     <string name="w_push_kindCamera">Kameras</string>
     <string name="w_push_kindNas">Meldungen von TitanOS</string>
     <string name="w_push_none">Noch kein Gerät eingeschaltet.</string>

@@ -238,54 +238,17 @@ object NotifyRuntime {
         }
     }
 
-    /**
-     * Mitteilungen, die gerade nicht klingeln, weil man das Ziel schon vor sich
-     * hat: die Antwort des KI-Agenten in einem Chat, der in der App offen und zu
-     * sehen ist (gleiche Regel wie das NAS und das Web, TitanOS 0.86). Sie stehen
-     * gleich als gelesen in der Liste. Die TitanOS-App setzt die Regel.
-     */
-    @Volatile
-    var onScreen: (Note) -> Boolean = { false }
-
-    /**
-     * Mitteilungen, die schon in der Leiste stehen, weil die App sie selbst
-     * gezeigt hat: die Antwort des KI-Agenten, wenn die App dem Lauf folgte
-     * (AnswerNotifier, 1.03). Sie stehen ungelesen in der Liste, klingeln aber
-     * nicht noch einmal. Gefragt wird nur für Mitteilungen, die sonst wirklich
-     * erschienen; die TitanOS-App merkt sich dabei, was das NAS gemeldet hat.
-     */
-    @Volatile
-    var shownElsewhere: (nas: String, Note) -> Boolean = { _, _ -> false }
-
     /** Nimmt Mitteilungen eines NAS auf (Abruf oder Strom) und zeigt die neuen an; mit [lock]. */
     internal fun take(context: Context, nas: String, items: List<Note>, latest: String, quiet: Boolean) {
         val fresh = inbox(context, nas).update { state ->
             val m = Inbox.merge(state, items, latest, quiet, System.currentTimeMillis())
-            val seen = m.fresh.filter { runCatching { onScreen(it) }.getOrDefault(false) }
-            (if (seen.isEmpty()) m.state else Inbox.markRead(m.state, seen.map { it.id })) to (m.fresh - seen.toSet())
+            m.state to m.fresh
         }
         if (items.isNotEmpty()) changed()
         if (!nasOn(context, nas) || fresh.isEmpty() || !Poster.permitted(context)) return
         val settings = NotifySettingsStore(context).load()
-        val ring = fresh.filter { settings.rings(it.kind) }.filterNot { runCatching { shownElsewhere(nas, it) }.getOrDefault(false) }
+        val ring = fresh.filter { settings.rings(it.kind) }
         Poster.post(context, NotifyNas(nas, nameOf(nas)), ring, settings)
-    }
-
-    /**
-     * Alle Mitteilungen aller NAS, auf die [match] zutrifft, als gelesen merken
-     * und aus der Leiste nehmen (z. B. ein Chat des KI-Agenten erscheint).
-     */
-    fun readWhere(context: Context, match: (Note) -> Boolean) {
-        var any = false
-        for (n in nasList()) {
-            val hit = inbox(context, n.id).update { s ->
-                val ids = s.items.filter { it.id !in s.read && runCatching { match(it) }.getOrDefault(false) }
-                (if (ids.isEmpty()) s else Inbox.markRead(s, ids.map { it.id })) to ids
-            }
-            for (note in hit) Poster.cancel(context, Poster.tagOf(n.id, note))
-            if (hit.isNotEmpty()) any = true
-        }
-        if (any) changed()
     }
 
     /**

@@ -5,7 +5,7 @@ import re
 import sys
 
 server = Path(sys.argv[1]) / "backend/internal/api"
-net = next(Path("core-net/src/main").rglob("PersonalAgent.kt")).parent
+net = next(Path("core-net/src/main").rglob("TitanApi.kt")).parent
 methods = r"GET|POST|PUT|DELETE|PATCH"
 routes = set()
 for path in server.glob("*.go"):
@@ -16,25 +16,25 @@ if len(sys.argv) > 2:
     routes.update((method.upper(), path.removeprefix("/api/v1").lstrip("/"))
                   for path, ops in spec["paths"].items() for method in ops)
 
-personal = re.findall(r'\("(' + methods + r')", "([^"]+)"\)', (net / "PersonalAgent.kt").read_text().split("@Serializable")[0])
-assert len(personal) >= 16
-# The optional personal-agent calls were introduced together in 1.83.
-if not (server / "personal_approvals.go").exists():
-    personal = [(m, p) for m, p in personal if p.split("/")[0] not in {"approvals", "kill"}]
-required = {(method, "personal-agent/" + path) for method, path in personal}
-required.update((verb.upper(), path.replace("$id", "{id}"))
-                for verb, path in re.findall(r'\b(get|post)(?:<[^>]+>)?\("([^"]+)"', (net / "TitanApi.kt").read_text()))
-watch = {("GET", "personal-agent/state"), ("POST", "personal-agent/jobs"),
-         ("GET", "personal-agent/jobs/{id}"), ("POST", "personal-agent/jobs/{id}/{action}"),
-         ("POST", "agent/speech/hear"), ("POST", "agent/speech/say")}
-required.update(watch)
+required = {(verb.upper(), path.replace("$id", "{id}"))
+            for verb, path in re.findall(r'\b(get|post)(?:<[^>]+>)?\("([^"]+)"', (net / "TitanApi.kt").read_text())}
+# Nod ends with TitanOS 1.92; the app treats a missing nod/mine as "no Nod".
+if not (server / "nod.go").exists():
+    required.discard(("GET", "nod/mine"))
 required.update({("GET", "openapi.json"), ("GET", "notifications"), ("POST", "notifications/read"),
                  ("POST", "notifications/dismiss"), ("POST", "apps/{app}/window"), ("GET", "certs/{file}")})
+# Delete dialog of the users program, from TitanOS 1.92 (older NAS: 404, the dialog without the list).
+if (server / "account_data.go").exists():
+    required.add(("GET", "users/{name}/account-data"))
+# What the watch calls (app-watch WatchApi) must be open for watch sessions too.
+watch = {("GET", "system"), ("GET", "storage"), ("GET", "app/notifications"),
+         ("GET", "homeassistant/entities"), ("POST", "homeassistant/call"),
+         ("GET", "docker"), ("POST", "docker/containers/{id}/{action}"),
+         ("GET", "vms"), ("POST", "vms/{name}/{action}"),
+         ("GET", "nvr/cameras"), ("GET", "nvr/cameras/{id}/snapshot.jpg"),
+         ("GET", "nvr/events"), ("GET", "nvr/events/{id}/thumbnail.jpg")}
+required.update(watch)
 allowed = set(re.findall(r'"(' + methods + r') /api/v1/([^"]+)":\s*true', (server / "appwatch_rights.go").read_text()))
-if (server / "personal_approvals.go").exists():
-    bridge = set(re.findall(r'^(' + methods + r') /api/v1/(.+)$', (net / "AgentRoutes.kt").read_text(), re.M))
-    assert len([p for _, p in bridge if p.startswith("personal-agent/")]) >= 76
-    required.update(bridge)
 missing = required - routes | (watch - allowed)
 if missing:
     sys.exit("Missing TitanOS methods: " + repr(sorted(missing)))

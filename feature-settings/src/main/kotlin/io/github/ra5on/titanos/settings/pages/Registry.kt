@@ -53,7 +53,7 @@ object Pages {
             "backups", "backups/data", "backups/applications", "backups/configuration", "backups/coverage", "backups/restore" ->
                 io.github.ra5on.titanos.settings.pages.backups.BackupsPage(a, id)
             "homeassistant" -> io.github.ra5on.titanos.settings.pages.smarthome.HomeAssistantPage(a)
-            "agent" -> io.github.ra5on.titanos.settings.pages.smarthome.AgentPage(a)
+            "kyce" -> io.github.ra5on.titanos.settings.pages.smarthome.KycePage(a)
             "speech" -> io.github.ra5on.titanos.settings.pages.smarthome.SpeechPage(a)
             "app/look" -> io.github.ra5on.titanos.settings.pages.app.DeviceLookPage()
             "app/guard" -> io.github.ra5on.titanos.settings.pages.app.GuardPage()

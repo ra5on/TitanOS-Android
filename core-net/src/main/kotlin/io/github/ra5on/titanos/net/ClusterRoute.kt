@@ -7,7 +7,7 @@ import okhttp3.Response
  * Anfragen an einen anderen Knoten des Clusters über das gekoppelte NAS, wie
  * das Web (lib/cluster-node.ts `apiPath`): `/api/v1/X` wird
  * `/api/v1/cluster/nodes/<node>/api/X`. Anmeldung, eigenes Konto, Darstellung,
- * der Cluster selbst, Agent, Mail, Kalender und Kontakte bleiben bei diesem
+ * der Cluster selbst, Mail, Kalender und Kontakte bleiben bei diesem
  * NAS, ebenso alle Routen der App (`/api/v1/app/…`: Kopplung, Sitzung,
  * Mitteilungen, Foto-Sicherung, Abgleich). Das NAS prüft das Recht selbst
  * (Konto des Knotens, `handleClusterProxy`).
@@ -37,7 +37,6 @@ class ClusterRoute(private val node: String) : Interceptor {
             Regex("^/app-icon"),
             Regex("^/restore"),
             Regex("^/welcome"),
-            Regex("^/agent(/|$)"),
             Regex("^/mail(/|$)"),
             Regex("^/calendar(/|$)"),
             Regex("^/contacts(/|$)"),

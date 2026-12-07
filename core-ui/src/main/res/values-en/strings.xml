@@ -47,4 +47,7 @@
     <string name="ui_undo">Undo</string>
     <string name="ui_dock_remove">Remove %1$s from dock</string>
     <string name="ui_dock_edit">Edit dock</string>
+    <string name="ui_kyce_open">Open with Kyce</string>
+    <string name="ui_kyce_settings_app">You set the rules of Kyce in the Kyce app.</string>
+    <string name="ui_kyce_settings_web">You set the rules of Kyce in the Kyce app or in the browser under Settings › Kyce.</string>
 </resources>

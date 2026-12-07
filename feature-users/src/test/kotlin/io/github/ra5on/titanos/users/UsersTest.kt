@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Regeln wie users-view.ts, account-agent-data.ts und die Anfragen der Kontoseite. */
+/** Regeln wie users-view.ts, account-data.ts und die Anfragen der Kontoseite. */
 class UsersTest {
     private val nas = FakeNas().start()
     private val api = UsersApi(nas.env().http)
@@ -49,19 +49,30 @@ class UsersTest {
         assertFalse(mayLock("chris", "owner", a("alex"), accounts + Account("chris", role = "owner", disabled = true)))
     }
 
-    @Test fun agentData() {
-        val lines = agentDataLines(Json { ignoreUnknownKeys = true }.decodeFromString(res("agent-sam.json")))!!
-        assertEquals("users.agentData.chats" to 12, lines.deleted[0])
-        assertEquals("users.agentData.projects" to 2, lines.deleted[1])
-        assertTrue(lines.deleted.contains("users.agentData.part.folder" to null))
-        assertTrue(lines.deleted.contains("users.agentData.contacts" to 81))
-        assertEquals("users.agentData.handedOver" to 1, lines.kept)
+    @Test fun accountData() {
+        val lines = accountDataLines(Json { ignoreUnknownKeys = true }.decodeFromString(res("account-data-sam.json")))!!
+        assertEquals(
+            listOf<Pair<String, Int?>>(
+                "users.accountData.mailAccounts" to 1,
+                "users.accountData.calendarEvents" to 230,
+                "users.accountData.contacts" to 81,
+                "users.accountData.reminders" to 7,
+            ),
+            lines.deleted,
+        )
         assertNull(lines.note)
-        assertNull(agentDataLines(AgentData()))
-        assertEquals("users.agentData.nothing", agentDataLines(AgentData(available = true))!!.note)
-        val off = agentDataLines(AgentData(available = false, calendarUnknown = true))!!
-        assertEquals("users.agentData.unavailable", off.note)
-        assertTrue(off.deleted.contains("users.agentData.part.calendar" to null))
+        // Keine Antwort dieser Art (etwa ein altes NAS): keine Liste.
+        assertNull(accountDataLines(AccountData()))
+        assertEquals("users.accountData.nothing", accountDataLines(AccountData(mailAccounts = 0.0))!!.note)
+        // Ohne Daten-Volume nur genannt, nie „0“; Zahlen zählen dann nicht.
+        val off = accountDataLines(AccountData(mailAccounts = 2.7, contacts = 5.0, calendarUnknown = true))!!
+        assertEquals(listOf<Pair<String, Int?>>("users.accountData.mailAccounts" to 2, "users.accountData.part.calendar" to null), off.deleted)
+        assertNull(off.note)
+    }
+
+    @Test fun accountDataRequest() = runBlocking {
+        nas.on("GET", "users/sam/account-data", res("account-data-sam.json"))
+        assertEquals(7.0, api.accountData("sam").reminders)
     }
 
     @Test fun requests() = runBlocking {

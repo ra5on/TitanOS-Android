@@ -41,8 +41,6 @@
     <string name="notify_kind_mail_text">Nur Posteingang</string>
     <string name="notify_kind_calendar">Termine und Erinnerungen</string>
     <string name="notify_kind_calendar_text">Wenn die Kalender-App des Handys das nicht schon tut</string>
-    <string name="notify_kind_agent">KI-Agent</string>
-    <string name="notify_kind_agent_text">Antworten und Rückfragen (Agent-App)</string>
     <string name="notify_kind_nvr">NVR</string>
     <string name="notify_kind_nvr_text">Personen, Fahrzeuge</string>
 

@@ -7,21 +7,14 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.ra5on.titanos.settings.SmartHomeFixtures.de
-import io.github.ra5on.titanos.settings.common.a
 import io.github.ra5on.titanos.settings.common.o
 import io.github.ra5on.titanos.settings.common.str
-import io.github.ra5on.titanos.settings.pages.smarthome.filled
-import io.github.ra5on.titanos.settings.pages.smarthome.lean
-import io.github.ra5on.titanos.settings.pages.smarthome.nasAction
 import io.github.ra5on.titanos.settings.shell.SettingsApp
 import io.github.ra5on.titanos.settings.shell.SettingsNav
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -31,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 
-/** Was die Seiten Home Assistant, Sprachdienste und KI-Agent ans NAS schicken. */
+/** Was die Seiten Home Assistant und Sprachdienste ans NAS schicken. */
 @RunWith(RobolectricTestRunner::class)
 // Wie die Bildtests: alle Klassen im selben Robolectric-Sandkasten (gemischt hingen sie im vollen Lauf).
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -139,62 +132,5 @@ class SmartHomeApiTest {
         val req = nas.requests.last { it.first == "DELETE" }
         assertEquals("speech/download", req.second)
         assertEquals("""{"kind":"model","id":"small"}""", req.third)
-    }
-
-    @Test
-    fun agentOpeningIsNoChange() {
-        val nav = open("/settings/agent", "agent/volumes")
-        for (tab in listOf("connection", "rights", "accounts", "phone", "ha", "initiative", "instruction")) {
-            nav.tab = tab
-            shots.settle(500)
-        }
-        nav.tab = "overview"
-        shots.settle(500)
-        assertTrue(compose.onAllNodes(hasText(de("agent.unsaved"))).fetchSemanticsNodes().isEmpty())
-    }
-
-    @Test
-    fun agentSaveKeepsFields() {
-        val nav = open("/settings/agent", "agent/volumes")
-        nav.tab = "initiative"
-        shots.settle(800)
-        switch(de("agent.weeklyReport"))
-        click(de("common.save"))
-        val body = sent("PUT", "agent/settings")
-        assertEquals("false", body["weeklyReport"].toString())
-        assertEquals("""{"a":1}""", body["unbekannt"].toString())
-        assertEquals("x", body.o("features").str("rev"))
-        // Die getrennten Felder des NAS gehen zusammen zurück; titand trennt sie selbst wieder.
-        assertEquals("allow", body.o("policy").o("areas").str("history"))
-        assertFalse(body.o("policy").containsKey("extraAreas"))
-        assertEquals("""["automation","light"]""", body.o("homeassistant").o("release")["domains"].toString())
-        assertEquals("""{"domain:lock":"deny","entity:light.flur":"allow"}""", body.o("homeassistant")["entities"].toString())
-        assertEquals("""["notify.mobile_app_iphone"]""", body.o("homeassistant")["notify"].toString())
-        assertEquals("n8n", body.a("mcp")[0].let { it as JsonObject }.str("name"))
-    }
-
-    @Test
-    fun leanTreatsEmptyAsMissing() {
-        val a = Json.parseToJsonElement("""{"a":"","b":0,"c":false,"d":[],"e":{},"f":{"g":""},"h":1}""")
-        assertEquals("""{"h":1}""", lean(a).toString())
-    }
-
-    @Test
-    fun filledMergesSplitFields() {
-        val s = filled(Json.parseToJsonElement(SmartHomeFixtures.agentSettings) as JsonObject)
-        assertEquals(JsonPrimitive("allow"), s.o("policy").o("areas")["history"])
-        assertFalse(s.o("homeassistant").o("release").containsKey("extraDomains"))
-    }
-
-    @Test
-    fun actionRightsLikeGo() {
-        val p = Json.parseToJsonElement("""{"preset":"standard"}""") as JsonObject
-        assertEquals("suggest", nasAction(p, "mail.send"))
-        assertEquals("ask", nasAction(p, "event.delete"))
-        assertEquals("allow", nasAction(p, "mail.read"))
-        val all = Json.parseToJsonElement("""{"preset":"all"}""") as JsonObject
-        assertEquals("ask", nasAction(all, "mail.send"))
-        val read = Json.parseToJsonElement("""{"preset":"read"}""") as JsonObject
-        assertEquals("deny", nasAction(read, "contact.create"))
     }
 }

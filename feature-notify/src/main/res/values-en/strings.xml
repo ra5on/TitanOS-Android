@@ -41,8 +41,6 @@
     <string name="notify_kind_mail_text">Inbox only</string>
     <string name="notify_kind_calendar">Events and reminders</string>
     <string name="notify_kind_calendar_text">If the phone\'s calendar app does not already do it</string>
-    <string name="notify_kind_agent">AI agent</string>
-    <string name="notify_kind_agent_text">Answers and questions (agent app)</string>
     <string name="notify_kind_nvr">NVR</string>
     <string name="notify_kind_nvr_text">People, vehicles</string>
 

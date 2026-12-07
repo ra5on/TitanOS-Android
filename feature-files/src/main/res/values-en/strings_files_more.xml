@@ -283,7 +283,6 @@
     <string name="search_week">Last week</string>
     <string name="search_where">Where</string>
     <string name="search_year">Last year</string>
-    <string name="sibling_href_unsupported">The TitanOS app does not embed pages of the web interface; only files.</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>
     <string name="sort_modified">Modified</string>

@@ -16,7 +16,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <queries>
-        <package android:name="io.github.ra5on.titanos.agent" />
+        <package android:name="io.github.ra5on.kyce" />
     </queries>
     <application>
         <!-- Schnelleinstellungs-Kachel „TitanOS VPN“. -->

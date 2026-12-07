@@ -32,7 +32,7 @@ object UpdateCheck {
             val source = ReleaseSource(http)
             val all = source.releases()
             val own = AppKind.own(context.packageName)
-            // Nur die eigene App; die Agent-App bekommt ab 1.01 keine Updates mehr (ihr Agent ist in dieser App).
+            // Nur die eigene App; die Agent-App bekommt ab 1.01 keine Updates mehr (ihr Nachfolger ist die App Kyce).
             val mine = ReleaseSource.pick(all, Installer.versionCode(context, own), settings.includeTest, own)
             UpdateState.available = mine
             UpdateState.lastError = null

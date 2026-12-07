@@ -27,7 +27,7 @@ import io.github.ra5on.titanos.widgets.R as WidgetsR
 
 /**
  * Schnelleinstellungen (Kacheln oben in Android): Foto-Sicherung jetzt
- * starten oder pausieren, NAS-Zustand, Agent fragen. Die Kachel „TitanOS VPN“
+ * starten oder pausieren, NAS-Zustand. Die Kachel „TitanOS VPN“
  * kommt aus feature-vpn.
  */
 object QuickTiles {
@@ -171,24 +171,5 @@ class NasTile : TileService() {
         super.onClick()
         val nas = WidgetRuntime.active()
         with(QuickTiles) { open(appIntent(this@NasTile).putExtra(NasRegistry.EXTRA_NAS, nas)) }
-    }
-}
-
-/** „Agent fragen“: öffnet die Agent-App zum Schreiben (ihre Schnittstelle ASK). */
-class AgentTile : TileService() {
-    override fun onStartListening() {
-        super.onStartListening()
-        val tile = qsTile ?: return
-        tile.label = getString(R.string.tile_agent)
-        tile.subtitle = getString(R.string.tile_agent_sub)
-        tile.icon = Icon.createWithResource(this, R.drawable.ic_sc_agent)
-        tile.state = Tile.STATE_INACTIVE
-        tile.updateTile()
-    }
-
-    override fun onClick() {
-        super.onClick()
-        val ask = Shortcuts.askAgent(this)
-        with(QuickTiles) { open(ask) }
     }
 }

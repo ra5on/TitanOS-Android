@@ -101,7 +101,6 @@ fun glyphFor(n: Note): Pair<String, String> {
     return when (n.kind) {
         Category.Mail -> "mail" to "blue"
         Category.Calendar -> "calendar" to "violet"
-        Category.Agent -> "agent" to "teal"
         Category.Nvr -> "nvr" to "red"
         Category.Nas -> when {
             tag.startsWith("backup") || tag.startsWith("replication") || tag.startsWith("snapshot") -> "backup" to "green"

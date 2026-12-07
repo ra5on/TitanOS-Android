@@ -197,13 +197,8 @@ class MultiNasTest {
         assertEquals(NasRegistry.LEGACY_ID, graph.activeProfile!!.id)
         assertEquals("eltern", graph.addedQuietly)
         val id = adding.landed
-        assertFalse(graph.registry.profile(id)!!.agent)
-        // Wechsel aus Widget oder Mitteilung ist keine bewusste Wahl, der Umschalter schon.
-        graph.switchTo(id, deliberate = false)
-        assertFalse(graph.registry.profile(id)!!.agent)
-        graph.switchTo(NasRegistry.LEGACY_ID)
         graph.switchTo(id)
-        assertTrue(graph.registry.profile(id)!!.agent)
+        assertEquals(id, graph.activeProfile!!.id)
     }
 
     @Test
