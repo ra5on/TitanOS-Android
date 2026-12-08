@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -168,7 +168,7 @@ fun Workspace(
             if (wm.focused == null && !overlay) focus.requestFocus()
         }
         WallpaperFill(prefs.wallpaper, light, state.access, Modifier.matchParentSize())
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             TopBar(state) { state.launcher = true }
             Box(
                 Modifier.fillMaxWidth().weight(1f)

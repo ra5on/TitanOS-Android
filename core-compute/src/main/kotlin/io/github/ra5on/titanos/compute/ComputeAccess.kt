@@ -40,9 +40,9 @@ import java.util.concurrent.TimeUnit
 class ComputeAccess(
     endpoints: List<Endpoint>,
     sessions: SessionManager?,
-    val cacheKey: String = sessions?.owner() ?: endpoints.joinToString { it.base.toString() },
+    val cacheKey: String = java.util.UUID.randomUUID().toString(),
 ) {
-    val connection = NasConnection(endpoints, sessions)
+    val connection = NasConnection(endpoints, sessions, cacheKey)
 
     private val sockets: List<Pair<HttpUrl, OkHttpClient>> =
         endpoints.sortedBy { if (it.kind == AddressKind.LAN) 0 else 1 }.map { e ->
@@ -135,14 +135,7 @@ class ComputeAccess(
         fun jsonOf(text: String): RequestBody = text.toRequestBody(JSON)
 
         fun forPairing(shared: OkHttpClient, pairing: Pairing, sessions: SessionManager): ComputeAccess =
-            ComputeAccess(Endpoint.forPairing(shared, pairing), sessions, mediaScope(pairing))
-
-        internal fun mediaScope(pairing: Pairing): String {
-            val addresses = pairing.addresses.filterNot { it.isVpn }
-            val pins = addresses.map { it.spki }.filter { it.isNotEmpty() }.distinct().sorted()
-            val origin = pins.ifEmpty { addresses.map { it.server }.distinct().sorted() }
-            return (listOf(pairing.device, pairing.user, pairing.node) + origin).joinToString("\u0000")
-        }
+            ComputeAccess(Endpoint.forPairing(shared, pairing), sessions, pairing.mediaScope(sessions.profileId))
 
         /** Ein Pfadabschnitt wie encodeURIComponent im Web. */
         fun seg(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")

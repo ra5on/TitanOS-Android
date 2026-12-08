@@ -148,8 +148,9 @@ class NasDocumentsProvider : DocumentsProvider() {
         // Das NAS beim Öffnen: dorthin geht die Datei, auch wenn inzwischen ein anderes gewählt ist.
         val nas = FilesRuntime.activeNas()
         val isNew = documentId in pending
-        val entry = if (isNew) null else runBlocking { runCatching { api().list(root, path.substringBeforeLast('/', "")) }.getOrNull() }?.firstOrNull { it.name == path.substringAfterLast('/') }
-        val file = local(root, path, entry, needContent = !isNew && (!write || mode.contains('r') || mode.contains('a')))
+        val reader = api()
+        val entry = if (isNew) null else runBlocking { runCatching { reader.list(root, path.substringBeforeLast('/', "")) }.getOrNull() }?.firstOrNull { it.name == path.substringAfterLast('/') }
+        val file = local(reader, root, path, entry, needContent = !isNew && (!write || mode.contains('r') || mode.contains('a')))
         Recents.add(ctx, root, path, entry?.size ?: file.length(), entry?.modified.orEmpty())
         if (!write) return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         val m = ParcelFileDescriptor.parseMode(mode)
@@ -248,15 +249,15 @@ class NasDocumentsProvider : DocumentsProvider() {
     }
 
     /** Eine lesbare Kopie: die Offline-Kopie, eine noch gültige im Cache oder frisch geladen. */
-    private fun local(root: String, path: String, entry: FileEntry?, needContent: Boolean): File {
+    private fun local(reader: FilesApi, root: String, path: String, entry: FileEntry?, needContent: Boolean): File {
         if (!needContent) return File(ctx.cacheDir, "doc-write").apply { mkdirs() }.let { File(it, "${System.nanoTime()}-${path.substringAfterLast('/')}") }
         FilesRuntime.offline?.copyOf(root, path)?.takeIf { it.exists() && (entry == null || it.length() == entry.size) }?.let { offline ->
             val copy = File(ctx.cacheDir, "doc-write").apply { mkdirs() }.let { File(it, "${System.nanoTime()}-${offline.name}") }
             offline.copyTo(copy, overwrite = true)
             return copy
         }
-        val f = NasImages.cacheFile(ctx, root, path, entry?.modified.orEmpty() + System.nanoTime())
-        runBlocking { api().downloadTo(root, path, f) }
+        val f = NasImages.cacheFile(ctx, reader, root, path, entry?.modified.orEmpty() + System.nanoTime())
+        runBlocking { reader.downloadTo(root, path, f) }
         return f
     }
 

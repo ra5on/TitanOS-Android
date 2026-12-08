@@ -48,6 +48,7 @@ class Endpoint(val base: HttpUrl, val client: OkHttpClient, val kind: AddressKin
 class NasConnection(
     endpoints: List<Endpoint>,
     private val sessions: SessionManager?,
+    val mediaScope: String = java.util.UUID.randomUUID().toString(),
     /** Darf eine Antwort im Heimnetz dem VPN als „zu Hause“ gelten? Nur beim NAS des VPN ([VpnRoute.owns]). */
     private val reportsHome: () -> Boolean = { true },
 ) {
@@ -122,7 +123,7 @@ class NasConnection(
 
         /** Mit gewähltem Cluster-Knoten ([Pairing.node]) gehen die Anfragen über dieses NAS an ihn. */
         fun forPairing(shared: OkHttpClient, pairing: Pairing, sessions: SessionManager): NasConnection =
-            NasConnection(Endpoint.forPairing(shared, pairing), sessions) { VpnRoute.owns(pairing) }
+            NasConnection(Endpoint.forPairing(shared, pairing), sessions, pairing.mediaScope(sessions.profileId)) { VpnRoute.owns(pairing) }
 
         /**
          * Immer das gekoppelte NAS selbst, auch wenn in der App ein anderer
@@ -132,7 +133,9 @@ class NasConnection(
          * Dateirouten an den Knoten und der Abschluss ans gekoppelte NAS.
          */
         fun toPairedNas(shared: OkHttpClient, pairing: Pairing, sessions: SessionManager?): NasConnection =
-            NasConnection(Endpoint.forPairing(shared, pairing.withoutNode()), sessions) { VpnRoute.owns(pairing) }
+            pairing.withoutNode().let { direct ->
+                NasConnection(Endpoint.forPairing(shared, direct), sessions, direct.mediaScope(sessions?.profileId.orEmpty())) { VpnRoute.owns(pairing) }
+            }
 
         const val USER_AGENT = "TitanOS-Android"
     }

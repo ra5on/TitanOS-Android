@@ -299,6 +299,7 @@ data class WebApp(
  * Rechte prüft immer das NAS; hier steht nur, was die App schickt.
  */
 class FilesApi(private val nas: NasConnection) {
+    internal val mediaScope: String get() = nas.mediaScope
 
     private fun url(base: HttpUrl, path: String, query: List<Pair<String, String>> = emptyList()): HttpUrl =
         base.newBuilder().encodedPath("/api/v1/$path").apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()

@@ -160,7 +160,7 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
     /** Schlüssel, Sitzung und Verbindungen eines NAS. */
     inner class NasLink(val id: String) {
         val key: DeviceKey = KeystoreDeviceKey(registry.profile(id)?.keyAlias ?: NasNames.keyAlias(id))
-        val sessions = SessionManager({ registry.profile(id)?.pairing }, key).also {
+        val sessions = SessionManager({ registry.profile(id)?.pairing }, key, id).also {
             it.onDeviceUnknown = { main.post { forget(id, byNas = true) } }
         }
 

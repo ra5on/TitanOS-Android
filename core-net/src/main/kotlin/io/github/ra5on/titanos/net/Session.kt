@@ -24,6 +24,7 @@ data class SessionCookie(val name: String, val token: String) {
 class SessionManager(
     private val pairing: () -> Pairing?,
     private val key: DeviceKey,
+    val profileId: String = "",
 ) {
     @Volatile
     private var cookie: SessionCookie? = null

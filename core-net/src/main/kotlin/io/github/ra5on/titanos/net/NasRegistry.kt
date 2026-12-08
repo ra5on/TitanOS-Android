@@ -151,7 +151,7 @@ class NasRegistry(private val storage: RegistryStorage, private val legacy: Regi
     }
 
     /** Ist dieses NAS mit diesem Konto schon gekoppelt? (gleicher Pin oder gleiche Adresse und gleiches Konto) */
-    fun findSame(pairing: Pairing): NasProfile? = state.profiles.firstOrNull { sameNas(it.pairing, pairing) }
+    fun findSame(pairing: Pairing): NasProfile? = state.profiles.singleOrNull { sameNas(it.pairing, pairing) }
 
     private fun save(next: NasRegistryState) {
         state = next

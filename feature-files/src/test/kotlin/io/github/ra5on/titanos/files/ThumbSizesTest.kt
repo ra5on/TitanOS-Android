@@ -6,6 +6,14 @@ import org.junit.Test
 /** Vorschaubilder in der echten Größe der Kachel (1.02). */
 class ThumbSizesTest {
     @Test
+    fun fileMediaKeysIncludeTheConnectionAndFileVersion() {
+        val key = fileMediaKey("fixture-one", "home", "photo.jpg", "v1", 320)
+        org.junit.Assert.assertNotEquals(key, fileMediaKey("fixture-two", "home", "photo.jpg", "v1", 320))
+        org.junit.Assert.assertNotEquals(key, fileMediaKey("fixture-one", "home", "photo.jpg", "v2", 320))
+        assertEquals(key, fileMediaKey("fixture-one", "home", "photo.jpg", "v1", 320))
+    }
+
+    @Test
     fun nasSizesAreTheOnesTheNasRenders() {
         // 104 dp bei 2,625-facher Dichte = 273 px; beschnitten braucht 4:3 eine lange Seite von 364 px.
         assertEquals(640, ThumbSizes.nas(273))

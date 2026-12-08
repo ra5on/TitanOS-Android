@@ -137,10 +137,11 @@ class ComputeAccessTest {
     @Test fun mediaScopesDistinguishOriginAccountAndNode() {
         val pairing = io.github.ra5on.titanos.net.Pairing("user", "device",
             listOf(io.github.ra5on.titanos.net.PinnedAddress("test.invalid", "fixture-a")))
-        val scope = ComputeAccess.mediaScope(pairing)
+        val scope = pairing.mediaScope("profile-a")
+        org.junit.Assert.assertNotEquals(scope, pairing.mediaScope("profile-b"))
         for (different in listOf(
             pairing.copy(user = "other"), pairing.copy(node = "node-b"),
             pairing.copy(addresses = listOf(io.github.ra5on.titanos.net.PinnedAddress("other.invalid", "fixture-b"))),
-        )) org.junit.Assert.assertNotEquals(scope, ComputeAccess.mediaScope(different))
+        )) org.junit.Assert.assertNotEquals(scope, different.mediaScope("profile-a"))
     }
 }
