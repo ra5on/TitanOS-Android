@@ -39,7 +39,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// Kleine gemeinsame Teile der Seiten Home Assistant, KI-Agent und
+// Kleine gemeinsame Teile der Seiten Home Assistant und
 // Sprachdienste (nur in diesem Paket; gehören eigentlich nach common/).
 
 /** `toggle(list, value)` der Web-Seiten: entfernt oder fügt sortiert hinzu. */

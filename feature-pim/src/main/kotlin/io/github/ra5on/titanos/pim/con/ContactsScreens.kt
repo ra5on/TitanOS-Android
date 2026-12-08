@@ -167,11 +167,7 @@ fun ContactsScreen(nas: NasConnection, stream: NasConnection?, onClose: () -> Un
     var route by remember { mutableStateOf(startRoute) }
     var group by rememberSaveable { mutableStateOf<String?>(null) }
     val go: (ConRoute) -> Unit = { route = it }
-    // Agent-Panel wie im Web: der offene Kontakt geht als Bezug mit.
-    val agent = remember(nas) { io.github.ra5on.titanos.agent.chat.AgentApi(nas, stream ?: nas) }
-    val openId = (route as? ConRoute.Detail)?.id
-    val agentContext = openId?.let { id -> io.github.ra5on.titanos.agent.panel.PanelContext.contact(model.items.firstOrNull { it.id == id }?.book ?: BOOK, id) }
-    io.github.ra5on.titanos.agent.panel.AgentPanelFrame(agent, "contacts", agentContext) { ContactsRoute(model, route, group, go, { group = it }, nas, stream, onClose, onSyncSettings) }
+    ContactsRoute(model, route, group, go, { group = it }, nas, stream, onClose, onSyncSettings)
 }
 
 @Composable
@@ -186,7 +182,6 @@ private fun ContactsRoute(
     onClose: () -> Unit,
     onSyncSettings: () -> Unit,
 ) {
-    // Die Breite, die die Kontakte haben (neben einem offenen Agent-Panel weniger).
     val width = currentWidth()
     when (val r = route) {
         ConRoute.Home -> ContactsHome(model, width, group, null, go, onClose, setGroup)
@@ -221,7 +216,7 @@ internal fun conProblemText(p: ConProblem): String = stringResource(
 private fun ConTop(title: String, onBack: (() -> Unit)?, backLabel: String = stringResource(UiR.string.ui_back), actions: @Composable () -> Unit = {}) {
     Box(Modifier.statusBarsPadding()) {
         TopBar(title, onBack = onBack, backLabel = backLabel) {
-            io.github.ra5on.titanos.agent.panel.AgentPanelButton()
+            io.github.ra5on.titanos.ui.KyceButton()
             actions()
         }
     }
@@ -322,7 +317,7 @@ private fun ContactList(
                 Text(stringResource(if (width.sidebar) UiR.string.ui_nav_home else R.string.con_lists), style = TitanType.rowTitle, color = c.accent)
             }
             Spacer(Modifier.weight(1f))
-            io.github.ra5on.titanos.agent.panel.AgentPanelButton()
+            io.github.ra5on.titanos.ui.KyceButton()
             IconButton(TitanIcons.gear, stringResource(R.string.con_settings), { go(ConRoute.Settings) })
             IconButton(TitanIcons.plus, stringResource(R.string.con_new), { go(ConRoute.Edit(null)) }, tint = c.accent)
         }

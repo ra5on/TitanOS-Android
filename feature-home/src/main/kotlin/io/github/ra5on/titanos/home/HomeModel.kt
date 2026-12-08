@@ -30,8 +30,7 @@ val ALL_PROGRAMS = listOf(
     Program("calendar", "calendar", "violet"),
     Program("contacts", "contacts", "green"),
     Program("notes", "notes", "yellow"),
-    Program("nod", "agent", "teal"),
-    // KI-Agent in der TitanOS-App wie im Web (nur, wenn das NAS ihn anbietet).
+    // Kyce (TitanOS 1.92) mit der Kennung des alten KI-Agenten wie im Web (apps.ts), nur mit `services.kyce`.
     Program("agent", "agent", "ember"),
     Program("backup", "backup", "green"),
     Program("nvr", "nvr", "red"),
@@ -51,17 +50,20 @@ val ALL_PROGRAMS = listOf(
 /**
  * Wie web/src/lib/desktop/apps.ts appAllowed(): Admin-Programme nur für
  * Besitzer/Administrator, Mail/Kalender/Kontakte nur mit `services[id] == true`,
+ * Kyce (`agent`) nur mit `services.kyce == true`,
  * Docker/VMs ausgeblendet, wenn der Dienst aus ist.
  */
 fun visiblePrograms(role: String, services: Map<String, Boolean>): List<Program> {
     val admin = role == "owner" || role == "admin"
     val adminOnly = setOf("shares", "storage", "docker", "vms", "lxc", "backup", "terminal", "users", "security")
-    val optIn = setOf("mail", "calendar", "contacts", "agent", "notes", "nod")
+    val optIn = setOf("mail", "calendar", "contacts", "agent", "notes")
     val service = mapOf("docker" to "docker", "vms" to "vms", "lxc" to "lxc")
+    // Der Schalter, der ein Programm einschaltet, wenn er anders heißt als das Programm.
+    val switch = mapOf("agent" to "kyce")
     return ALL_PROGRAMS.filter { p ->
         when {
             (p.id in adminOnly || p.id in ADMIN_TOOL_PROGRAMS) && !admin -> false
-            p.id in optIn -> services[p.id] == true
+            p.id in optIn -> services[switch[p.id] ?: p.id] == true
             service[p.id]?.let { services[it] == false } == true -> false
             else -> true
         }
@@ -124,9 +126,8 @@ class HomeModel(
     private val api: TitanApi,
     private val role: () -> String,
     hostname: String,
-    /** Listen für die Widgets „docker“ und „vms“ (über die App, sie kennt die Rechenprogramme); null: keine. */
-    private val directNas: Boolean = true,
     private val ownApps: (suspend () -> List<OwnedApp>)? = null,
+    /** Listen für die Widgets „docker“ und „vms“ (über die App, sie kennt die Rechenprogramme); null: keine. */
     private val lists: (suspend (String) -> List<WidgetItem>?)? = null,
 ) : ViewModel() {
     /** Welche Widgets gerade auf dem Startbildschirm stehen; nur deren Daten werden geholt. */
@@ -158,7 +159,6 @@ class HomeModel(
         try {
             val system = async { api.system() }
             val services = async { runCatching { api.services() }.getOrDefault(emptyMap()) }
-            val nod = async { directNas && api.hasNod() }
             val own = async { runCatching { ownApps?.invoke() }.getOrNull().orEmpty() }
             val storage = async { runCatching { api.storage().volumes }.getOrNull() }
             val kinds = widgetKinds
@@ -175,7 +175,7 @@ class HomeModel(
                 changedPin = null,
                 notificationsLatest = s.notificationsLatest,
                 volumes = storage.await(),
-                programs = visiblePrograms(role(), services.await() + ("nod" to nod.await())) +
+                programs = visiblePrograms(role(), services.await()) +
                     own.await().map { Program(it.key, if (it.docker) "docker" else "store", if (it.docker) "blue" else "teal", it) },
                 loading = false,
                 problem = null,

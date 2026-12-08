@@ -70,7 +70,7 @@ class WorkspaceScreenshotTest {
         Program("app:vms", "VMs", "vm", "violet", "system"),
         Program("app:nvr", "NVR", "nvr", "red", "system"),
         Program("app:mail", "Mail", "mail", "blue", "system"),
-        Program("app:agent", "KI-Agent", "agent", "ember", "system"),
+        Program("app:agent", "Kyce", "agent", "ember", "system"),
         Program("app:monitor", "Monitor", "monitor", "dark", "system"),
         Program("app:terminal", "Terminal", "terminal", "dark", "system"),
         Program("app:settings", "Systemsteuerung", "settings", "grey", "system"),

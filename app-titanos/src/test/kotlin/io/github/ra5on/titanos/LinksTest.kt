@@ -33,11 +33,9 @@ class LinksTest {
     @Test
     fun outsideTheNasAndOnlyOnTheWeb() {
         assertEquals(LinkTarget.External("https://example.org/a"), linkTarget("https://example.org/a"))
-        // Der Agent: seit 1.01 immer das Programm in dieser App (die Agent-App wird nicht mehr gepflegt),
-        // auch für die Links der Mitteilungen des NAS.
-        assertEquals(LinkTarget.Program("agent", "/agent?profile=assist"), linkTarget("/agent?profile=assist"))
-        assertEquals(LinkTarget.Program("agent", "/agent?chat=c1"), linkTarget("/agent?chat=c1"))
-        assertEquals(LinkTarget.Program("agent", "/agent?profile=assist&chat=c1"), linkTarget("/agent?profile=assist&chat=c1"))
+        // Alte Links des KI-Agenten (bis TitanOS 1.91): das Programm Kyce mit derselben Kennung.
+        assertEquals(LinkTarget.Program(KYCE_PROGRAM, "/agent?chat=c1"), linkTarget("/agent?chat=c1"))
+        assertEquals(LinkTarget.Program("settings", "/settings/kyce"), linkTarget("/settings/kyce"))
         assertEquals(LinkTarget.WebOnly, linkTarget("/welcome?step=4"))
         assertEquals(LinkTarget.WebOnly, linkTarget("javascript:alert(1)"))
     }

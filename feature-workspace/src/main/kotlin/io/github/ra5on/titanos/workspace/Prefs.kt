@@ -22,7 +22,7 @@ import kotlin.math.roundToLong
 /** Die Widget-Arten wie WIDGET_KINDS im Web. */
 val WIDGET_KINDS = listOf(
     "status", "cpuram", "network", "volumes", "docker", "vms", "backups", "temperatures",
-    "clock", "homeassistant", "tasks", "agent", "igpu", "npu", "gpu", "camera",
+    "clock", "homeassistant", "tasks", "igpu", "npu", "gpu", "camera",
 )
 val GPU_WIDGET_KINDS = setOf("igpu", "npu", "gpu")
 val GPU_VALUES = listOf("usage", "history", "temperature", "memory", "power", "clock")
@@ -60,7 +60,7 @@ data class Dock(
     val border: Boolean = true,
 )
 
-val DOCK_DEFAULT_PINNED = listOf("app:files", "app:docker", "app:vms", "app:agent", "app:monitor", "app:settings")
+val DOCK_DEFAULT_PINNED = listOf("app:files", "app:docker", "app:vms", "app:monitor", "app:settings")
 
 val WALLPAPERS = io.github.ra5on.titanos.ui.components.DeskWallpapers.IDS
 

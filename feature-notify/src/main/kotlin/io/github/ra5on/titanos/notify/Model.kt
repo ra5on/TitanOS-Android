@@ -40,10 +40,14 @@ data class NoteList(
 
 /** Arten, wie das NAS sie schickt; je Art ein Android-Kanal und ein Schalter (Entwurf 72). */
 enum class Category(val key: String) {
-    Nas("nas"), Mail("mail"), Calendar("calendar"), Agent("agent"), Nvr("nvr");
+    Nas("nas"), Mail("mail"), Calendar("calendar"), Nvr("nvr");
 
     companion object {
-        fun of(key: String): Category = entries.firstOrNull { it.key == key } ?: Nas
+        // Alte Mitteilungen des KI-Agenten (`agent`, bis TitanOS 1.91) stehen unter „NAS“.
+        fun of(key: String): Category = known(key) ?: Nas
+
+        /** Nur eine Art, die es gibt (gespeicherte Einstellungen); sonst null. */
+        fun known(key: String): Category? = entries.firstOrNull { it.key == key }
     }
 }
 

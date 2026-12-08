@@ -83,7 +83,7 @@ class FakeNas {
 }
 
 /**
- * Aufnahmen und die Prüfung, die in jedem Bildtest läuft (aus feature-agent,
+ * Aufnahmen und die Prüfung, die in jedem Bildtest läuft (aus dem früheren Agenten,
  * Bildtest `schrift200`): abgeschnittene oder ausgeblendete Texte, „…“,
  * ungefüllte Platzhalter oder rohe Textschlüssel und Bedienelemente ohne Namen.
  */
@@ -199,7 +199,7 @@ class Shots(private val compose: ComposeContentTestRule, private val dir: String
         private val RAW_KEY = Regex("^[a-z][a-zA-Z0-9]*(\\.[a-zA-Z0-9_-]+)+$")
         private val DOMAIN = Regex("\\.(local|lan|home|de|com|net|org|io|dev|arpa|internal|ts\\.net)$")
 
-        /** Die ersten Teile aller Textschlüssel (agent, ups, …). */
+        /** Die ersten Teile aller Textschlüssel (ups, speech, …). */
         val namespaces: Set<String> by lazy {
             val raw = java.io.File("src/main/assets/settings-i18n/de.json").takeIf { it.exists() }?.readText()
                 ?: java.io.File("../feature-settings/src/main/assets/settings-i18n/de.json").readText()

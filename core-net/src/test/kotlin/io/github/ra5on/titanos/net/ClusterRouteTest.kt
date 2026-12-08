@@ -15,8 +15,8 @@ class ClusterRouteTest {
     fun pathsGoThroughThisNasToTheNode() {
         assertEquals("/api/v1/cluster/nodes/n%202/api/storage", ClusterRoute.route("/api/v1/storage", "n 2"))
         assertEquals("/api/v1/cluster/nodes/b/api/docker/containers/x/start", ClusterRoute.route("/api/v1/docker/containers/x/start", "b"))
-        // Wie LOCAL im Web: Anmeldung, Konto, Cluster, Agent, Mail, Kalender, Kontakte.
-        for (p in listOf("/api/v1/session", "/api/v1/account/devices", "/api/v1/cluster/nodes", "/api/v1/agent/chats", "/api/v1/mail/boxes", "/api/v1/calendar", "/api/v1/contacts/x", "/api/v1/preferences")) {
+        // Wie LOCAL im Web: Anmeldung, Konto, Cluster, Mail, Kalender, Kontakte.
+        for (p in listOf("/api/v1/session", "/api/v1/account/devices", "/api/v1/cluster/nodes", "/api/v1/mail/boxes", "/api/v1/calendar", "/api/v1/contacts/x", "/api/v1/preferences")) {
             assertNull(p, ClusterRoute.route(p, "b"))
         }
         // Die App-Routen (Kopplung, Sitzung, Mitteilungen, Fotos) bleiben immer hier.

@@ -54,7 +54,7 @@ import kotlinx.serialization.json.JsonObject
 /** Was ein Browser von sich sagt, auf das gekürzt, was man wiedererkennt (`browser()` im Web). */
 internal fun browserName(tr: Tr, agent: String): String {
     Regex("""^TitanOS-Android/(\w+) (.+)$""").find(agent)?.let { m ->
-        return tr.t(if (m.groupValues[1] == "agent") "androidApps.sessionAgent" else "androidApps.sessionTitanos", "name" to m.groupValues[2])
+        return tr.t(sessionKey(m.groupValues[1]), "name" to m.groupValues[2])
     }
     val name = Regex("""Firefox/|Edg/|Chrome/|Safari/""").find(agent)?.value?.removeSuffix("/").orEmpty()
     val system = Regex("""Windows|Android|iPhone|iPad|Mac OS X|Linux""").find(agent)?.value.orEmpty()
@@ -153,7 +153,7 @@ internal fun AndroidAppsRow(ctx: AccountCtx) {
     // Die App dieser Sitzung: ihre Sitzung trägt die Kennung der App (`device`).
     val mine = ctx.sessions.value.a("sessions").objects().firstOrNull { it.bool("current") }?.str("device").orEmpty()
     val apps = state.value.a("apps").objects()
-    val appName: (String) -> String = { tr.t(if (it == "agent") "androidApps.appAgent" else "androidApps.appTitanos") }
+    val appName: (String) -> String = { tr.t(appKey(it)) }
     SettingRow(
         t("androidApps.title"),
         desc = t("androidApps.intro"),
@@ -316,3 +316,19 @@ private fun BoxScope.PairDialog(ctx: AccountCtx, close: () -> Unit, appName: (St
 }
 
 private fun JsonObject?.orEmptyObj(): JsonObject = this ?: JsonObject(emptyMap())
+
+/** Name einer Android-App wie in AndroidApps.svelte (die alte Agent-App bleibt benannt). */
+internal fun appKey(app: String): String = when (app) {
+    "agent" -> "androidApps.appAgent"
+    "watch" -> "androidApps.appWatch"
+    "kyce" -> "androidApps.appKyce"
+    else -> "androidApps.appTitanos"
+}
+
+/** Sitzung einer Android-App („TitanOS-Android/<app> <Name>“) wie in account/+page.svelte. */
+internal fun sessionKey(app: String): String = when (app) {
+    "agent" -> "androidApps.sessionAgent"
+    "watch" -> "androidApps.sessionWatch"
+    "kyce" -> "androidApps.sessionKyce"
+    else -> "androidApps.sessionTitanos"
+}

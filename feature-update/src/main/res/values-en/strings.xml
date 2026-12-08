@@ -32,6 +32,6 @@
     <string name="upd_confirm_title">Update ready</string>
     <string name="upd_confirm_text">Android still asks whether to install the new version.</string>
     <string name="upd_agent_old">Agent app %1$s</string>
-    <string name="upd_agent_old_text">No longer updated. The AI agent is now fully part of this app, with Share → “Ask agent”, widget, voice input and assistant. You can uninstall the Agent app.</string>
+    <string name="upd_agent_old_text">No longer updated and no longer served from TitanOS 1.92 on. The assistant is now its own app, Kyce (needs TitanOS 1.92). You can uninstall the Agent app.</string>
     <string name="upd_agent_info">Open app info</string>
 </resources>

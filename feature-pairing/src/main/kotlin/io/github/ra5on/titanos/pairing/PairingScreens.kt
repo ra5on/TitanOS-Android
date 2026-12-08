@@ -51,8 +51,8 @@ import io.github.ra5on.titanos.ui.theme.warnInk
 import io.github.ra5on.titanos.ui.theme.okInk
 
 /**
- * Erster Start (Entwurf 01). Die Agent-App zeigt hier ihren eigenen Namen,
- * Text und ihr Symbol ([title], [text], [glyph], [gradient]).
+ * Erster Start (Entwurf 01). Name, Text und Symbol sind wählbar
+ * ([title], [text], [glyph], [gradient]).
  */
 @Composable
 fun WelcomeScreen(

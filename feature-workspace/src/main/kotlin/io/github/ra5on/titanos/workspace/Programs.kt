@@ -30,9 +30,10 @@ val SYSTEM_APPS = listOf(
     SystemApp("docker", "docker", "blue", true, "docker"), SystemApp("vms", "vm", "violet", true, "vms"), SystemApp("lxc", "lxc", "teal", true, "lxc"),
     SystemApp("appcenter", "store", "pink", true), SystemApp("backup", "backup", "green", true), SystemApp("nvr", "nvr", "red", true),
     SystemApp("mail", "mail", "blue", false, optIn = true), SystemApp("calendar", "calendar", "violet", false, optIn = true),
-    SystemApp("contacts", "contacts", "green", false, optIn = true), SystemApp("agent", "agent", "ember", false, optIn = true),
+    SystemApp("contacts", "contacts", "green", false, optIn = true),
+    // Kyce (TitanOS 1.92) mit der Kennung des alten KI-Agenten wie apps.ts; nur mit `services.kyce`.
+    SystemApp("agent", "agent", "ember", false, service = "kyce", optIn = true),
     SystemApp("notes", "notes", "yellow", false, optIn = true),
-    SystemApp("nod", "agent", "teal", false, optIn = true),
     SystemApp("monitor", "monitor", "dark", true), SystemApp("logs", "logs", "grey", true), SystemApp("planner", "planner", "teal", true),
     SystemApp("terminal", "terminal", "dark", true), SystemApp("users", "users", "blue", true), SystemApp("security", "shield", "green", true),
     SystemApp("account", "account", "grey", false), SystemApp("settings", "settings", "grey", false),
@@ -61,7 +62,7 @@ fun allowedApps(role: String, services: Map<String, Boolean>): List<SystemApp> {
     val admin = role == "owner" || role == "admin"
     return SYSTEM_APPS.filter { app ->
         if (app.admin && !admin) return@filter false
-        if (app.optIn) services[app.id] == true else app.service == null || services[app.service] != false
+        if (app.optIn) services[app.service ?: app.id] == true else app.service == null || services[app.service] != false
     }
 }
 
@@ -82,10 +83,9 @@ suspend fun loadPrograms(access: ComputeAccess, role: String, label: (String) ->
         on?.let { services[k] = it }
     }
     runCatching { access.tree("GET", "/mail/access") as? JsonObject }.getOrNull()?.let { services["mail"] = it.b("enabled") }
-    services["nod"] = directNas && (runCatching { access.tree("GET", "/nod/mine") }.getOrNull() as? JsonObject)?.get("nod") is JsonObject
     val out = allowedApps(role, services).map { Program("app:" + it.id, label(it.id), it.glyph, it.gradient, "system") }.toMutableList()
     runCatching { access.tree("GET", "/apps/mine") }.getOrNull().list("apps").let { mine ->
-        out += mine.filter { APP_ID.matches(it.s("app")) && it.s("stream") != "nod" && (it.s("webui").isNotEmpty() || it.s("url").isNotEmpty()) }
+        out += mine.filter { APP_ID.matches(it.s("app")) && (it.s("webui").isNotEmpty() || it.s("url").isNotEmpty()) }
             .map { m -> Program("docker:" + m.s("app"), m.s("title").ifEmpty { m.s("app") }, "", "blue", "docker", image = m.s("icon")) }
             .sortedBy { it.label.lowercase() }
     }

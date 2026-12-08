@@ -36,7 +36,7 @@ data class OwnWebApp(
 
 fun ownedApps(docker: OwnDockerApps, web: OwnWebApps): List<OwnedApp> = buildList {
     for (a in docker.apps) {
-        if (!APP_ID.matches(a.app) || a.stream == "nod" || (a.webui.isBlank() && a.url.isBlank())) continue
+        if (!APP_ID.matches(a.app) || (a.webui.isBlank() && a.url.isBlank())) continue
         add(OwnedApp("docker:${a.app}", a.title.ifBlank { a.app }, a.icon))
     }
     for (a in web.apps) {

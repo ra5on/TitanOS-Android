@@ -160,7 +160,6 @@ fun NotifyTab(nav: @Composable () -> Unit) {
                 NotifyRuntime.inbox(context).update { Inbox.markRead(it, listOf(n.id)) to Unit }
                 NotifyRuntime.changed()
                 Poster.cancel(context, Poster.tagOf(NotifyRuntime.active(), n))
-                // Auch Antworten des KI-Agenten: der Agent dieser App beim Chat (1.01, keine Agent-App mehr).
                 NotifyRuntime.requestOpen(n.link)
             },
             onMenu = { menu = true },

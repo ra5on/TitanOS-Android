@@ -19,8 +19,8 @@ android {
         applicationId = "io.github.ra5on.titanos"
         minSdk = 33
         targetSdk = 37
-        versionCode = 110
-        versionName = "1.10"
+        versionCode = 111
+        versionName = "1.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -120,11 +120,9 @@ dependencies {
     implementation(project(":feature-mail"))
     implementation(project(":feature-pim"))
     implementation(project(":feature-notes"))
-    implementation(project(":feature-nod"))
     implementation(project(":feature-vpn"))
-    // Arbeitsplatz wie im Web und der KI-Agent in der TitanOS-App (PLAN 116 F1).
+    // Arbeitsplatz wie im Web (PLAN 116 F1).
     implementation(project(":feature-workspace"))
-    implementation(project(":feature-agent"))
     implementation(project(":feature-settings"))
     implementation(project(":feature-account"))
     implementation(libs.androidx.core.ktx)

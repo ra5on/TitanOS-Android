@@ -30,7 +30,6 @@ data class Net(val iface: String, val ipv4: String, val speedMbps: Long, val rx:
 data class Vol(val name: String, val level: String, val state: String, val used: Long, val size: Long)
 data class Item(val key: String, val label: String, val running: Boolean)
 data class Backup(val id: String, val name: String, val running: Boolean, val lastRun: String)
-data class AgentChat(val id: String, val title: String, val state: String)
 data class Entity(val id: String, val name: String, val state: String)
 
 /** Ein Grafikgerät (iGPU, NPU, GPU) aus `/system` › `gpus`. */
@@ -48,8 +47,6 @@ class DeskData(private val access: ComputeAccess?) {
     var docker by mutableStateOf<List<Item>?>(null)
     var vms by mutableStateOf<List<Item>?>(null)
     var backups by mutableStateOf<List<Backup>?>(null)
-    var agentOn by mutableStateOf<Boolean?>(null)
-    var agentChats by mutableStateOf(listOf<AgentChat>())
     var entities by mutableStateOf<List<Entity>?>(null)
     var updates by mutableStateOf(0)
 
@@ -92,7 +89,7 @@ class DeskData(private val access: ComputeAccess?) {
     suspend fun dockerList() = access?.let { a ->
         runCatching {
             val mine = a.tree("GET", "/apps/mine").a("apps")
-            docker = mine.filter { it.s("stream") != "nod" }.map { Item("docker:" + it.s("app"), it.s("title").ifEmpty { it.s("app") }, it.b("running") == true || it.s("state") == "running") }
+            docker = mine.map { Item("docker:" + it.s("app"), it.s("title").ifEmpty { it.s("app") }, it.b("running") == true || it.s("state") == "running") }
         }
     }
 
@@ -110,20 +107,6 @@ class DeskData(private val access: ComputeAccess?) {
                 Backup(job.s("id"), job.s("name").ifEmpty { job.s("id") }, st.b("running") == true, st.s("lastRun"))
             }
         }
-    }
-
-    suspend fun agent() = access?.let { a ->
-        runCatching {
-            if (io.github.ra5on.titanos.net.usesPersonalAgent(a.tree("GET", "/system").s("version")) == true) {
-                val state = a.tree("GET", "/personal-agent/state")
-                agentOn = true
-                agentChats = state.a("chats").map { AgentChat(it.s("id"), it.s("title"), "idle") }
-                return@runCatching
-            }
-            val st = a.tree("GET", "/agent/status")
-            agentOn = st.b("enabled") == true && st.b("allowed") != false
-            if (agentOn == true) agentChats = a.tree("GET", "/agent/chats").a("chats").map { AgentChat(it.s("id"), it.s("title"), it.s("state")) }
-        }.onFailure { agentOn = false }
     }
 
     suspend fun homeAssistant() = access?.let { a ->

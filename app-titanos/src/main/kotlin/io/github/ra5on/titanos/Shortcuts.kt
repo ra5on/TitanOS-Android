@@ -13,11 +13,10 @@ import androidx.core.graphics.drawable.IconCompat
 import io.github.ra5on.titanos.home.programLabelRes
 import io.github.ra5on.titanos.photos.PhotoScheduler
 import io.github.ra5on.titanos.photos.PhotosRuntime
-import io.github.ra5on.titanos.widgets.AgentWidget
 import io.github.ra5on.titanos.widgets.PhotosWidget
 
 /**
- * Kurzbefehle am App-Symbol (lange drücken): fest „Agent fragen“, „Hochladen“
+ * Kurzbefehle am App-Symbol (lange drücken): fest „Hochladen“
  * und „Fotos sichern“ (res/xml/shortcuts.xml), dazu die zuletzt geöffneten
  * Programme der Startseite als dynamische Kurzbefehle.
  */
@@ -43,9 +42,6 @@ object Shortcuts {
     fun clear(context: Context) {
         runCatching { ShortcutManagerCompat.removeAllDynamicShortcuts(context) }
     }
-
-    /** Den Agenten fragen: der Agent dieser App mit einem neuen Chat (Schnittstelle ASK), wie das Widget. */
-    fun askAgent(context: Context): Intent = AgentWidget.askIntent(context, voice = false)
 
     /** „Fotos sichern“ an alle NAS mit eingeschalteter Sicherung; falsch, wenn Android ablehnt oder keine eingeschaltet ist. */
     fun backupNow(context: Context): Boolean {
@@ -77,10 +73,6 @@ class ShortcutActivity : ComponentActivity() {
             return
         }
         when (what) {
-            "ask" -> {
-                startActivity(Shortcuts.askAgent(this))
-                finish()
-            }
             "upload" -> pick.launch(arrayOf("*/*"))
             "photos" -> {
                 val started = Shortcuts.backupNow(this)

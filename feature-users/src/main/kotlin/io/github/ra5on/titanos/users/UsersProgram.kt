@@ -561,11 +561,12 @@ private fun UsersDialogs(state: UsersState, dialog: UserDialog?, setDialog: (Use
         UserDialog.Create -> CreateSheet(state, onClose = close) { setDialog(null); reload() }
         is UserDialog.Password -> PasswordSheet(state, dialog.name, onClose = close)
         is UserDialog.Delete -> {
-            var agent by remember(dialog.name) { mutableStateOf<AgentDataLines?>(null) }
-            var agentLoading by remember(dialog.name) { mutableStateOf(true) }
+            var data by remember(dialog.name) { mutableStateOf<AccountDataLines?>(null) }
+            var dataLoading by remember(dialog.name) { mutableStateOf(true) }
             LaunchedEffect(dialog.name) {
-                agent = runCatching { agentDataLines(state.api.agentData(dialog.name)) }.getOrNull()
-                agentLoading = false
+                // Ein NAS vor 1.92 antwortet 404; dann, wie bei jedem Fehler, der Dialog ohne Liste.
+                data = runCatching { accountDataLines(state.api.accountData(dialog.name)) }.getOrNull()
+                dataLoading = false
             }
             val reached = state.shareList()?.filter { it.access[dialog.name] != null }?.map { it.name }?.sorted() ?: emptyList()
             Confirm(
@@ -576,15 +577,14 @@ private fun UsersDialogs(state: UsersState, dialog: UserDialog?, setDialog: (Use
                 onDismiss = close,
                 body = {
                     if (reached.isNotEmpty()) Text(t("users.deleteShares", "shares" to reached.joinToString(", ")), style = TitanType.body, color = Titan.colors.text, modifier = Modifier.padding(bottom = 10.dp))
-                    if (agentLoading) {
-                        Loading(text = t("users.agentData.loading"))
+                    if (dataLoading) {
+                        Loading(text = t("users.accountData.loading"))
                     } else {
-                        agent?.let { lines ->
+                        data?.let { lines ->
                             if (lines.deleted.isNotEmpty()) {
-                                Text(t("users.agentData.title"), style = TitanType.body, color = Titan.colors.text)
+                                Text(t("users.accountData.title"), style = TitanType.body, color = Titan.colors.text)
                                 for ((key, n) in lines.deleted) Text("• " + (if (n == null) t(key) else t(key, "count" to n)), style = TitanType.body, color = Titan.colors.text)
                             }
-                            lines.kept?.let { (key, n) -> Text(t(key, "count" to n), style = TitanType.body, color = Titan.colors.text, modifier = Modifier.padding(top = 8.dp)) }
                             lines.note?.let { Text(t(it), style = TitanType.small, color = Titan.colors.muted, modifier = Modifier.padding(top = 8.dp)) }
                         }
                     }

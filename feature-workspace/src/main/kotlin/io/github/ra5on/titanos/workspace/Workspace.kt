@@ -102,7 +102,8 @@ fun Workspace(
                     "photos" -> photosLabel
                     "notifications" -> notificationsLabel
                     "notes" -> notesLabel
-                    "nod" -> "Nod"
+                    // Kyce hat die Kennung des alten Agenten, den Namen aber unter `desktop.app.kyce` (apps.ts).
+                    "agent" -> context.webText("desktop.app.kyce")
                     else -> context.webText("desktop.app.$id").replace("­", "")
                 }
             }
@@ -118,7 +119,6 @@ fun Workspace(
                 if ("docker" in kinds) state.data.dockerList()
                 if ("vms" in kinds) state.data.vmList()
                 if ("backups" in kinds) state.data.backupList()
-                if ("agent" in kinds) state.data.agent()
                 if ("homeassistant" in kinds) state.data.homeAssistant()
                 delay(15_000)
             }

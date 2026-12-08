@@ -138,15 +138,6 @@ class AccountApiTest {
         c.notifyTest("homeassistant"); assertCall("POST", "account/notifications/test", """{"channel":"homeassistant"}""")
     }
 
-    @Test
-    fun emergency() = runTest {
-        val c = calls()
-        c.askEmergency("Unfall", "code_beispiel"); assertCall("POST", "agent/protect/emergency/request", """{"reason":"Unfall","code":"code_beispiel"}""")
-        c.emergencyAction("r1", "grant"); assertCall("POST", "agent/protect/emergency/r1/grant")
-        nas.on("POST agent/protect/emergency/code/eva", """{"code":"ABC"}""")
-        assertEquals("ABC", c.emergencyCode("eva"))
-    }
-
     // ---------- über die Seite ----------
 
     private fun show(role: String = "owner") {

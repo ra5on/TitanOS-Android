@@ -2,7 +2,7 @@
 
 Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS-Betriebssystem, das vom USB-Stick bootet und im RAM läuft. Alles, was TitanOS im Browser kann, geht auch in der App, im selben Stil wie die Weboberfläche und mit dem, was nur eine App kann: Foto-Sicherung im Hintergrund, Kontakte und Kalender in den Apps des Handys, Mitteilungen ohne Google, eigenes VPN, Widgets.
 
-**Version 1.10** für Android und Wear OS. Die Basisfunktionen setzen TitanOS 1.19 voraus. Für TitanOS ab 1.68 verwendet die App den persönlichen Agenten. Die App enthält die Kyce-Oberfläche von TitanOS 1.87. Für den Zugriff auf gekoppelte Handys ist TitanOS 1.87 erforderlich.
+**Version 1.11** für Android und Wear OS. Die Basisfunktionen setzen TitanOS 1.19 voraus. Den eingebauten KI-Agenten gibt es seit 1.11 nicht mehr; ihn ersetzt Kyce, eine eigene App, die TitanOS 1.92 braucht.
 
 <p>
 <img src="docs/screenshots/01-willkommen-dunkel.png" width="200" alt="Willkommen">
@@ -17,11 +17,15 @@ Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS
 |---|---|---|
 | **TitanOS** (`io.github.ra5on.titanos`) | `TitanOS-Android-X.YY.apk` | das NAS am Handy, Tablet oder Monitor: Dateien, Fotos, Office, Mail, Kalender, Kontakte, Verwaltung, Docker, VMs, NVR, Terminal, Systemsteuerung, Mein Konto, VPN |
 | **TitanOS Fotos** (in derselben APK, Symbol „T-Fotos“) | `TitanOS-Android-X.YY.apk` | die Foto-App ab 1.08: alle Fotos und Videos am Handy, Alben, Favoriten, Papierkorb, eigener Videoplayer und die Foto-Sicherung mit allen Einstellungen |
-| **Uhr** (`io.github.ra5on.titanos.watch`) | `TitanOS-Watch-X.YY.apk` | Zustand, Agent per Sprache, Schalten und Kameras auf einer Wear-OS-Uhr |
+| **Uhr** (`io.github.ra5on.titanos.watch`) | `TitanOS-Watch-X.YY.apk` | Zustand, Schalten, Kameras und Meldungen auf einer Wear-OS-Uhr |
 
-Den KI-Agenten gibt es in der TitanOS-App: als Programm, am Arbeitsplatz und als Panel in Mail, Kalender und Kontakte, dazu Teilen → „Agent fragen“, Widget, Assistent, Notizen-App und Android Auto. Beide Apps sind mit demselben Schlüssel signiert.
+Beide Apps sind mit demselben Schlüssel signiert.
 
-**Die Agent-App (`io.github.ra5on.titanos.agent`) wird nicht mehr weiterentwickelt.** Ihre letzte Fassung `TitanOS-Agent-1.00.apk` liegt im Release 1.00; ab 1.01 kann alles, was sie konnte, die TitanOS-App. Wer sie noch hat, kann sie deinstallieren (**Konto › Über die App** öffnet ihre App-Info).
+**Kyce statt KI-Agent:** Bis 1.10 brachte die TitanOS-App den KI-Agenten des NAS mit (Programm, Panel in Mail, Kalender und Kontakte, Teilen → „Agent fragen“, Widget, Kachel, Assistent, Notizen-App, Android Auto, Agent auf der Uhr). TitanOS 1.92 hat diesen Agenten nicht mehr; an seine Stelle tritt **Kyce**, ein Assistent je Konto mit eigener Android-App (`io.github.ra5on.kyce`). Die TitanOS-App öffnet Kyce nur noch: Ist auf dem NAS Kyce für dein Konto eingeschaltet, steht **Kyce** auf der Startseite und am Arbeitsplatz, und Mail, Kalender und Kontakte zeigen oben den Knopf **Mit Kyce öffnen**. Ist die Kyce-App nicht installiert, führt der Weg zu **Einstellungen › Kyce**.
+
+**Nod** gibt es seit 1.11 ebenfalls nicht mehr; TitanOS 1.92 hat ihn entfernt.
+
+**Die alte Agent-App (`io.github.ra5on.titanos.agent`) wird nicht mehr weiterentwickelt** und ab TitanOS 1.92 nicht mehr bedient. Wer sie noch hat, kann sie deinstallieren (**Konto › Über die App** öffnet ihre App-Info).
 
 ## Was du brauchst
 
@@ -48,7 +52,7 @@ Eine Fassung für Google Play ist vorbereitet, aber nicht veröffentlicht.
 3. **Bestätigen:** Der Browser fragt „<Name> möchte sich anmelden“. Mit deinem Kontopasswort bestätigen, dann macht die App von selbst weiter.
 4. **Berechtigungen:** Danach fragt die App nach Fotos, Kontakten, Kalender, Mitteilungen und „Geräte im Heimnetz finden“. Alles lässt sich später ändern.
 
-**Mehrere NAS oder Konten:** **Konto › NAS hinzufügen**, derselbe Ablauf mit eigenem Schlüssel. Umgeschaltet wird über den Knopf mit dem Namen des NAS oben auf der Startseite („titan“, mit gewähltem Knoten „titan · nas-keller“) oder im Reiter Konto; dort stehen auch die Knoten eines Clusters. Namen, Mitteilungen und Foto-Sicherung je NAS: **Konto › App-Einstellungen › NAS und Konten**. Mitteilungen, Foto-Sicherung (auch an mehrere NAS gleichzeitig), Widgets und Kontakte/Kalender stellst du je NAS ein. Der KI-Agent folgt dem gewählten NAS. Ein Kopplungslink aus dem Browser fügt ein weiteres NAS nur nach Nachfrage hinzu. In einem Cluster verwaltest du andere Knoten wie im Web über das gewählte NAS; die Foto-Sicherung geht dabei immer an das gekoppelte NAS selbst.
+**Mehrere NAS oder Konten:** **Konto › NAS hinzufügen**, derselbe Ablauf mit eigenem Schlüssel. Umgeschaltet wird über den Knopf mit dem Namen des NAS oben auf der Startseite („titan“, mit gewähltem Knoten „titan · nas-keller“) oder im Reiter Konto; dort stehen auch die Knoten eines Clusters. Namen, Mitteilungen und Foto-Sicherung je NAS: **Konto › App-Einstellungen › NAS und Konten**. Mitteilungen, Foto-Sicherung (auch an mehrere NAS gleichzeitig), Widgets und Kontakte/Kalender stellst du je NAS ein. Ein Kopplungslink aus dem Browser fügt ein weiteres NAS nur nach Nachfrage hinzu. In einem Cluster verwaltest du andere Knoten wie im Web über das gewählte NAS; die Foto-Sicherung geht dabei immer an das gekoppelte NAS selbst.
 
 **Die Uhr** koppelst du über das Handy, siehe [Uhr](#uhr-wear-os).
 
@@ -72,7 +76,7 @@ Unter **Mein Konto › Geräte** siehst du jede gekoppelte App und Uhr. Mit „B
 - **Mitteilungen ohne Google:** dieselben Meldungen wie im Browser, über eine eigene sparsame Verbindung zum NAS oder alle 15 Minuten.
 - **Dateien im System:** Das NAS erscheint in der Dateiauswahl von Android; „Öffnen mit TitanOS“ für Word, Excel, PDF und PowerPoint; „Teilen → Auf TitanOS speichern“.
 - **Große Bildschirme:** Liste und Inhalt nebeneinander wie das Web am PC; am Monitor (Desktop-Modus) und ab 1280 dp der Arbeitsplatz wie im Web mit Fenstern, Dock, Widgets und derselben Einrichtung wie im Web (Automatisch, Immer oder Nie; wahlweise eine eigene für Android). Faltbare in Buch- und Tischhaltung. Maus, Tastatur, Ziehen und Ablegen.
-- **Extras:** Widgets (NAS-Zustand, Fotos, Agent fragen), auch auf dem Sperrbildschirm; Schnelleinstellungen; App-Kurzbefehle; Gerätesteuerung von Android für Container, VMs und Home Assistant.
+- **Extras:** Widgets (NAS-Zustand, Fotos), auch auf dem Sperrbildschirm; Schnelleinstellungen; App-Kurzbefehle; Gerätesteuerung von Android für Container, VMs und Home Assistant.
 - **Fingerabdruck:** In einer Liste stellst du ein, welche Aktionen Fingerabdruck oder PIN verlangen, ab Werk z. B. Passwort, 2FA, Passkeys, Tokens, Netzwerk und Zerstörendes; wahlweise auch beim Öffnen der App. Konsolen fragen nie.
 - **Darstellung** wie im Web je Konto (Thema, Akzent, Hintergrund), je Gerät überschreibbar; hell und dunkel ab Werk wie das Handy. Deutsch und Englisch. Schrift bis 200 % ohne abgeschnittene Texte, Umbruch nur zwischen ganzen Wörtern.
 
@@ -105,34 +109,15 @@ Unter **Apps › Virtuelle Maschinen** öffnet eine laufende VM ihren Bildschirm
 
 [Querformat mit Trackpad](docs/screenshots/vm-landscape.png). Die Bilder zeigen einen simulierten Gast im Android-Emulator.
 
-## KI-Agent
+## Kyce
 
-Ab TitanOS 1.68 öffnet **Apps › KI-Agent** die Gespräche des persönlichen Agenten. Der Agent verwendet die Darstellung der App. Aufträge lassen sich prüfen, freigeben, pausieren und abbrechen. Dazu kommen geplante Aufgaben, Gedächtnis, Skills, die lokale Modellwahl und persönliche Berechtigungen. Voraussetzung sind ein eingebundenes Datenvolume und die Freigabe des Modells am NAS. Geteilter Text und ein PDF bis 10 MiB bleiben bis zum Senden im Entwurf. Lokale Bilder kann die neue NAS-Schnittstelle nicht übernehmen.
+Kyce ist ab TitanOS 1.92 der Assistent je Konto und löst den eingebauten KI-Agenten ab. Er läuft am NAS in einer eigenen Instanz je Konto und hat eine eigene Android-App. Die TitanOS-App bringt dafür keine eigene Oberfläche mehr mit:
 
-### Frühere TitanOS-Versionen
+- **Startseite und Arbeitsplatz:** das Programm **Kyce**, wenn am NAS `services.kyce` an ist. Es startet die Kyce-App; ohne sie öffnet es **Einstellungen › Kyce**.
+- **Mail, Kalender, Kontakte:** der Knopf **Mit Kyce öffnen** oben, nur mit eingeschaltetem Kyce und installierter Kyce-App.
+- **VPN:** „Nur TitanOS und Kyce“ lässt auch die Kyce-App durch den Tunnel, wenn sie installiert ist.
 
-Die folgende Beschreibung und die Bilder gelten für die bisherige Agent-Schnittstelle.
-
-Die TitanOS-App bringt den KI-Agenten deines NAS aufs Handy, in der Gestaltung der Handy-Seite des Agenten im Web. Nötig ist der eingeschaltete KI-Agent, freigegeben für dein Konto. Bis 1.00 gab es dafür eine eigene Agent-App; sie wird nicht mehr weiterentwickelt.
-
-<p>
-<img src="docs/screenshots/agent-14-start-dunkel.png" width="160" alt="Agent: Startseite">
-<img src="docs/screenshots/agent-10-chat-dunkel.png" width="160" alt="Agent: Chat mit Tabelle und Karten">
-<img src="docs/screenshots/agent-70-figur-1-dunkel.png" width="160" alt="Agent: arbeitende Figur">
-<img src="docs/screenshots/agent-32-menu-dunkel.png" width="160" alt="Agent: Menü">
-<img src="docs/screenshots/agent-80-sprechmodus-dunkel.png" width="160" alt="Agent: Sprechmodus">
-</p>
-
-- **Wie im Web:** Startseite mit Übersicht, arbeitende Figur, Chat mit allen Blättern, Karten und Freigaben, Suche, „/“-Befehle, Gedächtnis, Wissen, Geplant, Projekte, Notizen, alle Einstellungen.
-- **Funktionen:** Papierkram, Fristen, Ransomware-Wächter, Notfallhandbuch, Notfallzugang, Hardware-Berater, Durchspielen, Backup-Buddy, Skill-Katalog.
-- **Sprechmodus** mit Whisper und Piper am NAS, sonst Spracheingabe und -ausgabe des Handys.
-- **Entwürfe „Öffnen und bearbeiten“** für Mail, Termin, Kontakt und Aufgabe öffnen sich in der App; Office-Dateien im Office der App.
-- **Digitaler Assistent:** Die App ist in Android unter „Standard-Apps › Digitaler Assistent und Spracheingabe“ wählbar. Bildschirminhalt nur nach Einstellung (Nie, Jedes Mal fragen – ab Werk –, Immer) und nur ans eigene NAS.
-- **Notizen-App** des Systems (ab Android 14).
-- **Android Auto:** Antworten erscheinen als Nachricht mit „Antworten“ per Sprache und „Gelesen“. Ohne Play Store muss in den Entwickleroptionen von Android Auto „Unbekannte Quellen“ an sein.
-- **Teilen → „Agent fragen“:** Text oder ein Bild aus einer anderen App landen in einem neuen Chat. Dasselbe öffnen das Widget „Agent fragen“, die Kachel und der Kurzbefehl am App-Symbol.
-- **Mitteilungen:** Für die Antwort in einem Chat, der gerade offen und zu sehen ist, kommt keine Mitteilung. Eine angetippte Mitteilung öffnet den Chat in dieser App.
-- **Ohne NAS** zeigt die Chatliste den letzten Stand; Senden scheitert sofort mit einer klaren Meldung.
+Was die App vom alten Agenten noch auf dem Gerät hatte (zwischengespeicherte Chats, Geräteeinstellungen, Mitteilungskanäle), räumt sie beim ersten Start von 1.11 weg. Dasselbe gilt für Nod (Kurzbefehl, Web-Speicher seiner Seiten). Widgets „Agent fragen“, die Kachel, der Kurzbefehl und das Teilen an den Agenten sind entfallen; ein schon platziertes Widget zeigt Android danach als nicht mehr verfügbar.
 
 ## Uhr (Wear OS)
 
@@ -146,7 +131,7 @@ Die Uhr-App „TitanOS“ (`io.github.ra5on.titanos.watch`, Datei `TitanOS-Watch
   - Die Ziffern hängen am Schlüssel der Uhr und am Zertifikat, das die Uhr sieht. Sitzt jemand dazwischen, passen sie nicht. Die Uhr ist danach ein **eigenes Gerät** unter Mein Konto › Geräte und lässt sich dort einzeln beenden.
 - **Was die Uhr kann:**
   - Zustand des NAS, Speicher und neue Meldungen als **Kachel** und als **Komplikation** fürs Zifferblatt.
-  - **Agent per Sprache:** Diktat über die Spracheingabe der Uhr. Ohne sie nimmt die Uhr selbst auf, und Whisper am NAS schreibt mit. Die Antwort kommt als Text, auf Wunsch vorgelesen (Stimme der Uhr oder Piper am NAS). **Freigaben** des Agenten erlauben oder ablehnen.
+  - **Meldungen** des NAS lesen.
   - **Schalten** nach den Rechten des Kontos: Geräte von Home Assistant, Container und VMs starten und stoppen. Stoppen fragt vorher nach.
   - **Kameras:** Standbild und letzte Ereignisse des NVR.
 - **Akku:** keine Dauerverbindung. Die Uhr fragt nur, solange eine Seite sichtbar ist, und wenn Android Kachel oder Komplikation neu zeichnet (höchstens alle 15 bzw. 30 Minuten).
@@ -161,12 +146,12 @@ TitanOS und die Apps sind ein privates, nicht kommerzielles Projekt, kostenlos u
 
 - **Emulator:** Android 17 (Handy, 2560×1600 für Desktop und Arbeitsplatz), Wear OS 7 für die Uhr. Fast alles ist dort geprüft, meist gegen nachgebaute Test-NAS mit TLS, Freigaben, Benutzer, Kontakte und Kalender auch gegen ein echtes `titand`.
 - **Echtes Handy:** Google Pixel 10 Pro XL. Dort liefen bisher die Testfassungen 0.01 bis 0.03 (Kopplung, Start, Dateien).
-- **Noch nicht auf echter Hardware:** Monitor im Desktop-Modus, Faltbares oder Tablet, Wear-OS-Uhr, Auto mit Android Auto.
+- **Noch nicht auf echter Hardware:** Monitor im Desktop-Modus, Faltbares oder Tablet, Wear-OS-Uhr.
 
 ## Bekannte Grenzen
 
-- **Nicht auf echter Hardware geprüft:** das VPN über den Kernel-Tunnel des NAS samt Routing, DNS und MTU; die Uhr mit Bluetooth-Proxy und LTE; Android Auto; der Desktop-Modus am Monitor.
-- **Im Emulator nicht nachweisbar:** Videowiedergabe und Spulen, Bildschirminhalt für den Assistenten, Diktat, ein Durchgang mit TalkBack über alle Bildschirme.
+- **Nicht auf echter Hardware geprüft:** das VPN über den Kernel-Tunnel des NAS samt Routing, DNS und MTU; die Uhr mit Bluetooth-Proxy und LTE; der Desktop-Modus am Monitor.
+- **Im Emulator nicht nachweisbar:** Videowiedergabe und Spulen, ein Durchgang mit TalkBack über alle Bildschirme.
 - **Nur in der Weboberfläche:** Passkeys anlegen (ein Passkey hängt an der Adresse der Webseite), die Einrichtung nach der Installation.
 - **Kalender:** Die Kalender-App von Google zeigt ohne Google-Konto nichts an; eine andere Kalender-App nehmen. Erinnerungen (VTODO) bleiben in der App, Android hat dafür keine Schnittstelle.
 - **Offline-Kopien** öffnen andere Apps nur zum Lesen; Änderungen gehen nicht zurück aufs NAS.
@@ -179,41 +164,7 @@ TitanOS und die Apps sind ein privates, nicht kommerzielles Projekt, kostenlos u
 
 ## Schnittstelle für andere Apps
 
-Die TitanOS-App öffnet den KI-Agenten mit einem neuen Chat und legt Text ins Eingabefeld (bis 1.00 tat das die Agent-App mit `setPackage("io.github.ra5on.titanos.agent")`; die Aktion heißt weiter so):
-
-```kotlin
-context.startActivity(
-    Intent("io.github.ra5on.titanos.agent.ASK")
-        .setPackage("io.github.ra5on.titanos")
-        .putExtra("text", "Wie warm ist die Platte?") // optional, String
-        .putExtra("voice", true)                       // optional, Boolean: gleich die Spracheingabe starten
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-)
-```
-
-- Action `io.github.ra5on.titanos.agent.ASK`, Kategorie `DEFAULT`, die Activity ist exportiert.
-- `text`: vorausgefüllter Text, höchstens 32 000 Zeichen.
-- `voice`: `true` startet die Spracheingabe; das Erkannte kommt ins Feld.
-- **Gesendet wird nie von selbst**, auch nicht mit `voice`: Jede App kann den Intent auslösen, deshalb schickt erst das Tippen auf Senden etwas ans NAS.
-- „Teilen“ nutzt `ACTION_SEND` mit `text/*` oder `image/*`. Ein Bild wird sofort in den Speicher der App kopiert und mit der Nachricht als Anhang hochgeladen, höchstens 20 MB.
-
-**Office in der TitanOS-App öffnen** (Entwurf „Öffnen und bearbeiten“, Dateien des Agenten): Die Agent-App bis 1.00 ruft die TitanOS-App mit dieser Aktion auf; die Aktion bleibt für sie bestehen. Die Namen stehen in `core-model` (`io.github.ra5on.titanos.model.OfficeIntent`), damit beide Seiten dieselben benutzen:
-
-```kotlin
-context.startActivity(
-    Intent(OfficeIntent.ACTION)                       // "io.github.ra5on.titanos.OPEN_OFFICE"
-        .setPackage(OfficeIntent.PACKAGE)             // "io.github.ra5on.titanos"
-        .putExtra(OfficeIntent.EXTRA_PATH, "share/Documents/Brief.docx") // Datei: "<Ablage>/<Pfad>"
-        // oder statt einer Datei eine Seite des Webs, etwa ein Entwurf des Agenten:
-        // .putExtra(OfficeIntent.EXTRA_HREF, "/mail/compose?agentDraft=<chat>%3A<eintrag>")
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-)
-```
-
-- `path`: Ablage und Pfad wie in der Dateiliste des Webs (`root=share`, `path=Documents/Brief.docx` → `share/Documents/Brief.docx`); die TitanOS-App öffnet die Datei in ihrem Office-Editor.
-- `href`: eine Seite der Weboberfläche (Entwürfe für Mail, Termine, Kontakte, Aufgaben wie `draftHref` im Web). Seiten bettet die TitanOS-App nicht ein; die Agent-App schickt deshalb nur Dateien hinüber und öffnet Entwürfe selbst.
-- Ob die TitanOS-App die Aktion kann, prüft die Agent-App vorher (`queryIntentActivities`). Kann sie es nicht oder ist sie nicht installiert, öffnet die Agent-App dieselbe Seite des Webs in einer WebView mit ihrer eigenen Sitzung; fremde Zertifikate gelten dort nur, wenn sie das bei der Kopplung festgehaltene sind. Für eine Datei ist das der Ordner in den Dateien des Webs, weil das Web keine eigene Adresse für den Editor einer Datei hat.
-- Die TitanOS-App nimmt die Aktion nur von Apps mit demselben Signaturschlüssel an (Berechtigung `io.github.ra5on.titanos.permission.SIBLING`).
+Bis 1.10 nahm die TitanOS-App die Aktionen `io.github.ra5on.titanos.agent.ASK` (neuer Chat beim Agenten) und `io.github.ra5on.titanos.OPEN_OFFICE` (Office für die Agent-App) an. Beide gibt es seit 1.11 nicht mehr, mit dem Agenten ist auch die Kopplung über die Agent-App (`SIBLING`) entfallen. Für den Assistenten ist jetzt die App Kyce zuständig.
 
 ## Bauen
 
@@ -229,7 +180,7 @@ Die Debug-APKs liegen danach unter `app-titanos/build/outputs/apk/github/debug/`
 
 - **Bauvarianten:** Die App TitanOS gibt es als `github` (Standard, mit Selbst-Update, wird veröffentlicht) und `play` (für Google Play vorbereitet, ohne Selbst-Update). Die Unterschiede der Play-Variante stehen in `app-titanos/src/play/AndroidManifest.xml` mit den Quellen der Play-Richtlinien: kein `feature-update`, kein Standort im Hintergrund (das VPN erkennt das Heim-WLAN dann nur bei offener App), keine direkte Frage nach der Akku-Ausnahme. `./gradlew :app-titanos:bundlePlayRelease` baut das AAB unsigniert. Die Uhr gibt es nur als GitHub-Fassung.
 
-- **Bildtests:** `./gradlew recordRoborazziDebug :app-titanos:recordRoborazziGithubDebug` schreibt alle Bildschirme in 412 dp Breite, hell und dunkel, nach `app-titanos/build/outputs/roborazzi/`. Der KI-Agent (`AgentScreenshotTest`) zeigt jeden Bildschirm in 390 dp wie die Aufnahmen des Webs, hell und dunkel, dazu die Figur als Bildserie, 1280 dp breit und Schrift 200 %; die App spricht dabei mit einem MockWebServer mit den Testdaten des Webs. Bilder nach `feature-agent/build/outputs/roborazzi/`. Die Uhr (`WatchScreenshotTest`) zeigt jeden Bildschirm rund (227 dp) und eckig (198 dp), mit normaler und doppelter Schrift, und meldet abgeschnittene oder getrennte Wörter und namenlose Bedienelemente; Bilder nach `app-watch/build/outputs/roborazzi/`.
+- **Bildtests:** `./gradlew recordRoborazziDebug :app-titanos:recordRoborazziGithubDebug` schreibt alle Bildschirme in 412 dp Breite, hell und dunkel, nach `app-titanos/build/outputs/roborazzi/`. Die Uhr (`WatchScreenshotTest`) zeigt jeden Bildschirm rund (227 dp) und eckig (198 dp), mit normaler und doppelter Schrift, und meldet abgeschnittene oder getrennte Wörter und namenlose Bedienelemente; Bilder nach `app-watch/build/outputs/roborazzi/`.
 - **Release:** Ein Tag `vX.Y.0` startet `.github/workflows/release.yml`.
   - **Version:** angezeigt X.YY, `versionCode` X·100+Y. Der Workflow prüft, dass `build.gradle.kts` dazu passt.
   - **Signieren:** nur im Job „publish“ der Umgebung `release`. Die Umgebung lässt nur Tags `v*` zu und wartet auf die Freigabe des Inhabers. Der Schlüssel liegt dort als Secret.
@@ -264,7 +215,6 @@ Die Debug-APKs liegen danach unter `app-titanos/build/outputs/apk/github/debug/`
 | `:feature-update` | Über die App, Selbst-Update von GitHub (nur Variante `github` und Uhr) |
 | `:feature-widgets` | Widgets (Glance) |
 | `:feature-settings`, `:feature-account` | Systemsteuerung, Mein Konto; Texte und Suchindex aus dem Web |
-| `:feature-agent` | KI-Agent: Chat, Funktionen, Sprechmodus, Assistent |
 | `:app-titanos` | die App „TitanOS“ (`io.github.ra5on.titanos`); Links zwischen den Programmen in `Links.kt` |
 | `:app-watch` | die Uhr-App (`io.github.ra5on.titanos.watch`, Wear OS) |
 | `:lint-rules` | Lint-Regel gegen abgeschnittenen Text |

@@ -130,7 +130,7 @@ internal fun MainShell(graph: AppGraph) {
     // Je Kopplung (und Cluster-Knoten) ein eigenes Modell, sonst behielte es nach neuem Koppeln die alte Verbindung.
     val home: HomeModel = viewModel(key = "home-" + graph.activeId + "-" + pairing.device + "-" + pairing.node + "-" + pairing.addresses.hashCode()) {
         val compute = io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
-        HomeModel(api, { graph.sessions.user?.role ?: "user" }, pairing.nodeName.ifBlank { pairing.hostname }, directNas = pairing.node.isEmpty(), ownApps = {
+        HomeModel(api, { graph.sessions.user?.role ?: "user" }, pairing.nodeName.ifBlank { pairing.hostname }, ownApps = {
             ownApps(compute, direct = pairing.node.isEmpty())
         }) { kind ->
             // Widgets „Container“ und „VMs“ mit denselben Listen wie am Arbeitsplatz.
@@ -381,7 +381,7 @@ internal fun MainShell(graph: AppGraph) {
     // Dock immer (ab Werk) auch in Programmen; aus: nur auf der Startseite, und wie in 1.00 auf den
     // ersten Seiten von Dateien, Fotos und Mitteilungen (die zeichnen es dann selbst).
     val ime = WindowInsets.isImeVisible
-    val shellDock = graph.openProgram != "agent" && shell.compute == null && !ime && (webBar || shown.dock.always || onHome)
+    val shellDock = shell.compute == null && !ime && (webBar || shown.dock.always || onHome)
     val tabNav: @Composable () -> Unit = if (webBar || shown.dock.always) ({}) else dock
     val content = @Composable {
         androidx.compose.runtime.CompositionLocalProvider(io.github.ra5on.titanos.home.LocalOwnAppIcon provides

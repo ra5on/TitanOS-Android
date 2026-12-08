@@ -151,7 +151,7 @@ fun AboutScreen(nasVersion: String?, onBack: () -> Unit) {
                 divider = true,
             )
         }
-        // Ab 1.01 ist der KI-Agent ganz in dieser App; die Agent-App bekommt keine Updates mehr.
+        // Die Agent-App bekommt keine Updates mehr; seit 1.11 (TitanOS 1.92) ersetzt sie die App Kyce.
         if (agentName != null) {
             SectionHeader(stringResource(R.string.upd_agent))
             Card {

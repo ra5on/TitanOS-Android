@@ -369,25 +369,6 @@ internal fun WidgetBody(state: WorkspaceState, w: Widget) {
             Title(t("desktop.widget.tasks"))
             LinkText(t("desktop.widget.openTasks")) { state.open("app:monitor") }
         }
-        "agent" -> Column(scroll) {
-            Title(t("desktop.widget.agent"))
-            when (data.agentOn) {
-                null -> Muted(t("common.loading"))
-                false -> Muted(t("desktop.widget.agentOff"))
-                true -> {
-                    val waits = data.agentChats.filter { it.state == "waiting" }
-                    val runs = data.agentChats.filter { it.state == "running" }
-                    for (ch in waits.take(3)) Row(Modifier.fillMaxWidth().clickable { state.open("app:agent", "/agent?chat=" + ch.id) }.padding(vertical = 3.dp)) {
-                        Text(ch.title, style = TitanType.small, color = c.text, modifier = Modifier.weight(1f)); Text(t("desktop.widget.agentWaits"), style = TitanType.small, color = c.warnInk)
-                    }
-                    for (ch in runs.take(3)) Row(Modifier.fillMaxWidth().clickable { state.open("app:agent", "/agent?chat=" + ch.id) }.padding(vertical = 3.dp)) {
-                        Text(ch.title, style = TitanType.small, color = c.text, modifier = Modifier.weight(1f)); Text(t("desktop.widget.agentRuns"), style = TitanType.small, color = c.okInk)
-                    }
-                    if (waits.isEmpty() && runs.isEmpty()) Muted(t("desktop.widget.agentIdle"))
-                }
-            }
-            LinkText(t("desktop.widget.agentOpen")) { state.open("app:agent") }
-        }
         "igpu", "npu", "gpu" -> Column(scroll) {
             val title = t("desktop.widget." + w.kind)
             Title(title)

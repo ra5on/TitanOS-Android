@@ -94,5 +94,4 @@ private fun RightSide(ctx: AccountCtx) {
         }
     }
     if (ctx.admin) PersonalNotifications(ctx)
-    EmergencyGroup(ctx)
 }

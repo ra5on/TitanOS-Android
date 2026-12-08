@@ -137,7 +137,7 @@ internal val PALETTE_PAGES = listOf(
 
 /**
  * Programme der Startseite, die das Web nicht als Seite der Palette führt
- * (Mail, Kalender, Kontakte, KI-Agent, Terminal …): ihre Adresse im Web.
+ * (Mail, Kalender, Kontakte, Kyce, Terminal …): ihre Adresse im Web.
  */
 internal fun programHref(id: String): String = when (id) {
     "backup" -> "/settings/backups"

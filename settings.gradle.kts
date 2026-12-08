@@ -43,7 +43,6 @@ include(
     ":feature-update",
     ":feature-widgets",
     ":feature-notify",
-    ":feature-agent",
     // Rechnen: Docker, VMs/LXC, NVR, Terminal (gemeinsame Verbindung und Texte in core-compute).
     ":core-compute",
     ":feature-terminal",
@@ -53,7 +52,6 @@ include(
     ":feature-mail",
     ":feature-pim",
     ":feature-notes",
-    ":feature-nod",
     ":feature-vpn",
     // Arbeitsplatz wie im Web: Fenster, Dock, Widgets (PLAN 116 F1).
     ":feature-workspace",

@@ -103,14 +103,24 @@ class NasRegistryTest {
     }
 
     @Test
-    fun aNasFromALinkIsNeitherChosenNorOfferedToTheAgent() {
+    fun aRegistryWithTheOldAgentFlagStillLoads() {
+        // Bis 1.10 stand je NAS „agent“ (die Agent-App darf es übernehmen); seit 1.11 gibt es das nicht mehr.
+        val old = NasRegistryState(listOf(NasProfile("n1", pairing())), "n1")
+        val json = TitanJson.encodeToString(NasRegistryState.serializer(), old).replace("\"key\":\"\"", "\"key\":\"\",\"agent\":false")
+        assertEquals(true, json.contains("\"agent\":false"))
+        val registry = NasRegistry(MemoryRegistryStorage(mapOf("registry" to json)), MemoryRegistryStorage())
+        assertEquals("n1", registry.active?.id)
+        assertEquals(pairing(), registry.profile("n1")?.pairing)
+    }
+
+    @Test
+    fun aNasFromALinkIsNotChosen() {
         val registry = NasRegistry(MemoryRegistryStorage(), MemoryRegistryStorage())
         registry.add(NasProfile("n1", pairing()))
         val adding = AddingPairingStore(registry, "n2", activate = false)
         adding.save(pairing(user = "anna", spki = "pinB"))
         assertEquals("n1", registry.active?.id)
-        assertEquals(false, registry.profile("n2")?.agent)
-        assertEquals(true, registry.profile("n1")?.agent)
+        assertEquals(true, registry.profile("n2") != null)
     }
 
     @Test

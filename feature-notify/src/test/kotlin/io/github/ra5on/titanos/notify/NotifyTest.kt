@@ -143,7 +143,9 @@ class ChannelTest {
         val s = NotifySettings()
         assertTrue(s.rings(Category.Nas))
         assertTrue(s.rings(Category.Mail))
-        assertTrue(s.rings(Category.Agent))
+        // Alte Mitteilungen des KI-Agenten zählen als NAS (TitanOS 1.92 schickt keine mehr).
+        assertEquals(Category.Nas, Category.of("agent"))
+        assertEquals(null, Category.known("agent"))
         assertFalse(s.rings(Category.Calendar))
         assertFalse(s.rings(Category.Nvr))
         assertFalse(s.copy(enabled = false).rings(Category.Nas))
