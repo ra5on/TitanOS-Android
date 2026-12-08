@@ -247,7 +247,7 @@ private fun NasThumbSized(
     fallback: @Composable BoxScope.() -> Unit,
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val bitmap by androidx.compose.runtime.fileMediaKey(api.mediaScope, root, path, modified, size) {
+    val bitmap by androidx.compose.runtime.key(api, root, path, modified, size) {
         produceState(NasImages.cached(api, root, path, modified, size)) {
             if (value == null && api != null && Kinds.hasThumb(path) && FilesSettings.allowed(ctx, FilesSettings.get(ctx).thumbs)) {
                 value = NasImages.thumb(api, root, path, modified, size, ctx.applicationContext)
