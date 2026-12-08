@@ -42,6 +42,8 @@ class LinksTest {
 
     @Test
     fun startPagesInsideAProgram() {
+        assertEquals("logs?unit=x", adminStartPage("/tools/logs?unit=x", "logs"))
+        assertNull(adminStartPage("/logs", "logs"))
         assertEquals("activity", startPage("/tools/activity", "tools"))
         assertEquals("smart?disk=sda", startPage("/storage/smart?disk=sda", "storage"))
         assertEquals("rights", startPage("/nvr/rights", "nvr"))

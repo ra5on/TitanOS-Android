@@ -33,6 +33,7 @@ class OwnedDockUiTest {
                 HomeDockSettingsPage(prefs, choices, onNas = true, onChange = { saved = it; prefs = it }, onEdit = {}, onBack = {})
             }
         }
+        ui.onNodeWithText("Leiste wie im Web").performClick()
         ui.onNodeWithText("Programme im Dock").assertIsDisplayed().performClick()
         ui.onNodeWithContentDescription("Jellyfin ins Dock").performClick()
         ui.runOnIdle {

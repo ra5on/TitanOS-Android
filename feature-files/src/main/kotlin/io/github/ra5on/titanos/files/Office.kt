@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos.files
 
+import io.github.ra5on.titanos.ui.components.ProtectWindow
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
@@ -176,6 +177,7 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
             failed = texts.unreachable
         }
     }
+    ProtectWindow(dirty)
     val close = { if (dirty) askClose = true else onClose() }
     BackHandler(onBack = close)
     val c = Titan.colors
