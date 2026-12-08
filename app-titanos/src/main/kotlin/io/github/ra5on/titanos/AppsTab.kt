@@ -68,17 +68,28 @@ internal fun AppsTab(
     programs: List<Program>,
     docker: List<AppsEntry>?,
     vms: List<AppsEntry>?,
-    canCompute: Boolean,
+    canDocker: Boolean,
+    canVms: Boolean,
     onProgram: (String) -> Unit,
     onDocker: (String) -> Unit,
     onVm: (String) -> Unit,
-    load: suspend () -> Unit,
+    load: suspend () -> Pair<Boolean, Boolean>,
     bottomBar: @Composable () -> Unit = {},
 ) {
     val c = Titan.colors
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(AppsFilter.All) }
-    LaunchedEffect(Unit) { load() }
+    var attempt by remember { mutableStateOf(0) }
+    var result by remember(canDocker, canVms, attempt) { mutableStateOf<Pair<Boolean, Boolean>?>(null) }
+    val hasDocker = canDocker || programs.any { it.ownedApp?.docker == true }
+    LaunchedEffect(canDocker, canVms, attempt) { result = load() }
+    LaunchedEffect(hasDocker, canVms) {
+        if (filter == AppsFilter.Docker && !hasDocker || filter == AppsFilter.Vms && !canVms) filter = AppsFilter.All
+    }
+    val failed = result?.let { (dockerOk, vmsOk) ->
+        !dockerOk && filter in setOf(AppsFilter.Docker, AppsFilter.All) ||
+            !vmsOk && filter in setOf(AppsFilter.Vms, AppsFilter.All)
+    } == true
     val running = stringResource(R.string.apps_running)
     val stopped = stringResource(R.string.apps_stopped)
     val labels = programs.associate { it.id to programLabel(it) }
@@ -87,8 +98,8 @@ internal fun AppsTab(
     val showOwn = if (filter == AppsFilter.All || filter == AppsFilter.Docker)
         appsMatch(own.filter { filter != AppsFilter.Docker || it.ownedApp?.docker == true }, { labels[it.id].orEmpty() }, query)
     else emptyList()
-    val shownDocker = if (canCompute && (filter == AppsFilter.All || filter == AppsFilter.Docker)) appsMatch(docker.orEmpty().filter { d -> own.none { it.id == d.key } }, { it.label }, query) else emptyList()
-    val shownVms = if (canCompute && (filter == AppsFilter.All || filter == AppsFilter.Vms)) appsMatch(vms.orEmpty(), { it.label }, query) else emptyList()
+    val shownDocker = if (canDocker && (filter == AppsFilter.All || filter == AppsFilter.Docker)) appsMatch(docker.orEmpty().filter { d -> own.none { it.id == d.key } }, { it.label }, query) else emptyList()
+    val shownVms = if (canVms && (filter == AppsFilter.All || filter == AppsFilter.Vms)) appsMatch(vms.orEmpty(), { it.label }, query) else emptyList()
     Page(
         topBar = { Box(Modifier.statusBarsPadding()) },
         bottomBar = bottomBar,
@@ -99,8 +110,8 @@ internal fun AppsTab(
             val filters = buildList {
                 add(AppsFilter.All to R.string.apps_filter_all)
                 add(AppsFilter.TitanOS to R.string.apps_filter_titanos)
-                if (canCompute || own.any { it.ownedApp?.docker == true }) add(AppsFilter.Docker to R.string.apps_filter_docker)
-                if (canCompute) add(AppsFilter.Vms to R.string.apps_filter_vms)
+                if (hasDocker) add(AppsFilter.Docker to R.string.apps_filter_docker)
+                if (canVms) add(AppsFilter.Vms to R.string.apps_filter_vms)
             }
             for ((f, res) in filters) Chip(stringResource(res), on = filter == f) { filter = f }
         }
@@ -143,8 +154,11 @@ internal fun AppsTab(
                 }
             }
         }
-        if (shownPrograms.isEmpty() && shownDocker.isEmpty() && shownVms.isEmpty() && showOwn.isEmpty()) {
-            val loading = canCompute && (filter == AppsFilter.Docker && docker == null || filter == AppsFilter.Vms && vms == null)
+        if (failed) {
+            Text(stringResource(R.string.apps_load_failed), color = c.text)
+            io.github.ra5on.titanos.ui.components.TitanButton(stringResource(io.github.ra5on.titanos.ui.R.string.ui_retry), { attempt++ })
+        } else if (shownPrograms.isEmpty() && shownDocker.isEmpty() && shownVms.isEmpty() && showOwn.isEmpty()) {
+            val loading = result == null && (canDocker && filter == AppsFilter.Docker || canVms && filter == AppsFilter.Vms)
             Text(
                 stringResource(if (loading) R.string.apps_loading else R.string.apps_none),
                 style = TitanType.body,

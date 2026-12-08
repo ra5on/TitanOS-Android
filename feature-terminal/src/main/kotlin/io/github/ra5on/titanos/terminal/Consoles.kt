@@ -15,6 +15,8 @@ import io.github.ra5on.titanos.compute.NasSocket
 import io.github.ra5on.titanos.compute.SocketEvents
 import io.github.ra5on.titanos.compute.webText
 import io.github.ra5on.titanos.net.ApiException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -214,7 +216,7 @@ class ConsoleSession(val id: Int, val request: ConsoleRequest, val started: Long
  * Web (terminal.svelte.ts): Docker, VMs und LXC öffnen hier ihre Konsole,
  * eine schon offene wird nur nach vorn geholt.
  */
-object Consoles {
+class Consoles {
     val sessions = mutableStateListOf<ConsoleSession>()
     var active by mutableIntStateOf(0)
     /** Die letzte Sitzung wurde geschlossen: keine neue öffnet von selbst (wie 1.03 im Web). */
@@ -223,8 +225,10 @@ object Consoles {
     private var nextId = 1
 
     fun open(request: ConsoleRequest) {
+        if (!scope.isActive) return
         val existing = sessions.firstOrNull {
-            it.request.kind == request.kind && request.kind != "nas" && it.request.container == request.container && it.request.shell == request.shell
+            it.request.kind == request.kind && request.kind != "nas" && it.request.container == request.container &&
+                it.request.shell == request.shell && it.request.user == request.user
         }
         if (existing != null) {
             active = existing.id
@@ -240,6 +244,11 @@ object Consoles {
         sessions.add(s)
         active = s.id
         lastClosed = false
+    }
+
+    fun retire() {
+        closeAll()
+        scope.cancel()
     }
 
     fun close(id: Int) {

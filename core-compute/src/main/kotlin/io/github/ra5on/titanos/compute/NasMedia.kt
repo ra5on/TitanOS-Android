@@ -35,11 +35,15 @@ import java.io.InputStream
 
 /** Bilder vom NAS (Kamerabilder, Ereignisse, App-Symbole) mit kleinem Zwischenspeicher. */
 object NasImages {
-    private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    private val cache = object : LruCache<Pair<String, String>, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: Pair<String, String>, value: Bitmap): Int = value.byteCount
     }
 
-    fun cached(path: String): Bitmap? = cache.get(path)
+    fun cached(access: ComputeAccess, path: String): Bitmap? = cache.get(access.cacheKey to path)
+
+    fun clear() {
+        cache.evictAll()
+    }
 
     suspend fun load(access: ComputeAccess, path: String, maxWidth: Int = 1280, keep: Boolean = true): Bitmap? = withContext(Dispatchers.IO) {
         val bytes = access.bytes(path)
@@ -48,7 +52,7 @@ object NasImages {
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= maxWidth) sample *= 2
         val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-        if (bmp != null && keep) cache.put(path, bmp)
+        if (bmp != null && keep) cache.put(access.cacheKey to path, bmp)
         bmp
     }
 }
@@ -67,8 +71,8 @@ fun NasImage(
     refreshKey: Any? = null,
     onError: (Throwable) -> Unit = {},
 ) {
-    var bitmap by remember(path) { mutableStateOf(NasImages.cached(path)) }
-    LaunchedEffect(path, refreshKey) {
+    var bitmap by remember(access, path) { mutableStateOf(NasImages.cached(access, path)) }
+    LaunchedEffect(access, path, refreshKey) {
         try {
             NasImages.load(access, path)?.let { bitmap = it }
         } catch (e: kotlinx.coroutines.CancellationException) {

@@ -1,12 +1,19 @@
 package io.github.ra5on.titanos.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
@@ -59,8 +66,21 @@ fun TitanTheme(dark: Boolean? = null, glass: Boolean? = null, content: @Composab
     // 1.04 (PLAN §148 D): Transparenz wie im Web. Ohne [glass] gilt die Einstellung, aber nur für
     // die Darstellung des Kontos (Bildtests mit festem [dark] bleiben deckend, außer sie wollen Glas).
     val glassOn = glass ?: (dark == null && TitanGlass.on && !highContrast(context))
-    val c = if (glassOn) TitanGlass.colors(opaque) else opaque
+    val useWebDarkTone = (dark != null) || TitanAppearance.palette(system) == TitanAppearance.THEMES.getValue("graphit")
+    val c = if (glassOn) TitanGlass.colors(opaque, useWebDarkTone = useWebDarkTone) else opaque
     val scale = if (dark == null) TitanAppearance.fontScale else 1f
+    if (dark == null) {
+        val view = LocalView.current
+        if (!view.isInEditMode && Build.FINGERPRINT != "robolectric") {
+            SideEffect {
+                val window = context.findActivity()?.window ?: return@SideEffect
+                WindowInsetsControllerCompat(window, view).apply {
+                    isAppearanceLightStatusBars = !c.dark
+                    isAppearanceLightNavigationBars = !c.dark
+                }
+            }
+        }
+    }
     val material = if (c.dark) {
         darkColorScheme(
             primary = c.accent, onPrimary = c.onAccent, background = c.bg, onBackground = c.text,
@@ -73,7 +93,7 @@ fun TitanTheme(dark: Boolean? = null, glass: Boolean? = null, content: @Composab
             primary = c.accent, onPrimary = c.onAccent, background = c.bg, onBackground = c.text,
             surface = c.surface, onSurface = c.text, onSurfaceVariant = c.muted, outline = c.border,
             surfaceContainer = c.surface, surfaceContainerLow = c.surface, surfaceContainerHigh = c.surface,
-            error = c.statusError,
+            error = c.dangerInk,
         )
     }
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -101,6 +121,15 @@ fun TitanTheme(dark: Boolean? = null, glass: Boolean? = null, content: @Composab
             }
         }
     }
+}
+
+private fun Context.findActivity(): Activity? {
+    var cur: Context? = this
+    while (cur is ContextWrapper) {
+        if (cur is Activity) return cur
+        cur = cur.baseContext
+    }
+    return cur as? Activity
 }
 
 /** „Text mit hohem Kontrast“ des Systems: dann feste Flächen statt Glas (wie „Transparenz reduzieren“ im Web). */

@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
 
 /** Virtuelle Maschinen wie im Web (routes/vms). */
 @Composable
-fun VmsRoot(env: ComputeEnv, select: String? = null, onBack: () -> Unit) {
+fun VmsRoot(env: ComputeEnv, select: String? = null, screen: Boolean = false, onBack: () -> Unit) {
     val api = remember(env.access) { VmApi(env.access) }
     // `/vms?vm=<name>` (Befehlspalette, Links): diese VM gleich offen.
     val saver = androidx.compose.runtime.saveable.listSaver<VmsState, String>(
@@ -81,7 +81,7 @@ fun VmsRoot(env: ComputeEnv, select: String? = null, onBack: () -> Unit) {
             filter = values[4]
         } },
     )
-    val state = rememberSaveable(api, select, saver = saver) { VmsState(api).apply { if (!select.isNullOrEmpty()) { selected = select; detailOpen = true } } }
+    val state = rememberSaveable(api, select, screen, saver = saver) { VmsState(api).apply { if (!select.isNullOrEmpty()) { selected = select; detailOpen = true; if (screen) tabChosen = VmTab.Screen } } }
     VmsProgram(env, state, onBack)
 }
 

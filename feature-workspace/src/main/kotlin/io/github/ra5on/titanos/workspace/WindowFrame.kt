@@ -38,6 +38,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -89,14 +95,21 @@ internal fun BoxScope.WindowFrame(state: WorkspaceState, win: Win, program: Prog
     val current by rememberUpdatedState(win)
     val shown = live ?: wm.shownRect(win)
     val c = Titan.colors
+    val focusTarget = remember(win.id) { androidx.compose.ui.focus.FocusRequester() }
+    var hasKeyboardFocus by remember(win.id) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(focused, win.minimized) {
+        if (focused && !win.minimized && !hasKeyboardFocus) focusTarget.requestFocus()
+    }
     val shape = RoundedCornerShape(if (win.snap == Snap.Max) 0.dp else 12.dp)
 
     Box(
         Modifier
             .zIndex(win.z.toFloat())
+            .focusProperties { onEnter = { if (win.minimized) cancelFocusChange() } }.focusGroup()
+            .onFocusChanged { hasKeyboardFocus = it.hasFocus }.focusRequester(focusTarget).focusable(enabled = !win.minimized)
             .offset { if (win.minimized) IntOffset(-40_000, 0) else IntOffset((shown.x * density.density).roundToInt(), (shown.y * density.density).roundToInt()) }
             .size(shown.w.dp, shown.h.dp)
-            .then(if (win.minimized) Modifier.alpha(0f) else Modifier)
+            .then(if (win.minimized) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier)
             .shadow(if (focused) 22.dp else 10.dp, shape, ambientColor = Color.Black.copy(alpha = .45f), spotColor = Color.Black.copy(alpha = .45f))
             .clip(shape)
             .background(c.bg)
@@ -153,6 +166,7 @@ internal fun BoxScope.WindowFrame(state: WorkspaceState, win: Win, program: Prog
                 LocalConfiguration provides winCfg,
                 LocalOnBackPressedDispatcherOwner provides backOwner,
                 LocalViewModelStoreOwner provides vmOwner,
+                io.github.ra5on.titanos.ui.components.LocalWindowCloseGuard provides state.closeGuard(win.id),
             ) {
                 Box(Modifier.fillMaxWidth().weight(1f).consumeWindowInsets(WindowInsets.safeDrawing)) { content() }
             }

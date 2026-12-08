@@ -99,7 +99,7 @@ fun NvrRoot(env: ComputeEnv, onBack: () -> Unit, start: String? = null) {
     val model = remember(api) { NvrModel(api) }
     val media = remember(env.access) { NasNvrMedia(env.access) }
     CompositionLocalProvider(LocalNvrMedia provides media) {
-        NvrApp(model, env.admin, env.user, onBack, openDocker = { env.openProgram("docker") }, start = start?.substringBefore('?'))
+        NvrApp(model, env.admin, env.user, onBack, openDocker = { env.openProgram("docker") }, start = start)
     }
 }
 
@@ -122,9 +122,15 @@ private const val PREFS = "titanos.nvr"
 @Composable
 fun NvrApp(model: NvrModel, admin: Boolean, me: String, onBack: () -> Unit, openDocker: () -> Unit = {}, start: String? = null) {
     // [start]: ein Abschnitt aus der Adresse (`/nvr/rights` aus der Systemsteuerung); unbekannte fallen unten auf den ersten.
-    var saved by rememberSaveable { mutableStateOf(start ?: "live") }
+    var saved by rememberSaveable { mutableStateOf(start?.substringBefore('?') ?: "live") }
     val nav = remember { NvrNav().apply { section = saved } }
     androidx.compose.runtime.LaunchedEffect(nav.section) { saved = nav.section }
+    androidx.compose.runtime.LaunchedEffect(start, admin) {
+        if (start != null) {
+            nav.go(start.substringBefore('?'))
+            if (admin && start == "cameras?new=1") nav.addCamera()
+        }
+    }
     val section = nav.section
     val context = LocalContext.current
     Poll(if (model.busy) 2000 else 6000, key = model.busy) { model.refresh() }

@@ -122,6 +122,7 @@ fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () ->
         }
     }
     val close = { if (s.dirty) askClose = true else onClose() }
+    io.github.ra5on.titanos.ui.components.ProtectWindow(s.dirty, s.saving)
     BackHandler(onBack = close)
     val c = Titan.colors
     Box(Modifier.fillMaxSize().background(c.bg)) {

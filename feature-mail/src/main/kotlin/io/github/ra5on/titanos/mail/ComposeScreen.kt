@@ -290,6 +290,7 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
             }
         }
     }
+    io.github.ra5on.titanos.ui.components.ProtectWindow(!done && edits != savedEdits, sending)
     fun leave() {
         // Zurück behält das Geschriebene als Entwurf.
         if (done || edits == savedEdits || edits == 0) {
@@ -297,9 +298,9 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
             return
         }
         scope.launch {
-            runCatching { saveDraft() }
-            done = true
-            onDone()
+            runCatching { saveDraft() }.onSuccess {
+                if (edits == savedEdits) { done = true; onDone() }
+            }
         }
     }
     BackHandler(enabled = !pickAccount && !pickSignature && !pickNas && !confirmDiscard) { leave() }

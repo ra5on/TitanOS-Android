@@ -100,4 +100,21 @@ class ShellTest {
             assertTrue(compose.onAllNodes(hasText("Apps suchen")).fetchSemanticsNodes().isEmpty())
         }
     }
+    @Test
+    fun fotosThenAppsReturnsToAppList() {
+        DisclaimerStore.accept(app)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            val apps = hasContentDescription("Apps") and tab
+            compose.onNode(apps).performClick()
+            compose.onNodeWithText("Apps suchen").fetchSemanticsNode()
+            compose.onNodeWithText("Fotos").performClick()
+            compose.waitForIdle()
+            assertTrue("Foto-Einstieg verlassen", compose.onAllNodes(hasText("Apps suchen")).fetchSemanticsNodes().isEmpty())
+            compose.onNode(apps).performClick()
+            compose.waitForIdle()
+            assertTrue("Apps-Liste nach Rückkehr aus Fotos fehlt",
+                compose.onAllNodes(hasText("Apps suchen")).fetchSemanticsNodes().isNotEmpty())
+        }
+    }
 }

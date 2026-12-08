@@ -224,11 +224,12 @@ fun SettingRow(
             val beside = (if (icon != null || leading != null) 44.dp else 0.dp) + (if (trailing) 34.dp else 0.dp) +
                 (if (wide && (summary != null || control != null)) full * 0.5f else 0.dp)
             val tight = (icon != null || leading != null || trailing) && with(density) { widestWord.toDp() } > full - 24.dp - beside
+                val expansion = androidx.compose.ui.res.stringResource(if (open) io.github.ra5on.titanos.ui.R.string.ui_expanded_state else io.github.ra5on.titanos.ui.R.string.ui_collapsed_state)
             Row(
                 Modifier.fillMaxWidth()
                     .then(if (action != null) Modifier.clickable(role = Role.Button, onClick = action) else Modifier)
                     .semantics(mergeDescendants = action != null) {
-                        if (expandable) stateDescription = if (open) "▾" else "▸"
+                        if (expandable) stateDescription = expansion
                     }
                     .heightIn(min = 56.dp).padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

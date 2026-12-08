@@ -1,5 +1,7 @@
 package io.github.ra5on.titanos.workspace
 
+import io.github.ra5on.titanos.ui.components.WindowCloseGuard
+import io.github.ra5on.titanos.ui.components.CloseProtection
 import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +76,10 @@ class WorkspaceState(
     var onSwitchNas: ((String) -> Unit)? = null
     var onNasList: (() -> Unit)? = null
 
+    private val guards = mutableMapOf<String, WindowCloseGuard>()
+    private val closeQueue = ArrayDeque<String>()
+    fun closeGuard(id: String): WindowCloseGuard = guards.getOrPut(id) { WindowCloseGuard() }
+
     private val backs = HashMap<String, OnBackPressedDispatcher>()
     private val stores = HashMap<String, ViewModelStore>()
 
@@ -100,8 +106,10 @@ class WorkspaceState(
             openFolder = key
             return
         }
-        val p = programOf(key)
-        wm.open(key, href, p?.label ?: key, multi)
+        val app = windowKey(key, href)
+        val p = programOf(app)
+        val route = if (app.startsWith("vm:")) href.ifEmpty { p?.path.orEmpty() } else href
+        wm.open(app, route, p?.label ?: app.substringAfter(':'), multi)
     }
 
     /** Was wartet hinaus, dann die Einrichtung neu vom NAS (Änderungen aus Systemsteuerung oder Web). */
@@ -119,15 +127,43 @@ class WorkspaceState(
         val wasSettings = wm.find(id)?.app == "app:settings"
         wm.close(id)
         if (wasSettings) refresh()
+        guards.remove(id)
         backs.remove(id)
         stores.remove(id)?.clear()
         if (closing == id) closing = null
     }
 
-    /** Schließen auf Wunsch (Knopf, Alt + W, Menü). Programme melden ungesicherte Arbeit selbst mit ihrem Zurück. */
-    fun requestClose(id: String) = close(id)
+    fun requestClose(id: String) {
+        if (id != closing && id !in closeQueue) closeQueue.addLast(id)
+        processCloseQueue()
+    }
 
-    fun closeApp(app: String) = wm.windows.filter { it.app == app }.forEach { close(it.id) }
+    private fun processCloseQueue() {
+        while (closing == null && closeQueue.isNotEmpty()) {
+            val id = closeQueue.removeFirst()
+            when (guards[id]?.status() ?: CloseProtection.Clean) {
+                CloseProtection.Clean -> close(id)
+                CloseProtection.Unsaved -> { wm.focus(id); closing = id }
+                CloseProtection.Busy -> wm.focus(id)
+            }
+        }
+    }
+
+    fun confirmClose() {
+        val id = closing ?: return
+        closing = null
+        if (guards[id]?.status() != CloseProtection.Busy) close(id)
+        processCloseQueue()
+    }
+
+    fun cancelClose() {
+        closing = null
+        closeQueue.clear()
+    }
+
+    fun closeApp(app: String) {
+        wm.windows.filter { it.app == app }.map { it.id }.forEach(::requestClose)
+    }
 
     /** Die Schlüssel, die der Arbeitsplatz kennt (Programme und Ordner). */
     val known: Set<String> get() = programs.map { it.key }.toSet()

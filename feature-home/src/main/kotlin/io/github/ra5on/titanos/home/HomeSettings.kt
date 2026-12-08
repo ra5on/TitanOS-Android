@@ -44,7 +44,7 @@ import io.github.ra5on.titanos.ui.theme.TitanIcons
 import io.github.ra5on.titanos.ui.theme.TitanType
 
 /** Ein möglicher Platz im Dock mit Namen und Strichsymbol. */
-data class DockChoice(val key: String, val label: String, val icon: ImageVector, val appIcon: (@Composable () -> Unit)? = null)
+data class DockChoice(val key: String, val label: String, val icon: ImageVector, val appIcon: (@Composable () -> Unit)? = null, val scaledAppIcon: (@Composable (androidx.compose.ui.unit.Dp) -> Unit)? = null)
 
 /**
  * App-Einstellungen › Startbildschirm und Dock (Entwurf 07): Dock immer
@@ -62,6 +62,8 @@ fun HomeDockSettingsPage(
     onBack: () -> Unit,
     /** Erst nach dem Lesen vom NAS änderbar (nie der Werkszustand über die Einrichtung des Kontos). */
     enabled: Boolean = true,
+    /** Im Arbeitsplatz gibt es den Handy-Startbildschirm nicht: „Bearbeiten“ dort ausblenden. */
+    showEdit: Boolean = true,
 ) {
     val c = Titan.colors
     var dockPage by rememberSaveable { mutableStateOf(false) }
@@ -93,68 +95,124 @@ fun HomeDockSettingsPage(
     ) {
         if (!enabled) Note(stringResource(R.string.home_not_loaded), Modifier.padding(top = 12.dp))
         // 1.04 (§148 C11): die Leiste wie im Web ab Werk; das eigene Dock bleibt wählbar.
+        val webBar = prefs.dock.bar == BAR_WEB
         SectionHeader(stringResource(R.string.hs_bar))
         Card {
-            val webBar = prefs.dock.bar == BAR_WEB
+            val webBarLabel = stringResource(R.string.hs_bar_web)
+            val setWebBar: (Boolean) -> Unit = { onChange(prefs.copy(dock = prefs.dock.copy(bar = if (it) BAR_WEB else BAR_DOCK))) }
             ListRow(
-                stringResource(R.string.hs_bar_web),
+                webBarLabel,
                 sub = stringResource(R.string.hs_bar_web_sub),
-                right = { Toggle(webBar, { onChange(prefs.copy(dock = prefs.dock.copy(bar = if (it) BAR_WEB else BAR_DOCK))) }, on, off, enabled = enabled, label = stringResource(R.string.hs_bar_web)) },
+                right = { Toggle(webBar, setWebBar, on, off, enabled = enabled, label = webBarLabel) },
+                onClick = if (enabled) ({ setWebBar(!webBar) }) else null,
             )
         }
-        SectionHeader(stringResource(R.string.hs_dock))
-        Card {
-            val always = stringResource(R.string.hs_always)
-            ListRow(always, sub = stringResource(R.string.hs_always_sub), right = { Toggle(prefs.dock.always, { onChange(prefs.copy(dock = prefs.dock.copy(always = it))) }, on, off, enabled = enabled, label = always) })
-            ListRow(
-                stringResource(R.string.hs_apps),
-                sub = entries.mapNotNull { byKey[it]?.label }.joinToString(", "),
-                chevron = true,
-                divider = true,
-                onClick = if (enabled) ({ dockPage = true }) else null,
-            )
-            val opacity = stringResource(R.string.hs_opacity)
-            var preview by remember(prefs.dock.opacity) { mutableStateOf(prefs.dock.opacity.toFloat()) }
-            io.github.ra5on.titanos.ui.components.SliderField(
-                preview, { preview = it }, DOCK_MIN_OPACITY.toFloat()..100f, opacity, "${preview.toInt()} %",
-                Modifier.padding(horizontal = 16.dp), steps = 13, enabled = enabled,
-                onDone = { onChange(prefs.copy(dock = prefs.dock.copy(opacity = preview.toInt()))) },
-            )
-            val labels = stringResource(R.string.hs_labels)
-            ListRow(labels, sub = stringResource(R.string.hs_labels_sub), divider = true, right = { Toggle(prefs.dock.labels, { onChange(prefs.copy(dock = prefs.dock.copy(labels = it))) }, on, off, enabled = enabled, label = labels) })
-            if (prefs.dock.labels) {
-                val sel = stringResource(R.string.hs_labels_selected)
-                ListRow(sel, sub = stringResource(R.string.hs_labels_selected_sub), divider = true, right = {
-                    Toggle(prefs.dock.labelMode == LABELS_SELECTED, { onChange(prefs.copy(dock = prefs.dock.copy(labelMode = if (it) LABELS_SELECTED else LABELS_ALL))) }, on, off, enabled = enabled, label = sel)
-                })
+        if (!webBar) {
+            SectionHeader(stringResource(R.string.hs_dock))
+            Card {
+                val always = stringResource(R.string.hs_always)
+                val setAlways: (Boolean) -> Unit = { onChange(prefs.copy(dock = prefs.dock.copy(always = it))) }
+                ListRow(
+                    always,
+                    sub = stringResource(R.string.hs_always_sub),
+                    right = { Toggle(prefs.dock.always, setAlways, on, off, enabled = enabled, label = always) },
+                    onClick = if (enabled) ({ setAlways(!prefs.dock.always) }) else null,
+                )
+                ListRow(
+                    stringResource(R.string.hs_apps),
+                    sub = entries.mapNotNull { byKey[it]?.label }.joinToString(", "),
+                    chevron = true,
+                    divider = true,
+                    onClick = if (enabled) ({ dockPage = true }) else null,
+                )
+                io.github.ra5on.titanos.ui.components.Divider()
+                val opacity = stringResource(R.string.hs_opacity)
+                var preview by remember(prefs.dock.opacity) { mutableStateOf(prefs.dock.opacity.toFloat()) }
+                androidx.compose.foundation.layout.Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp)) {
+                    Text(opacity, style = TitanType.rowTitle, color = c.text)
+                    io.github.ra5on.titanos.ui.components.SliderField(
+                        preview, { preview = it }, DOCK_MIN_OPACITY.toFloat()..100f, opacity, "${preview.toInt()} %",
+                        steps = 13, enabled = enabled,
+                        onDone = { onChange(prefs.copy(dock = prefs.dock.copy(opacity = preview.toInt()))) },
+                    )
+                }
+                val labels = stringResource(R.string.hs_labels)
+                val setLabels: (Boolean) -> Unit = { onChange(prefs.copy(dock = prefs.dock.copy(labels = it))) }
+                ListRow(
+                    labels,
+                    sub = stringResource(R.string.hs_labels_sub),
+                    divider = true,
+                    right = { Toggle(prefs.dock.labels, setLabels, on, off, enabled = enabled, label = labels) },
+                    onClick = if (enabled) ({ setLabels(!prefs.dock.labels) }) else null,
+                )
+                if (prefs.dock.labels) {
+                    val sel = stringResource(R.string.hs_labels_selected)
+                    val onlySelected = prefs.dock.labelMode == LABELS_SELECTED
+                    val setOnlySelected: (Boolean) -> Unit = { onChange(prefs.copy(dock = prefs.dock.copy(labelMode = if (it) LABELS_SELECTED else LABELS_ALL))) }
+                    ListRow(
+                        sel,
+                        sub = stringResource(R.string.hs_labels_selected_sub),
+                        divider = true,
+                        right = { Toggle(onlySelected, setOnlySelected, on, off, enabled = enabled, label = sel) },
+                        onClick = if (enabled) ({ setOnlySelected(!onlySelected) }) else null,
+                    )
+                }
             }
-        }
-        // 1.08: wie das Dock mit vielen Plätzen aussieht.
-        SectionHeader(stringResource(R.string.hs_dock_look))
-        Card {
-            val scroll = stringResource(R.string.hs_scroll)
-            ListRow(scroll, sub = stringResource(if (prefs.dock.scroll == DOCK_SCROLL) R.string.hs_scroll_on else R.string.hs_scroll_off), right = {
-                Toggle(prefs.dock.scroll == DOCK_SCROLL, { onChange(prefs.copy(dock = prefs.dock.copy(scroll = if (it) DOCK_SCROLL else DOCK_PAGES))) }, on, off, enabled = enabled, label = scroll)
-            })
-            val pin = stringResource(R.string.hs_pin_home)
-            ListRow(pin, sub = stringResource(R.string.hs_pin_home_sub), divider = true, right = {
-                Toggle(prefs.dock.pinHome, { onChange(prefs.copy(dock = prefs.dock.copy(pinHome = it))) }, on, off, enabled = enabled && prefs.dock.scroll == DOCK_SCROLL, label = pin)
-            })
-            DockSteps(
-                stringResource(R.string.hs_per_view), stringResource(R.string.hs_per_view_sub),
-                DOCK_PER_VIEW.toList(), prefs.dock.perView, { it.toString() }, enabled,
-            ) { onChange(prefs.copy(dock = prefs.dock.copy(perView = it))) }
-            val sizeNames = listOf(stringResource(R.string.hs_size_s), stringResource(R.string.hs_size_m), stringResource(R.string.hs_size_l))
-            DockSteps(
-                stringResource(R.string.hs_size), null,
-                DOCK_SIZES.indices.toList(), DOCK_SIZES.indexOf(prefs.dock.size).coerceAtLeast(1), { sizeNames[it] }, enabled,
-            ) { onChange(prefs.copy(dock = prefs.dock.copy(size = DOCK_SIZES[it]))) }
+            // 1.08: wie das Dock mit vielen Plätzen aussieht.
+            SectionHeader(stringResource(R.string.hs_dock_look))
+            Card {
+                val scroll = stringResource(R.string.hs_scroll)
+                val scrollOn = prefs.dock.scroll == DOCK_SCROLL
+                val setScroll: (Boolean) -> Unit = { onChange(prefs.copy(dock = prefs.dock.copy(scroll = if (it) DOCK_SCROLL else DOCK_PAGES))) }
+                ListRow(
+                    scroll,
+                    sub = stringResource(if (scrollOn) R.string.hs_scroll_on else R.string.hs_scroll_off),
+                    right = { Toggle(scrollOn, setScroll, on, off, enabled = enabled, label = scroll) },
+                    onClick = if (enabled) ({ setScroll(!scrollOn) }) else null,
+                )
+                val pin = stringResource(R.string.hs_pin_home)
+                val pinEnabled = enabled && scrollOn
+                val setPin: (Boolean) -> Unit = { onChange(prefs.copy(dock = prefs.dock.copy(pinHome = it))) }
+                ListRow(
+                    pin,
+                    sub = stringResource(R.string.hs_pin_home_sub),
+                    divider = true,
+                    right = { Toggle(prefs.dock.pinHome, setPin, on, off, enabled = pinEnabled, label = pin) },
+                    onClick = if (pinEnabled) ({ setPin(!prefs.dock.pinHome) }) else null,
+                )
+                DockSteps(
+                    stringResource(R.string.hs_per_view), stringResource(R.string.hs_per_view_sub),
+                    DOCK_PER_VIEW.toList(), prefs.dock.perView, { it.toString() }, enabled,
+                ) { onChange(prefs.copy(dock = prefs.dock.copy(perView = it))) }
+                val sizeNames = listOf(stringResource(R.string.hs_size_s), stringResource(R.string.hs_size_m), stringResource(R.string.hs_size_l))
+                DockSteps(
+                    stringResource(R.string.hs_size), null,
+                    DOCK_SIZES.indices.toList(), DOCK_SIZES.indexOf(prefs.dock.size).takeIf { it >= 0 } ?: 1, { sizeNames[it] }, enabled,
+                ) { onChange(prefs.copy(dock = prefs.dock.copy(size = DOCK_SIZES[it]))) }
+            }
         }
         SectionHeader(stringResource(R.string.hs_home))
         Card {
-            ListRow(stringResource(R.string.hs_edit), sub = stringResource(R.string.hs_edit_sub), chevron = true, onClick = if (enabled) onEdit else null)
+            if (showEdit) {
+                ListRow(
+                    stringResource(R.string.hs_edit),
+                    sub = stringResource(R.string.hs_edit_sub),
+                    chevron = true,
+                    onClick = if (enabled) ({
+                        if (prefs.useWeb) onChange(prefs.copy(useWeb = false))
+                        onEdit()
+                    }) else null,
+                )
+            }
             val web = stringResource(R.string.hs_web)
-            ListRow(web, sub = stringResource(R.string.hs_web_sub), divider = true, right = { Toggle(prefs.useWeb, { onChange(prefs.copy(useWeb = it)) }, on, off, enabled = enabled, label = web) })
+            val setUseWeb: (Boolean) -> Unit = { onChange(prefs.copy(useWeb = it)) }
+            ListRow(
+                web,
+                sub = stringResource(R.string.hs_web_sub),
+                divider = showEdit,
+                right = { Toggle(prefs.useWeb, setUseWeb, on, off, enabled = enabled, label = web) },
+                onClick = if (enabled) ({ setUseWeb(!prefs.useWeb) }) else null,
+            )
             ListRow(stringResource(R.string.hs_reset), sub = stringResource(R.string.hs_reset_sub), divider = true, onClick = if (enabled) ({ confirmReset = true }) else null)
         }
         Text(

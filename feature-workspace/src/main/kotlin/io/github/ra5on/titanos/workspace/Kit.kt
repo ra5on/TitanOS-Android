@@ -33,6 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.composed
+import io.github.ra5on.titanos.ui.theme.LocalGlass
+import io.github.ra5on.titanos.ui.theme.glassSurface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -59,11 +62,13 @@ import io.github.ra5on.titanos.ui.theme.dangerInk
 import kotlin.math.roundToInt
 
 /** Glasfläche wie `.glass-panel` im Web: Fläche mit Deckkraft, feiner Rand, Schatten. */
-fun Modifier.glass(surface: Color, shape: Shape = RoundedCornerShape(14.dp), alpha: Float = .92f, border: Color? = Color.White.copy(alpha = .10f)): Modifier = this
-    .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = .35f), spotColor = Color.Black.copy(alpha = .35f))
-    .clip(shape)
-    .background(surface.copy(alpha = alpha))
-    .then(if (border != null) Modifier.border(1.dp, border, shape) else Modifier)
+fun Modifier.glass(surface: Color, shape: Shape = RoundedCornerShape(14.dp), alpha: Float = .92f, border: Color? = Color.White.copy(alpha = .10f)): Modifier = composed {
+    val info = LocalGlass.current
+    val opacity = if (info == null || surface.alpha >= .999f) 1f else surface.alpha * alpha
+    this.shadow(10.dp, shape)
+        .glassSurface(shape, surface.copy(alpha = opacity), outline = false)
+        .then(if (border != null) Modifier.border(1.dp, border, shape) else Modifier)
+}
 
 /**
  * Rechtsklick (Maus) mit der Stelle in dp relativ zum Element; am Handy ohne

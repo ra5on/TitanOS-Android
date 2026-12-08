@@ -128,10 +128,10 @@ class NasNvrMedia(private val access: ComputeAccess) : NvrMedia {
 
     @Composable
     override fun Picture(path: String, description: String?, modifier: Modifier, contain: Boolean, refreshKey: Any?, onSize: (Int, Int) -> Unit, onError: () -> Unit) {
-        var bitmap by remember(path) { mutableStateOf(NasImages.cached(path)) }
+        var bitmap by remember(access, path) { mutableStateOf(NasImages.cached(access, path)) }
         val size by rememberUpdatedState(onSize)
         val failed by rememberUpdatedState(onError)
-        LaunchedEffect(path, refreshKey) {
+        LaunchedEffect(access, path, refreshKey) {
             try {
                 NasImages.load(access, path)?.let {
                     bitmap = it

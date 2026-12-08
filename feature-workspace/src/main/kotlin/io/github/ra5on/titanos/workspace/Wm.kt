@@ -40,6 +40,7 @@ data class Win(
     val z: Int,
     val minimized: Boolean = false,
     val snap: Snap? = null,
+    val navigation: Int = 0,
 ) {
     val rect get() = Rect(x, y, w, h)
 }
@@ -115,9 +116,13 @@ class Wm(private val clock: () -> Long = System::currentTimeMillis) {
      * ([multi]: immer ein neues, „In neuem Fenster öffnen“). Gibt die Kennung zurück.
      */
     fun open(app: String, href: String, title: String, multi: Boolean = false): String {
+        return openWindow(windowKey(app, href), href, title, multi)
+    }
+
+    private fun openWindow(app: String, href: String, title: String, multi: Boolean): String {
         val existing = if (!multi) windows.firstOrNull { it.app == app } else null
         if (existing != null) {
-            if (href.isNotEmpty() && existing.href != href) update(existing.id) { it.copy(href = href) }
+            if (href.isNotEmpty()) update(existing.id) { it.copy(href = href, navigation = it.navigation + 1) }
             focus(existing.id)
             return existing.id
         }
@@ -282,12 +287,17 @@ class Wm(private val clock: () -> Long = System::currentTimeMillis) {
 
     /** Eine gespeicherte Anordnung: die Fenster daraus öffnen, mit ihren Maßen. */
     fun restore(layout: SavedLayout, title: (String) -> String) {
-        val opened = HashSet<String>()
+        val remaining = windows.toMutableList()
         for (lw in layout.windows) {
-            // Dasselbe Programm zweimal in der Anordnung: das zweite in einem eigenen Fenster.
-            val id = open(lw.app, lw.href, title(lw.app), multi = lw.app in opened)
-            opened += lw.app
-            update(id) { it.copy(x = lw.x, y = lw.y, w = lw.w, h = lw.h, snap = null) }
+            val app = windowKey(lw.app, lw.href)
+            val match = remaining.firstOrNull { it.app == app && it.href == lw.href }
+                ?: remaining.firstOrNull { it.app == app }
+            val id = if (match == null) openWindow(app, lw.href, title(app), multi = true) else {
+                remaining.remove(match)
+                focus(match.id)
+                match.id
+            }
+            update(id) { it.copy(href = lw.href, x = lw.x, y = lw.y, w = lw.w, h = lw.h, snap = null) }
         }
         onChange()
     }
@@ -312,14 +322,22 @@ class Wm(private val clock: () -> Long = System::currentTimeMillis) {
     fun load(raw: JsonArray?) {
         fun num(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.takeIf { it.isFinite() }
         fun str(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        val list = raw.orEmpty().mapNotNull { it as? JsonObject }
+        val ordered = raw.orEmpty().mapNotNull { it as? JsonObject }
             .filter { str(it, "id") != null && str(it, "app") != null && str(it, "href") != null }
             .take(30)
             .withIndex()
             .sortedWith(compareBy<IndexedValue<JsonObject>> { num(it.value, "z") ?: it.index.toDouble() }.thenBy { it.index })
+        // A legacy shortcut and a deep link could save the same app under two keys.
+        // Keep all explicit extra windows from one source, preferring its frontmost copy.
+        val keys = ordered.groupBy { (_, item) -> windowKey(str(item, "app")!!, str(item, "href")!!) }
+        val keep = keys.values.flatMap { group ->
+            val byOriginal = group.groupBy { (_, item) -> str(item, "app")!! }
+            if (byOriginal.size == 1) group else group.takeLast(byOriginal.values.maxOf { it.size })
+        }.map { it.index }.toSet()
+        val list = ordered.filter { it.index in keep }
             .mapIndexed { i, (_, o) ->
                 Win(
-                    id = str(o, "id")!!, app = str(o, "app")!!, href = str(o, "href")!!, title = str(o, "title").orEmpty(),
+                    id = str(o, "id")!!, app = windowKey(str(o, "app")!!, str(o, "href")!!), href = str(o, "href")!!, title = str(o, "title").orEmpty(),
                     x = (num(o, "x") ?: (80.0 + i * 28)).coerceIn(-20000.0, 20000.0).roundToInt(),
                     y = (num(o, "y") ?: (40.0 + i * 28)).coerceIn(0.0, 20000.0).roundToInt(),
                     w = (num(o, "w") ?: 900.0).coerceIn(MIN_W.toDouble(), 20000.0).roundToInt(),

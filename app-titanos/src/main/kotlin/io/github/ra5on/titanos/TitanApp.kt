@@ -273,6 +273,10 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
     var notifyApi: NotifyApi? = null
         private set
 
+    var consoles = io.github.ra5on.titanos.terminal.Consoles()
+        private set
+    private var consoleOwner: List<String>? = null
+
     init {
         rebuild()
     }
@@ -281,6 +285,12 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
     private fun rebuild() {
         profiles = registry.profiles
         val p = registry.active
+        val owner = p?.let { listOf(it.id, it.pairing.device, it.pairing.user, it.pairing.node) }
+        if (owner != consoleOwner) {
+            consoles.retire()
+            consoles = io.github.ra5on.titanos.terminal.Consoles()
+            consoleOwner = owner
+        }
         pairing = p?.pairing
         if (p == null) {
             api = null

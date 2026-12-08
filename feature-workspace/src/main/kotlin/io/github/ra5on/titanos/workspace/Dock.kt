@@ -93,7 +93,7 @@ internal fun BoxScope.DockBar(state: WorkspaceState) {
     val iconDp = minOf(dock.size, maxOf(28, (edge - 52) / count - 6 - (if (running.isNotEmpty() && pinned.isNotEmpty()) 2 else 0)))
     var pointer by remember { mutableStateOf<Float?>(null) }
     val centres = remember { HashMap<String, Float>() }
-    val plate = Titan.colors.surface.copy(alpha = dock.opacity / 100f)
+    val plate = Titan.colors.surface
     val shape = RoundedCornerShape((iconDp * 0.36f + 9).dp)
     val align = when (dock.position) {
         "left" -> Alignment.CenterStart
@@ -209,7 +209,7 @@ internal fun BoxScope.DockBar(state: WorkspaceState) {
         .align(align)
         .zIndex(100_000f)
         .padding(10.dp)
-        .glass(plate, shape, alpha = 1f, border = if (dock.border) Color.White.copy(alpha = .12f) else null)
+        .glass(plate, shape, alpha = dock.opacity / 100f, border = if (dock.border) Color.White.copy(alpha = .12f) else null)
         .pointerInput(vertical) {
             awaitPointerEventScope {
                 while (true) {

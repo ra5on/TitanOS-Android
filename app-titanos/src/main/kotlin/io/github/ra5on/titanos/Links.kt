@@ -81,7 +81,7 @@ internal fun filesLink(root: String, path: String): String {
 /** Ein Wert aus dem Teil hinter `?` (`root`, `path`), dekodiert. */
 internal fun queryValue(link: String, key: String): String? =
     link.substringAfter('?', "").substringBefore('#').split('&').firstOrNull { it.substringBefore('=') == key }
-        ?.substringAfter('=', "")?.let { java.net.URLDecoder.decode(it, "UTF-8") }?.takeIf { it.isNotEmpty() }
+        ?.substringAfter('=', "")?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }?.takeIf { it.isNotEmpty() }
 
 /** Öffnet [path] in der App; [webOnly] sagt, dass es das nur im Web gibt. */
 internal fun openLink(context: Context, graph: AppGraph, path: String, webOnly: () -> Unit) {
@@ -91,7 +91,11 @@ internal fun openLink(context: Context, graph: AppGraph, path: String, webOnly: 
             graph.openProgram = target.id
         }
         is LinkTarget.External -> runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(target.url))
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
         }.onFailure { webOnly() }
         LinkTarget.WebOnly -> webOnly()
     }

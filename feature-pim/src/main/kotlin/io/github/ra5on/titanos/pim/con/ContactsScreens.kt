@@ -5,9 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,13 +14,11 @@ import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,7 +38,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -89,21 +83,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import io.github.ra5on.titanos.net.NasConnection
-import io.github.ra5on.titanos.pim.ChoiceRows
 import io.github.ra5on.titanos.pim.PimIcons
 import io.github.ra5on.titanos.pim.R
-import io.github.ra5on.titanos.pim.SettingsGroup
 import io.github.ra5on.titanos.pim.ToggleRow
 import io.github.ra5on.titanos.pim.cal.CalEvent
 import io.github.ra5on.titanos.pim.cal.CalRoute
 import io.github.ra5on.titanos.pim.cal.CalendarScreen
-import io.github.ra5on.titanos.pim.cal.DatePick
 import io.github.ra5on.titanos.pim.pimChanges
 import io.github.ra5on.titanos.ui.Width
 import io.github.ra5on.titanos.ui.components.ButtonKind
@@ -115,7 +105,6 @@ import io.github.ra5on.titanos.ui.components.Divider
 import io.github.ra5on.titanos.ui.components.EmptyState
 import io.github.ra5on.titanos.ui.components.IconButton
 import io.github.ra5on.titanos.ui.components.ListRow
-import io.github.ra5on.titanos.ui.components.Note
 import io.github.ra5on.titanos.ui.components.Page
 import io.github.ra5on.titanos.ui.components.Problem
 import io.github.ra5on.titanos.ui.components.RadioMark
@@ -130,14 +119,11 @@ import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanIcons
 import io.github.ra5on.titanos.ui.theme.TitanType
 import io.github.ra5on.titanos.ui.theme.dangerInk
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import io.github.ra5on.titanos.ui.R as UiR
@@ -213,7 +199,7 @@ internal fun conProblemText(p: ConProblem): String = stringResource(
 )
 
 @Composable
-private fun ConTop(title: String, onBack: (() -> Unit)?, backLabel: String = stringResource(UiR.string.ui_back), actions: @Composable () -> Unit = {}) {
+internal fun ConTop(title: String, onBack: (() -> Unit)?, backLabel: String = stringResource(UiR.string.ui_back), actions: @Composable () -> Unit = {}) {
     Box(Modifier.statusBarsPadding()) {
         TopBar(title, onBack = onBack, backLabel = backLabel) {
             io.github.ra5on.titanos.ui.KyceButton()
@@ -763,7 +749,7 @@ private fun ContactDetail(model: ContactsModel, id: String, go: (ConRoute) -> Un
     }
 }
 
-private fun android.graphics.Bitmap.asImageBitmapSafe(): ImageBitmap = asImageBitmap()
+internal fun android.graphics.Bitmap.asImageBitmapSafe(): ImageBitmap = asImageBitmap()
 
 @Composable
 private fun QuickAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
@@ -804,7 +790,7 @@ private fun typeLabel(type: String, label: String?): String = label?.takeIf { it
 )
 
 @Composable
-private fun birthdayText(b: String): String {
+internal fun birthdayText(b: String): String {
     val pattern = stringResource(R.string.con_day_month_pattern)
     return birthdayWords(b, pattern)
 }
@@ -812,327 +798,4 @@ private fun birthdayText(b: String): String {
 private fun birthdayWords(b: String, pattern: String): String = when {
     b.startsWith("--") -> runCatching { java.time.MonthDay.parse(b).let { md -> LocalDate.of(2000, md.month, md.dayOfMonth).format(DateTimeFormatter.ofPattern(pattern)) } }.getOrDefault(b)
     else -> runCatching { LocalDate.parse(b).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)) }.getOrDefault(b)
-}
-
-/** Kontakt anlegen oder bearbeiten mit allen Feldern des Webs (ContactEditor.svelte) und Bild. */
-@Composable
-private fun ContactEditor(model: ContactsModel, id: String?, onDone: (String?) -> Unit) {
-    BackHandler { onDone(id) }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var before by remember { mutableStateOf<Contact?>(null) }
-    LaunchedEffect(id) { if (id != null) runCatching { model.api.contact(id) }.onSuccess { before = it } }
-    val c = before
-    var first by remember(c) { mutableStateOf(c?.first.orEmpty()) }
-    var last by remember(c) { mutableStateOf(c?.last.orEmpty()) }
-    var org by remember(c) { mutableStateOf(c?.org.orEmpty()) }
-    var phones by remember(c) { mutableStateOf(c?.phones?.map { it.type to it.value } ?: emptyList()) }
-    var emails by remember(c) { mutableStateOf(c?.emails?.map { it.type to it.value } ?: emptyList()) }
-    var addresses by remember(c) { mutableStateOf(c?.addresses ?: emptyList()) }
-    var birthday by remember(c) { mutableStateOf(c?.birthday.orEmpty()) }
-    var noYear by remember(c) { mutableStateOf(c?.birthday?.startsWith("--") == true) }
-    var notes by remember(c) { mutableStateOf(c?.notes.orEmpty()) }
-    var newPhoto by remember { mutableStateOf<Pair<ByteArray, String>?>(null) }
-    var dropPhoto by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<ConProblem?>(null) }
-    var nameMissing by remember { mutableStateOf(false) }
-    var pickDate by remember { mutableStateOf(false) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
-            if (bytes != null) { newPhoto = bytes to (context.contentResolver.getType(uri) ?: "image/jpeg"); dropPhoto = false }
-        }
-    }
-    fun input() = ContactInput(
-        first = first.trim(), last = last.trim(), org = org.trim(),
-        phones = phones.filter { it.second.isNotBlank() }.map { TypedValue(it.first, it.second.trim()) },
-        emails = emails.filter { it.second.isNotBlank() }.map { TypedValue(it.first, it.second.trim()) },
-        addresses = addresses.filter { listOf(it.street, it.city, it.postcode, it.region, it.country).any { s -> s.isNotBlank() } }
-            .map { AddressInput(it.type, it.street.trim(), it.city.trim(), it.postcode.trim(), it.region.trim(), it.country.trim()) },
-        birthday = birthday, notes = notes,
-    )
-    fun save() {
-        val i = input()
-        if (i.first.isEmpty() && i.last.isEmpty() && i.org.isEmpty() && i.emails.isEmpty() && i.phones.isEmpty()) { nameMissing = true; return }
-        scope.launch {
-            try {
-                var saved = if (c == null) model.api.create(i) else model.api.update(c.id, c.etag, i)
-                newPhoto?.let { (bytes, type) -> saved = model.api.putPhoto(saved.id, saved.etag, "bild." + (type.substringAfter('/').ifBlank { "jpg" }), bytes, type); model.forgetPhoto(saved.id) }
-                if (dropPhoto && c?.hasPhoto == true) { saved = model.api.removePhoto(saved.id, saved.etag); model.forgetPhoto(saved.id) }
-                onDone(saved.id)
-            } catch (e: Exception) { problem = conProblemOf(e) }
-        }
-    }
-    val types = listOf("mobile" to stringResource(R.string.con_type_mobile), "home" to stringResource(R.string.con_type_home), "work" to stringResource(R.string.con_type_work), "other" to stringResource(R.string.con_type_other))
-    val mailTypes = types.drop(1)
-    Page(topBar = {
-        ConTop(stringResource(if (id == null) R.string.con_new else R.string.con_edit_title), { onDone(id) }, backLabel = stringResource(UiR.string.ui_cancel)) {
-            Text(stringResource(R.string.con_done), style = TitanType.button, color = Titan.colors.accent,
-                modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { save() }.padding(horizontal = 12.dp, vertical = 10.dp))
-        }
-    }) {
-        problem?.let { Problem(conProblemText(it), Modifier.padding(top = 10.dp)) }
-        Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val bmp = newPhoto?.first?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmapSafe() }
-            Avatar(listOf(first, last).joinToString(" "), org, bmp, 96.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Chip(stringResource(R.string.con_photo_pick)) { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                if ((c?.hasPhoto == true && !dropPhoto) || newPhoto != null) Chip(stringResource(R.string.con_photo_remove)) { newPhoto = null; dropPhoto = true }
-            }
-            if (dropPhoto) Text(stringResource(R.string.con_photo_removed), style = TitanType.small, color = Titan.colors.muted)
-        }
-        SectionHeader(stringResource(R.string.con_name))
-        TextInput(first, { first = it; nameMissing = false }, stringResource(R.string.con_first), placeholder = stringResource(R.string.con_first))
-        TextInput(last, { last = it; nameMissing = false }, stringResource(R.string.con_last), Modifier.padding(top = 8.dp), placeholder = stringResource(R.string.con_last))
-        TextInput(org, { org = it; nameMissing = false }, stringResource(R.string.con_org), Modifier.padding(top = 8.dp), placeholder = stringResource(R.string.con_org))
-        if (nameMissing) Problem(stringResource(R.string.con_name_missing), Modifier.padding(top = 6.dp))
-
-        SectionHeader(stringResource(R.string.con_phones))
-        phones.forEachIndexed { i, (t, v) ->
-            ValueEditor(t, v, types, KeyboardType.Phone, onType = { nt -> phones = phones.toMutableList().also { it[i] = nt to v } },
-                onValue = { nv -> phones = phones.toMutableList().also { it[i] = t to nv } }, onRemove = { phones = phones.filterIndexed { j, _ -> j != i } })
-        }
-        Chip("+ " + stringResource(R.string.con_add_phone)) { phones = phones + (model.prefs.phoneType to "") }
-
-        SectionHeader(stringResource(R.string.con_emails))
-        emails.forEachIndexed { i, (t, v) ->
-            ValueEditor(t, v, mailTypes, KeyboardType.Email, onType = { nt -> emails = emails.toMutableList().also { it[i] = nt to v } },
-                onValue = { nv -> emails = emails.toMutableList().also { it[i] = t to nv } }, onRemove = { emails = emails.filterIndexed { j, _ -> j != i } })
-        }
-        Chip("+ " + stringResource(R.string.con_add_email)) { emails = emails + ("home" to "") }
-
-        SectionHeader(stringResource(R.string.con_addresses))
-        addresses.forEachIndexed { i, a ->
-            Card(Modifier.padding(bottom = 8.dp)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        for ((k, l) in mailTypes) Chip(l, a.type == k) { addresses = addresses.toMutableList().also { it[i] = a.copy(type = k) } }
-                        Spacer(Modifier.weight(1f))
-                        IconButton(TitanIcons.x, stringResource(R.string.con_remove), { addresses = addresses.filterIndexed { j, _ -> j != i } })
-                    }
-                    TextInput(a.street, { v -> addresses = addresses.toMutableList().also { it[i] = a.copy(street = v) } }, stringResource(R.string.con_street), placeholder = stringResource(R.string.con_street))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextInput(a.postcode, { v -> addresses = addresses.toMutableList().also { it[i] = a.copy(postcode = v) } }, stringResource(R.string.con_postcode), Modifier.weight(0.4f), placeholder = stringResource(R.string.con_postcode))
-                        TextInput(a.city, { v -> addresses = addresses.toMutableList().also { it[i] = a.copy(city = v) } }, stringResource(R.string.con_city), Modifier.weight(0.6f), placeholder = stringResource(R.string.con_city))
-                    }
-                    TextInput(a.region, { v -> addresses = addresses.toMutableList().also { it[i] = a.copy(region = v) } }, stringResource(R.string.con_region), placeholder = stringResource(R.string.con_region))
-                    TextInput(a.country, { v -> addresses = addresses.toMutableList().also { it[i] = a.copy(country = v) } }, stringResource(R.string.con_country), placeholder = stringResource(R.string.con_country))
-                }
-            }
-        }
-        Chip("+ " + stringResource(R.string.con_add_address)) { addresses = addresses + PostalAddress() }
-
-        SectionHeader(stringResource(R.string.con_birthday))
-        Card {
-            ListRow(stringResource(R.string.con_birthday), right = {
-                Chip(if (birthday.isBlank()) stringResource(R.string.con_birthday_none) else birthdayText(birthday)) { pickDate = true }
-                if (birthday.isNotBlank()) IconButton(TitanIcons.x, stringResource(R.string.con_remove), { birthday = ""; noYear = false })
-            })
-            ToggleRow(stringResource(R.string.con_no_year), noYear, { on ->
-                noYear = on
-                birthday = when {
-                    birthday.isBlank() -> ""
-                    on && !birthday.startsWith("--") -> "--" + birthday.substring(5)
-                    !on && birthday.startsWith("--") -> "${LocalDate.now().year - 30}-" + birthday.substring(2)
-                    else -> birthday
-                }
-            }, divider = true)
-        }
-        SectionHeader(stringResource(R.string.con_notes))
-        TextInput(notes, { notes = it }, stringResource(R.string.con_notes), Modifier.heightIn(min = 120.dp), placeholder = stringResource(R.string.con_notes))
-        TitanButton(stringResource(R.string.con_save), { save() }, Modifier.fillMaxWidth().padding(top = 16.dp), kind = ButtonKind.Primary)
-        Box(Modifier.navigationBarsPadding())
-    }
-    if (pickDate) {
-        val init = runCatching { if (birthday.startsWith("--")) LocalDate.parse("2000-" + birthday.substring(2)) else LocalDate.parse(birthday) }.getOrDefault(LocalDate.now().minusYears(30))
-        DatePick(init, { d -> birthday = if (noYear) "--%02d-%02d".format(d.monthValue, d.dayOfMonth) else d.toString() }) { pickDate = false }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ValueEditor(type: String, value: String, types: List<Pair<String, String>>, kb: KeyboardType, onType: (String) -> Unit, onValue: (String) -> Unit, onRemove: () -> Unit) {
-    Card(Modifier.padding(bottom = 8.dp)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((k, l) in types) Chip(l, type == k) { onType(k) }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextInput(value, onValue, types.firstOrNull { it.first == type }?.second ?: type, Modifier.weight(1f), keyboard = KeyboardOptions(keyboardType = kb))
-                IconButton(TitanIcons.x, stringResource(R.string.con_remove), onRemove)
-            }
-        }
-    }
-}
-
-/** Dubletten (MergeView-Liste): Sätze möglicher Doppelter mit dem Grund. */
-@Composable
-private fun DuplicatesPage(model: ContactsModel, go: (ConRoute) -> Unit, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
-    var sets by remember { mutableStateOf<List<DuplicateSet>?>(null) }
-    var problem by remember { mutableStateOf<ConProblem?>(null) }
-    LaunchedEffect(Unit) { runCatching { model.api.duplicates() }.onSuccess { sets = it }.onFailure { problem = conProblemOf(it) } }
-    Page(topBar = { ConTop(stringResource(R.string.con_duplicates), onBack) }) {
-        problem?.let { Problem(conProblemText(it), Modifier.padding(top = 10.dp)) }
-        val list = sets
-        when {
-            list == null -> Text(stringResource(UiR.string.ui_loading), style = TitanType.body, color = Titan.colors.muted, modifier = Modifier.padding(16.dp))
-            list.isEmpty() -> EmptyState(stringResource(R.string.con_no_duplicates), stringResource(R.string.con_no_duplicates_text))
-            else -> {
-                Note(stringResource(R.string.con_duplicates_note), Modifier.padding(top = 10.dp))
-                for (s in list) {
-                    Card(Modifier.padding(top = 10.dp)) {
-                        val names = s.ids.mapNotNull { model.item(it) }.joinToString(" · ") { model.display(it) }
-                        ListRow(names, sub = s.matches.joinToString("\n") { m ->
-                            when (m.kind) { "email" -> "E-Mail"; "phone" -> "☎"; else -> "Name" }.let { k -> "$k: ${m.value}" }
-                        }, chevron = true, onClick = { go(ConRoute.Merge(s)) })
-                    }
-                }
-            }
-        }
-        Box(Modifier.navigationBarsPadding())
-    }
-}
-
-/** Zusammenführen (MergeView.svelte): welcher bleibt, Felder vereint, Bild wählen. */
-@Composable
-private fun MergePage(model: ContactsModel, set: DuplicateSet, onDone: () -> Unit) {
-    BackHandler(onBack = onDone)
-    val scope = rememberCoroutineScope()
-    var contacts by remember { mutableStateOf<List<Contact>>(emptyList()) }
-    var keep by remember { mutableStateOf(0) }
-    var photo by remember { mutableStateOf("keep") }
-    var problem by remember { mutableStateOf<ConProblem?>(null) }
-    LaunchedEffect(set) { contacts = set.ids.take(2).mapNotNull { runCatching { model.api.contact(it) }.getOrNull() } }
-    Page(topBar = { ConTop(stringResource(R.string.con_merge), onDone) }) {
-        problem?.let { Problem(conProblemText(it), Modifier.padding(top = 10.dp)) }
-        if (contacts.size < 2) { Text(stringResource(UiR.string.ui_loading), style = TitanType.body, color = Titan.colors.muted, modifier = Modifier.padding(16.dp)); return@Page }
-        val a = contacts[keep]
-        val b = contacts[1 - keep]
-        SectionHeader(stringResource(R.string.con_merge_keep))
-        Card {
-            ChoiceRows(contacts.mapIndexed { i, c -> i to c.name.ifBlank { c.org } }, keep, { keep = it },
-                subs = contacts.mapIndexed { i, c -> i to listOf(c.phones.size, c.emails.size).let { (p, m) -> "☎ $p · @ $m" } }.toMap())
-        }
-        fun <T> union(x: List<T>, y: List<T>, key: (T) -> String) = (x + y).distinctBy(key)
-        val merged = ContactInput(
-            first = a.first.ifBlank { b.first }, last = a.last.ifBlank { b.last }, org = a.org.ifBlank { b.org },
-            phones = union(a.phones, b.phones) { it.value.filter(Char::isDigit) }.map { TypedValue(it.type, it.value) },
-            emails = union(a.emails, b.emails) { it.value.lowercase() }.map { TypedValue(it.type, it.value) },
-            addresses = union(a.addresses, b.addresses) { (it.street + it.city).lowercase() }.map { AddressInput(it.type, it.street, it.city, it.postcode, it.region, it.country) },
-            birthday = a.birthday.ifBlank { b.birthday }, notes = listOf(a.notes, b.notes).filter { it.isNotBlank() }.distinct().joinToString("\n\n"),
-        )
-        SectionHeader(stringResource(R.string.con_merge_result))
-        Card {
-            ListRow(listOf(merged.first, merged.last).filter { it.isNotBlank() }.joinToString(" ").ifBlank { merged.org }, sub = merged.org.takeIf { it.isNotBlank() })
-            if (merged.phones.isNotEmpty()) ListRow(stringResource(R.string.con_phones), sub = merged.phones.joinToString("\n") { it.value }, divider = true)
-            if (merged.emails.isNotEmpty()) ListRow(stringResource(R.string.con_emails), sub = merged.emails.joinToString("\n") { it.value }, divider = true)
-            if (merged.addresses.isNotEmpty()) ListRow(stringResource(R.string.con_addresses), sub = merged.addresses.joinToString("\n") { "${it.street}, ${it.postcode} ${it.city}" }, divider = true)
-            if (merged.birthday.isNotBlank()) ListRow(stringResource(R.string.con_birthday), sub = birthdayText(merged.birthday), divider = true)
-        }
-        if (a.hasPhoto || b.hasPhoto) {
-            SectionHeader(stringResource(R.string.con_merge_photo))
-            Card {
-                ChoiceRows(listOf("keep" to stringResource(R.string.con_merge_photo_keep), "drop" to stringResource(R.string.con_merge_photo_drop), "none" to stringResource(R.string.con_merge_photo_none)), photo, { photo = it })
-            }
-        }
-        Note(stringResource(R.string.con_merge_note), Modifier.padding(top = 10.dp))
-        TitanButton(stringResource(R.string.con_merge_do), {
-            scope.launch {
-                runCatching { model.api.merge(EtagRef(a.id, a.etag), EtagRef(b.id, b.etag), merged, photo) }.onSuccess { onDone() }.onFailure { problem = conProblemOf(it) }
-            }
-        }, Modifier.fillMaxWidth().padding(top = 14.dp), kind = ButtonKind.Primary, icon = PimIcons.merge)
-        Box(Modifier.navigationBarsPadding())
-    }
-}
-
-/** Vorschläge aus Mail (SuggestionRow.svelte): gelernte Adressen als Kontakt übernehmen. */
-@Composable
-private fun SuggestionsPage(model: ContactsModel, onBack: () -> Unit, onOpen: (String) -> Unit) {
-    BackHandler(onBack = onBack)
-    val scope = rememberCoroutineScope()
-    var list by remember { mutableStateOf<List<Suggestion>?>(null) }
-    var problem by remember { mutableStateOf<ConProblem?>(null) }
-    LaunchedEffect(Unit) { runCatching { model.api.suggestions() }.onSuccess { list = it }.onFailure { problem = conProblemOf(it) } }
-    Page(topBar = { ConTop(stringResource(R.string.con_suggestions), onBack) }) {
-        problem?.let { Problem(conProblemText(it), Modifier.padding(top = 10.dp)) }
-        val l = list
-        when {
-            l == null -> Text(stringResource(UiR.string.ui_loading), style = TitanType.body, color = Titan.colors.muted, modifier = Modifier.padding(16.dp))
-            l.isEmpty() -> EmptyState(stringResource(R.string.con_no_suggestions), stringResource(R.string.con_no_suggestions_text))
-            else -> Card(Modifier.padding(top = 10.dp)) {
-                l.forEachIndexed { i, s ->
-                    ListRow(s.name.ifBlank { s.addr }, sub = s.addr + " · " + pluralStringResource(R.plurals.con_mails, s.count, s.count), divider = i > 0, right = {
-                        TitanButton(stringResource(R.string.con_add), {
-                            scope.launch { runCatching { model.api.fromSuggestion(s.addr) }.onSuccess { model.reload(); onOpen(it.id) }.onFailure { problem = conProblemOf(it) } }
-                        })
-                    })
-                }
-            }
-        }
-        Box(Modifier.navigationBarsPadding())
-    }
-}
-
-/** Einstellungen von Kontakte, aufklappbar; Import/Export und Abgleich mit dem Handy. */
-@Composable
-private fun ContactsSettings(model: ContactsModel, onBack: () -> Unit, onSyncSettings: () -> Unit) {
-    BackHandler(onBack = onBack)
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val p = model.prefs
-    var message by remember { mutableStateOf<String?>(null) }
-    var replace by remember { mutableStateOf(false) }
-    val doneText = stringResource(R.string.con_imported)
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            runCatching {
-                val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
-                model.api.importVcf(bytes, replace)
-            }.onSuccess { r -> message = doneText.format(r.added, r.updated, r.skipped, r.failed.size); model.reload() }.onFailure { model.problem = conProblemOf(it) }
-        }
-    }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/vcard")) { uri ->
-        if (uri != null) scope.launch {
-            runCatching { withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)!!.use { out -> kotlinx.coroutines.runBlocking { model.api.exportVcf(out) } } } }
-                .onFailure { model.problem = conProblemOf(it) }
-        }
-    }
-    Page(topBar = { ConTop(stringResource(R.string.con_settings), onBack) }, overlay = {
-        message?.let { m -> ConfirmDialog(stringResource(R.string.con_import), m, listOf(DialogAction(stringResource(UiR.string.ui_close)) { message = null }), onDismiss = { message = null }) }
-    }) {
-        model.problem?.let { Problem(conProblemText(it), Modifier.padding(top = 10.dp)) }
-        val sorts = listOf("last" to stringResource(R.string.con_sort_last), "first" to stringResource(R.string.con_sort_first))
-        SettingsGroup(stringResource(R.string.con_set_sort), sorts.first { it.first == p.sortBy }.second, initiallyOpen = true) {
-            ChoiceRows(sorts, p.sortBy, { model.updatePrefs(p.copy(sortBy = it)) })
-        }
-        val shows = listOf("first" to stringResource(R.string.con_show_first), "last" to stringResource(R.string.con_show_last))
-        SettingsGroup(stringResource(R.string.con_set_show), shows.first { it.first == p.showAs }.second) {
-            ChoiceRows(shows, p.showAs, { model.updatePrefs(p.copy(showAs = it)) })
-        }
-        SettingsGroup(stringResource(R.string.con_set_display), null) {
-            ToggleRow(stringResource(R.string.con_set_photos), p.photos, { model.updatePrefs(p.copy(photos = it)) })
-            ToggleRow(stringResource(R.string.con_set_org), p.showOrg, { model.updatePrefs(p.copy(showOrg = it)) }, divider = true)
-            ToggleRow(stringResource(R.string.con_set_index), p.index, { model.updatePrefs(p.copy(index = it)) }, divider = true)
-            ToggleRow(stringResource(R.string.con_set_birthdays), p.birthdaysSoon, { model.updatePrefs(p.copy(birthdaysSoon = it)) }, divider = true)
-            ToggleRow(stringResource(R.string.con_set_suggestions), p.suggestions, { model.updatePrefs(p.copy(suggestions = it)) }, sub = stringResource(R.string.con_set_suggestions_sub), divider = true)
-            ToggleRow(stringResource(R.string.con_set_confirm), p.confirmDelete, { model.updatePrefs(p.copy(confirmDelete = it)) }, divider = true)
-        }
-        val phoneTypes = listOf("mobile" to stringResource(R.string.con_type_mobile), "home" to stringResource(R.string.con_type_home), "work" to stringResource(R.string.con_type_work), "other" to stringResource(R.string.con_type_other))
-        SettingsGroup(stringResource(R.string.con_set_phone_type), phoneTypes.first { it.first == p.phoneType }.second) {
-            ChoiceRows(phoneTypes, p.phoneType, { model.updatePrefs(p.copy(phoneType = it)) })
-        }
-        SettingsGroup(stringResource(R.string.con_set_me), model.me?.let { model.item(it) }?.let { model.display(it) } ?: stringResource(R.string.con_me_none)) {
-            ListRow(stringResource(R.string.con_me_hint))
-            if (model.me != null) ListRow(stringResource(R.string.con_unset_me), divider = true, onClick = { model.chooseMe(null) })
-        }
-        SettingsGroup(stringResource(R.string.con_set_files), null) {
-            ListRow(stringResource(R.string.con_export), icon = { RowIcon(TitanIcons.download) }, onClick = { save.launch("Kontakte.vcf") })
-            ListRow(stringResource(R.string.con_import_skip), divider = true, icon = { RowIcon(TitanIcons.upload) }, onClick = { replace = false; pick.launch(arrayOf("text/vcard", "text/x-vcard", "*/*")) })
-            ListRow(stringResource(R.string.con_import_replace), divider = true, icon = { RowIcon(TitanIcons.upload) }, onClick = { replace = true; pick.launch(arrayOf("text/vcard", "text/x-vcard", "*/*")) })
-        }
-        SectionHeader(stringResource(R.string.con_phone))
-        Card { ListRow(stringResource(R.string.sync_title), sub = stringResource(R.string.con_phone_sub), chevron = true, icon = { RowIcon(TitanIcons.sync) }, onClick = onSyncSettings) }
-        Box(Modifier.navigationBarsPadding())
-    }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -73,9 +76,10 @@ fun TabBar(items: List<TabItem>, selected: String?, onSelect: (String) -> Unit, 
             contentAlignment = Alignment.Center,
         ) {
             Column(
-                Modifier.width(84.dp)
+                Modifier.widthIn(min = 84.dp, max = 128.dp).width(IntrinsicSize.Max)
                     .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = .3f), spotColor = Color.Black.copy(alpha = .3f))
                     .glassSurface(shape)
+                    .verticalScroll(rememberScrollState())
                     .padding(5.dp)
                     .semantics { contentDescription = name },
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -129,7 +133,7 @@ private fun TabButton(item: TabItem, on: Boolean, modifier: Modifier, onClick: (
             if (item.badge > 0) {
                 Box(
                     Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp).heightIn(min = 17.dp).widthIn(min = 17.dp)
-                        .clip(CircleShape).background(c.statusError).padding(horizontal = 4.dp),
+                        .clip(CircleShape).background(Color(0xFFDC2626)).padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(if (item.badge > 99) "99+" else item.badge.toString(), style = TitanType.nav, color = Color.White, fontWeight = FontWeight.SemiBold)

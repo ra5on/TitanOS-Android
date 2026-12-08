@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -35,6 +36,7 @@ import io.github.ra5on.titanos.ui.components.ButtonKind
 import io.github.ra5on.titanos.ui.components.TitanButton
 import io.github.ra5on.titanos.ui.components.TopBar
 import io.github.ra5on.titanos.ui.theme.Titan
+import io.github.ra5on.titanos.ui.theme.dangerInk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -64,8 +66,14 @@ internal fun OwnedAppLauncher(graph: AppGraph, app: OwnedApp, onClose: () -> Uni
     }
     // A standalone Web-App must not inherit the Android app session. Its
     // path comes from the current NAS catalog and stays below /webapps.
-    val path = app.path ?: return
-    if (pairing.node.isNotEmpty()) return
+    val path = app.path
+    if (path == null || pairing.node.isNotEmpty()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            TopBar(app.label, onBack = onClose, backLabel = stringResource(R.string.feature_back))
+            Text(stringResource(R.string.own_app_unreachable), color = Titan.colors.dangerInk, modifier = Modifier.padding(16.dp))
+        }
+        return
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var loading by remember(app) { mutableStateOf(false) }
@@ -90,10 +98,10 @@ internal fun OwnedAppLauncher(graph: AppGraph, app: OwnedApp, onClose: () -> Uni
         }
     }
     val page: @Composable () -> Unit = {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             TopBar(app.label, onBack = onClose, backLabel = stringResource(R.string.feature_back))
             Text(stringResource(R.string.own_app_web_note), color = Titan.colors.muted, modifier = Modifier.padding(16.dp))
-            if (problem) Text(stringResource(R.string.own_app_unreachable), color = Titan.colors.statusError, modifier = Modifier.padding(horizontal = 16.dp))
+            if (problem) Text(stringResource(R.string.own_app_unreachable), color = Titan.colors.dangerInk, modifier = Modifier.padding(horizontal = 16.dp))
             TitanButton(stringResource(R.string.own_app_browser), ::browser, Modifier.padding(16.dp), kind = ButtonKind.Primary, enabled = !loading)
         }
     }
@@ -109,7 +117,8 @@ internal fun PhoneOwnAppIcon(graph: AppGraph, app: OwnedApp, size: Dp) {
     val profile = graph.activeId
     val pairing = graph.pairing
     val nas = remember(profile, pairing) { graph.connection() }
-    NasAppIcon(app.icon, nas ?: profile, { path -> nas?.appIconBytes(path) }, Modifier.size(size)) {
+    val sourceKey = "$profile/${pairing?.node.orEmpty()}"
+    NasAppIcon(app.icon, sourceKey, { path -> nas?.appIconBytes(path) }, Modifier.size(size)) {
         AppIcon(if (app.docker) "docker" else "store", if (app.docker) "blue" else "teal", size)
     }
 }

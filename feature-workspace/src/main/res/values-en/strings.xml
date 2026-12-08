@@ -1,3 +1,4 @@
 <resources>
     <string name="workspace_notes">Notes</string>
+    <string name="ws_discard_changes">Discard the changes in this window?</string>
 </resources>

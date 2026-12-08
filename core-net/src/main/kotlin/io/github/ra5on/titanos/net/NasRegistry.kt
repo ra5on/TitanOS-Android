@@ -190,6 +190,7 @@ class NasRegistry(private val storage: RegistryStorage, private val legacy: Regi
             val pinsA = a.addresses.filter { !it.isVpn }.map { it.spki }.filter { it.isNotEmpty() }.toSet()
             val pinsB = b.addresses.filter { !it.isVpn }.map { it.spki }.filter { it.isNotEmpty() }.toSet()
             if (pinsA.isNotEmpty() && pinsB.isNotEmpty()) return pinsA.intersect(pinsB).isNotEmpty()
+            if (pinsA.isNotEmpty() || pinsB.isNotEmpty() || a.device != b.device) return false
             val serversA = a.addresses.filter { !it.isVpn }.map { it.server }.toSet()
             return b.addresses.any { !it.isVpn && it.server in serversA }
         }

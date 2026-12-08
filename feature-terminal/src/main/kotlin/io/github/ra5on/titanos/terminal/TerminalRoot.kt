@@ -125,7 +125,7 @@ internal object TermPrefs {
  * eingestellten Zeit ohne Eingabe.
  */
 @Composable
-fun TerminalRoot(env: ComputeEnv, onBack: () -> Unit) {
+fun TerminalRoot(consoles: Consoles, env: ComputeEnv, onBack: () -> Unit) {
     val context = LocalContext.current
     var info by remember { mutableStateOf<TerminalInfo?>(null) }
     var infoError by remember { mutableStateOf<Throwable?>(null) }
@@ -143,7 +143,7 @@ fun TerminalRoot(env: ComputeEnv, onBack: () -> Unit) {
     // Eine erste Sitzung, damit das Terminal nicht leer ist – nicht, nachdem die letzte geschlossen wurde.
     LaunchedEffect(info) {
         val i = info ?: return@LaunchedEffect
-        if (i.enabled && i.nasShell && Consoles.sessions.isEmpty() && !Consoles.lastClosed) Consoles.open(ConsoleRequest.nas())
+        if (i.enabled && i.nasShell && consoles.sessions.isEmpty() && !consoles.lastClosed) consoles.open(ConsoleRequest.nas())
     }
     val newLabel = t("terminal.new")
     val settingsLabel = t("settings.consoles")
@@ -157,7 +157,7 @@ fun TerminalRoot(env: ComputeEnv, onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             val ui = LocalComputeUi.current
-            IconButton(TitanIcons.plus, newLabel, { openNewSessionMenu(env, info, ui, context) })
+            IconButton(TitanIcons.plus, newLabel, { openNewSessionMenu(consoles, env, info, ui, context) })
             if (env.admin) IconButton(TitanIcons.gear, settingsLabel, { ui.sheet = { TerminalSettingsSheet(env, info) { info = it } } })
         },
     ) {
@@ -165,29 +165,29 @@ fun TerminalRoot(env: ComputeEnv, onBack: () -> Unit) {
             when {
                 infoError != null && info == null -> Box(Modifier.padding(16.dp)) { ErrorBox(errorText(infoError!!), { reload++ }) }
                 info != null && info?.enabled == false -> Box(Modifier.padding(16.dp)) { Problem(t("terminal.off")) }
-                else -> Sessions(env, info)
+                else -> Sessions(consoles, env, info)
             }
         }
     }
 }
 
 @Composable
-internal fun androidx.compose.foundation.layout.ColumnScope.Sessions(env: ComputeEnv, info: TerminalInfo?) {
+internal fun androidx.compose.foundation.layout.ColumnScope.Sessions(consoles: Consoles, env: ComputeEnv, info: TerminalInfo?) {
     val context = LocalContext.current
     val ui = LocalComputeUi.current
     val scope = rememberCoroutineScope()
-    val sessions = Consoles.sessions
+    val sessions = consoles.sessions
     if (sessions.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             EmptyState(t("terminal.sessions"), t(if (info?.nasShell == false) "terminal.emptyNoShell" else "terminal.empty"))
-            if (info?.nasShell != false) TitanButton(t("terminal.newNas"), { Consoles.open(ConsoleRequest.nas()) }, icon = TitanIcons.plus, kind = ButtonKind.Primary)
-            TitanButton(t("terminal.newContainer"), { openNewSessionMenu(env, info, ui, context) }, icon = TitanIcons.docker)
+            if (info?.nasShell != false) TitanButton(t("terminal.newNas"), { consoles.open(ConsoleRequest.nas()) }, icon = TitanIcons.plus, kind = ButtonKind.Primary)
+            TitanButton(t("terminal.newContainer"), { openNewSessionMenu(consoles, env, info, ui, context) }, icon = TitanIcons.docker)
         }
         return
     }
-    val active = sessions.firstOrNull { it.id == Consoles.active } ?: sessions.last()
+    val active = sessions.firstOrNull { it.id == consoles.active } ?: sessions.last()
     LaunchedEffect(active.id) {
-        if (active.phase == Phase.Connecting) active.connect(env.access, context, Consoles.scope)
+        if (active.phase == Phase.Connecting) active.connect(env.access, context, consoles.scope)
     }
     var fontSize by remember { mutableFloatStateOf(TermPrefs.fontSize(context)) }
     var keyBar by remember { mutableStateOf(TermPrefs.keyBar(context)) }
@@ -244,7 +244,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.Sessions(env: Comput
             }
         }
     }
-    SessionTabs(sessions, active, ui)
+    SessionTabs(consoles, sessions, active, ui)
     Status(active, info, env)
     if (searching) {
         SearchBar(query, { query = it }, onFind = { back ->
@@ -274,8 +274,8 @@ internal fun androidx.compose.foundation.layout.ColumnScope.Sessions(env: Comput
             ) {
                 Text(active.reason ?: stringResource(R.string.term_ended), style = TitanType.body, color = Titan.colors.text)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TitanButton(stringResource(R.string.term_reconnect), { active.reconnect(env.access, context, Consoles.scope) }, icon = TitanIcons.restart, kind = ButtonKind.Primary)
-                    TitanButton(stringResource(R.string.term_close), { Consoles.close(active.id) }, icon = TitanIcons.x)
+                    TitanButton(stringResource(R.string.term_reconnect), { active.reconnect(env.access, context, consoles.scope) }, icon = TitanIcons.restart, kind = ButtonKind.Primary)
+                    TitanButton(stringResource(R.string.term_close), { consoles.close(active.id) }, icon = TitanIcons.x)
                 }
             }
         }
@@ -314,7 +314,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.Sessions(env: Comput
 }
 
 @Composable
-private fun SessionTabs(sessions: List<ConsoleSession>, active: ConsoleSession, ui: io.github.ra5on.titanos.compute.ComputeUi) {
+private fun SessionTabs(consoles: Consoles, sessions: List<ConsoleSession>, active: ConsoleSession, ui: io.github.ra5on.titanos.compute.ComputeUi) {
     val c = Titan.colors
     val endedWord = stringResource(R.string.term_state_ended)
     Row(
@@ -328,12 +328,12 @@ private fun SessionTabs(sessions: List<ConsoleSession>, active: ConsoleSession, 
             val endLabel = t("terminal.end", "name" to s.title)
             val connected = s.phase == Phase.Open
             val menuEntries = listOf(
-                MenuEntry(endLabel, TitanIcons.x, danger = true) { askClose(ui, s, endLabel) },
+                MenuEntry(endLabel, TitanIcons.x, danger = true) { askClose(consoles, ui, s, endLabel) },
             )
             Row(
                 Modifier.clip(shape).background(if (on) c.accent.copy(alpha = .2f) else c.chip).border(1.dp, if (on) c.accent else c.border, shape)
                     .onSecondaryClick { ui.menu(s.title, menuEntries) }
-                    .clickable(role = Role.Tab) { Consoles.active = s.id }
+                    .clickable(role = Role.Tab) { consoles.active = s.id }
                     .semantics {
                         selected = on
                         if (s.phase == Phase.Ended) stateDescription = endedWord
@@ -344,13 +344,13 @@ private fun SessionTabs(sessions: List<ConsoleSession>, active: ConsoleSession, 
             ) {
                 Icon(if (s.request.kind == "ct") TitanIcons.docker else if (s.request.kind == "vm") TitanIcons.monitor else if (s.request.kind == "lxc") TitanIcons.box else TitanIcons.hdd, null, tint = c.muted, modifier = Modifier.size(16.dp))
                 Text(s.title + if (!connected && s.phase == Phase.Ended) " · $endedWord" else "", style = TitanType.body, color = c.text, modifier = Modifier.widthIn(max = 260.dp).padding(vertical = 8.dp))
-                IconButton(TitanIcons.x, endLabel, { askClose(ui, s, endLabel) }, size = 16.dp)
+                IconButton(TitanIcons.x, endLabel, { askClose(consoles, ui, s, endLabel) }, size = 16.dp)
             }
         }
     }
 }
 
-private fun askClose(ui: io.github.ra5on.titanos.compute.ComputeUi, s: ConsoleSession, label: String) {
+private fun askClose(consoles: Consoles, ui: io.github.ra5on.titanos.compute.ComputeUi, s: ConsoleSession, label: String) {
     // Eine verbundene NAS-Shell wie im Web erst nach Rückfrage beenden.
     if (s.request.kind == "nas" && s.phase == Phase.Open) {
         ui.confirm(
@@ -358,10 +358,10 @@ private fun askClose(ui: io.github.ra5on.titanos.compute.ComputeUi, s: ConsoleSe
                 title = ui.text("terminal.endTitle"),
                 text = ui.text("terminal.endText", "name" to s.title),
                 confirm = ui.text("terminal.endConfirm"),
-            ) { Consoles.close(s.id) },
+            ) { consoles.close(s.id) },
         )
     } else {
-        Consoles.close(s.id)
+        consoles.close(s.id)
     }
 }
 
@@ -506,36 +506,36 @@ private fun KeyBar(ctrl: Boolean, alt: Boolean, fnRow: Boolean, onCtrl: () -> Un
     }
 }
 
-private fun openNewSessionMenu(env: ComputeEnv, info: TerminalInfo?, ui: io.github.ra5on.titanos.compute.ComputeUi, context: Context) {
+private fun openNewSessionMenu(consoles: Consoles, env: ComputeEnv, info: TerminalInfo?, ui: io.github.ra5on.titanos.compute.ComputeUi, context: Context) {
     val title = context.webText("terminal.new")
     ui.menu(title, listOf(MenuEntry(context.getString(R.string.term_loading), enabled = false) {}))
     ui.run {
         val entries = mutableListOf<MenuEntry>()
-        if (info?.nasShell != false) entries += MenuEntry(context.webText("terminal.newNas"), TitanIcons.hdd) { Consoles.open(ConsoleRequest.nas()) }
+        if (info?.nasShell != false) entries += MenuEntry(context.webText("terminal.newNas"), TitanIcons.hdd) { consoles.open(ConsoleRequest.nas()) }
         val containers = runCatching { env.access.get<DockerList>("/docker").containers.filter { it.state == "running" } }.getOrDefault(emptyList())
         if (containers.isEmpty()) entries += MenuEntry(context.webText("terminal.noContainers"), TitanIcons.docker, enabled = false) {}
         for (ct in containers) {
             val name = ct.name.removePrefix("/")
             entries += MenuEntry(context.getString(R.string.term_container_entry, name), TitanIcons.docker) {
-                ui.sheet = { ContainerOptions(ct.id, name, ui) }
+                ui.sheet = { ContainerOptions(consoles, ct.id, name, ui) }
             }
         }
         val vms = runCatching { env.access.get<MachineList>("/vms").vms.filter { it.state == "running" } }.getOrDefault(emptyList())
         for (vm in vms) {
             val label = vm.displayName.ifEmpty { vm.name }
-            entries += MenuEntry(context.getString(R.string.term_vm_entry, label), TitanIcons.monitor) { Consoles.open(ConsoleRequest.vm(vm.name, label)) }
+            entries += MenuEntry(context.getString(R.string.term_vm_entry, label), TitanIcons.monitor) { consoles.open(ConsoleRequest.vm(vm.name, label)) }
         }
         val lxc = runCatching { env.access.get<LxcList>("/lxc").containers.filter { it.state.equals("running", true) } }.getOrDefault(emptyList())
         for (l in lxc) {
-            entries += MenuEntry(context.getString(R.string.term_lxc_entry, l.name), TitanIcons.box) { Consoles.open(ConsoleRequest.lxc(l.name)) }
-            entries += MenuEntry(context.getString(R.string.term_lxc_tty_entry, l.name), TitanIcons.box) { Consoles.open(ConsoleRequest.lxc(l.name, textConsole = true)) }
+            entries += MenuEntry(context.getString(R.string.term_lxc_entry, l.name), TitanIcons.box) { consoles.open(ConsoleRequest.lxc(l.name)) }
+            entries += MenuEntry(context.getString(R.string.term_lxc_tty_entry, l.name), TitanIcons.box) { consoles.open(ConsoleRequest.lxc(l.name, textConsole = true)) }
         }
         if (ui.menu != null) ui.menu(title, entries)
     }
 }
 
 @Composable
-private fun ContainerOptions(id: String, name: String, ui: io.github.ra5on.titanos.compute.ComputeUi) {
+private fun ContainerOptions(consoles: Consoles, id: String, name: String, ui: io.github.ra5on.titanos.compute.ComputeUi) {
     var shell by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -544,7 +544,7 @@ private fun ContainerOptions(id: String, name: String, ui: io.github.ra5on.titan
         Field(t("terminal.user"), user, { user = it }, placeholder = t("terminal.userDefault"), hint = stringResource(R.string.term_user_hint))
         TitanButton(stringResource(R.string.term_open), {
             ui.sheet = null
-            Consoles.open(ConsoleRequest.container(id, name, shell, user.trim()))
+            consoles.open(ConsoleRequest.container(id, name, shell, user.trim()))
         }, kind = ButtonKind.Primary, modifier = Modifier.fillMaxWidth())
     }
 }

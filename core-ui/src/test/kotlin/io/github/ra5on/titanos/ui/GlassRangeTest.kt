@@ -10,6 +10,9 @@ class GlassRangeTest {
         try {
             for (style in TitanGlass.STYLES) {
                 TitanGlass.style = style
+                TitanGlass.level = 100
+                for (dark in listOf(true, false)) assertEquals(1f, TitanGlass.alpha(dark), 0f)
+                TitanGlass.level = -1
                 TitanGlass.accountGlass = 0f
                 assertEquals(1f, TitanGlass.alpha(false), 0f)
                 TitanGlass.accountGlass = 5f

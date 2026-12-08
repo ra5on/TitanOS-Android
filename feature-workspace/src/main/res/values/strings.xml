@@ -1,3 +1,4 @@
 <resources>
     <string name="workspace_notes">Notizen</string>
+    <string name="ws_discard_changes">Änderungen in diesem Fenster verwerfen?</string>
 </resources>

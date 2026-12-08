@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -94,7 +95,7 @@ internal fun BoxScope.Launcher(state: WorkspaceState) {
                         style = TitanType.small.copy(fontWeight = FontWeight.SemiBold),
                         color = if (on) c.onAccent else c.text,
                         modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) c.accent else c.chip)
-                            .clickable(role = Role.Tab) { filter = id; state.query = "" }
+                            .semantics { selected = on }.clickable(role = Role.Tab) { filter = id; state.query = "" }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }

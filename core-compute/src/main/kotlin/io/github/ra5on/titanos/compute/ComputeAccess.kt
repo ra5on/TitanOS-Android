@@ -37,7 +37,11 @@ import java.util.concurrent.TimeUnit
  * ohne `Origin` – genau wie das Web, nur dass das NAS hier keine fremde
  * Seite prüfen muss (websocket.Accept lässt eine Anfrage ohne Origin zu).
  */
-class ComputeAccess(endpoints: List<Endpoint>, sessions: SessionManager?) {
+class ComputeAccess(
+    endpoints: List<Endpoint>,
+    sessions: SessionManager?,
+    val cacheKey: String = sessions?.owner() ?: endpoints.joinToString { it.base.toString() },
+) {
     val connection = NasConnection(endpoints, sessions)
 
     private val sockets: List<Pair<HttpUrl, OkHttpClient>> =
@@ -131,7 +135,14 @@ class ComputeAccess(endpoints: List<Endpoint>, sessions: SessionManager?) {
         fun jsonOf(text: String): RequestBody = text.toRequestBody(JSON)
 
         fun forPairing(shared: OkHttpClient, pairing: Pairing, sessions: SessionManager): ComputeAccess =
-            ComputeAccess(Endpoint.forPairing(shared, pairing), sessions)
+            ComputeAccess(Endpoint.forPairing(shared, pairing), sessions, mediaScope(pairing))
+
+        internal fun mediaScope(pairing: Pairing): String {
+            val addresses = pairing.addresses.filterNot { it.isVpn }
+            val pins = addresses.map { it.spki }.filter { it.isNotEmpty() }.distinct().sorted()
+            val origin = pins.ifEmpty { addresses.map { it.server }.distinct().sorted() }
+            return (listOf(pairing.device, pairing.user, pairing.node) + origin).joinToString("\u0000")
+        }
 
         /** Ein Pfadabschnitt wie encodeURIComponent im Web. */
         fun seg(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")

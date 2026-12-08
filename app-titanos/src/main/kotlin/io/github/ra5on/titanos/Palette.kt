@@ -74,6 +74,7 @@ import io.github.ra5on.titanos.ui.i18n.Tr
 import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanIcons
 import io.github.ra5on.titanos.ui.theme.TitanType
+import io.github.ra5on.titanos.ui.theme.glassSurface
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
@@ -147,8 +148,8 @@ internal fun programHref(id: String): String = when (id) {
     else -> "/$id"
 }
 
-/** Seiten nur der App (Menü der Startseite): VPN, NAS und Konten, Abgleich, Arbeitsplatz, Über die App. */
-internal val APP_PAGES = listOf("app:vpn", "app:naslist", "app:pimsync", "app:workspace", "app:homedock", "app:about")
+/** Seiten nur der App (Menü der Startseite): Fotos, VPN, NAS und Konten, Abgleich, Arbeitsplatz, Über die App. */
+internal val APP_PAGES = listOf("app:photos", "app:vpn", "app:naslist", "app:pimsync", "app:workspace", "app:homedock", "app:about")
 
 /**
  * Seiten, Programme und Bereiche der Systemsteuerung, die das Konto öffnen darf
@@ -226,6 +227,12 @@ internal suspend fun loadPaletteDynamic(graph: AppGraph, admin: Boolean, web: (S
     val vms = async { if (admin && api != null) runCatching { api.obj("vms") } else null }
     val lxc = async { if (admin && api != null) runCatching { api.obj("lxc") } else null }
     val out = ArrayList<PaletteEntry>()
+    graph.pairing?.let { pairing ->
+        val access = io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
+        for (app in ownApps(access, pairing.node.isEmpty())) {
+            out += PaletteEntry(app.key, app.label, web("nav.apps"))
+        }
+    }
     roots.await().getOrNull()?.filter { it.kind == "share" }?.forEach { out += PaletteEntry(filesLink(it.id, ""), it.name, web("nav.shares")) }
     fun JsonObject.list(key: String) = (this[key] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
     fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
@@ -264,13 +271,15 @@ internal fun isPaletteKey(e: androidx.compose.ui.input.key.KeyEvent): Boolean =
 internal fun openPaletteEntry(context: Context, graph: AppGraph, href: String, home: () -> Unit, later: () -> Unit) {
     when (href) {
         "/" -> home()
+        "app:photos" -> graph.openPhotos = true
         "app:vpn" -> graph.openVpn = true
         "app:naslist" -> graph.openNasList = true
         "app:about" -> graph.openAbout = true
         "app:pimsync" -> { graph.programLink = null; graph.openProgram = PIM_SYNC }
         "app:workspace" -> { graph.programLink = null; graph.openProgram = WORKSPACE_SETTINGS }
         "app:homedock" -> graph.openHomeSettings = true
-        else -> openLink(context, graph, href, later)
+        else -> if (href.startsWith("docker:") || href.startsWith("webapp:")) graph.openShortcut = href
+            else openLink(context, graph, href, later)
     }
 }
 
@@ -289,6 +298,7 @@ internal fun CommandPalette(graph: AppGraph, onClose: () -> Unit) {
     val web: (String) -> String = remember(context, settingsTr) { paletteText(context, settingsTr) }
     val appPages = APP_PAGES.map { href ->
         href to when (href) {
+            "app:photos" -> stringResource(io.github.ra5on.titanos.ui.R.string.ui_nav_photos)
             "app:vpn" -> stringResource(io.github.ra5on.titanos.vpn.R.string.vpn_title)
             "app:naslist" -> stringResource(R.string.nas_title)
             "app:pimsync" -> stringResource(io.github.ra5on.titanos.pim.R.string.sync_title)
@@ -370,7 +380,7 @@ internal fun PaletteContent(
         Column(
             Modifier.align(Alignment.TopCenter).statusBarsPadding().navigationBarsPadding().imePadding()
                 .padding(12.dp).widthIn(max = 640.dp).fillMaxWidth()
-                .clip(shape).background(c.surface).border(1.dp, c.border, shape)
+                .glassSurface(shape, c.surface.copy(alpha = maxOf(c.surface.alpha, .92f)))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

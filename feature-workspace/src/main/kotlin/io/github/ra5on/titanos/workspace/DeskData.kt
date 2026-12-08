@@ -90,13 +90,13 @@ class DeskData(private val access: ComputeAccess?) {
         runCatching {
             val mine = a.tree("GET", "/apps/mine").a("apps")
             docker = mine.map { Item("docker:" + it.s("app"), it.s("title").ifEmpty { it.s("app") }, it.b("running") == true || it.s("state") == "running") }
-        }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
     suspend fun vmList() = access?.let { a ->
         runCatching {
             vms = a.tree("GET", "/vms").a("vms").map { Item(it.s("name"), it.s("displayName").ifEmpty { it.s("name") }, it.s("state") == "running") }
-        }
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
     suspend fun backupList() = access?.let { a ->

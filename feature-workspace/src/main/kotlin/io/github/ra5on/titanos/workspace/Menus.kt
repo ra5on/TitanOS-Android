@@ -117,7 +117,7 @@ private fun programItems(state: WorkspaceState, key: String, fromDock: Boolean):
     return listOfNotNull(
         MenuItem(t("desktop.ctx.open"), onClick = { state.open(key) }),
         MenuItem(t("desktop.ctx.newWindow"), onClick = { state.open(key, multi = true) }),
-        if (key.startsWith("docker:")) MenuItem(t("desktop.ctx.showInDocker"), onClick = { state.open("app:docker") }) else null,
+        if (state.admin && key.startsWith("docker:")) MenuItem(t("desktop.ctx.showInDocker"), onClick = { state.open("app:docker", "/docker/apps/" + io.github.ra5on.titanos.compute.ComputeAccess.q(key.removePrefix("docker:"))) }) else null,
         MenuItem.Separator,
         if (key in pinned) {
             MenuItem(t("desktop.dock.unpin"), onClick = { state.setPinned(pinned - key) })
