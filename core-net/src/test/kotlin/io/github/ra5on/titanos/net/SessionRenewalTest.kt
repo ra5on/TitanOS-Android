@@ -120,6 +120,9 @@ class SessionRenewalTest {
         assertEquals("owner", sessions.user!!.role)
         api.storage()
         assertEquals("a valid session is reused", 1, fake.sessions.get())
+        sessions.forget()
+        org.junit.Assert.assertNull(sessions.user)
+        org.junit.Assert.assertNull(sessions.current())
         assertEquals(0, fake.seenAuthorization.get())
     }
 

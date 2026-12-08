@@ -44,6 +44,7 @@ class SessionManager(
 
     fun forget() {
         cookie = null
+        user = null
     }
 
     /**
@@ -70,7 +71,7 @@ class SessionManager(
             user = s.user
             return fresh
         } catch (e: DeviceUnknownException) {
-            cookie = null
+            forget()
             onDeviceUnknown?.invoke()
             throw e
         }
