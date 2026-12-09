@@ -2,6 +2,7 @@ package io.github.ra5on.titanos.docker
 
 import io.github.ra5on.titanos.compute.ComputeAccess
 import io.github.ra5on.titanos.net.Endpoint
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import mockwebserver3.MockResponse
@@ -27,7 +28,7 @@ class RemoteSessionTest {
             }).build()
             nas.enqueue(response)
             nas.enqueue(response)
-            val sockets = LinkedBlockingQueue<Socket>()
+            val sockets = CopyOnWriteArrayList<Socket>()
             val factory = object : SocketFactory() {
                 override fun createSocket() = Socket().also { sockets.add(it) }
                 override fun createSocket(host: String, port: Int) = Socket(host, port)
@@ -44,23 +45,24 @@ class RemoteSessionTest {
                 session.open()
                 val first = requireNotNull(streams.poll(5, TimeUnit.SECONDS))
                 first.send("""{"t":"clipboard","text":"Test"}""")
-                await { session.clipboard == "Test" }
-                requireNotNull(sockets.poll(5, TimeUnit.SECONDS)).close()
-                await { session.phase == "ended" && session.clipboard.isEmpty() }
+                await("Clipboard delivered on first stream") { session.clipboard == "Test" }
+                // "localhost" may try IPv6 first; sever the connection that delivered the clipboard.
+                sockets.single { it.isConnected && !it.isClosed && it.port == nas.port }.close()
+                await("Disconnect cleared the first stream") { session.phase == "ended" && session.clipboard.isEmpty() }
                 assertEquals("lost", session.bye)
                 session.open()
                 val second = requireNotNull(streams.poll(5, TimeUnit.SECONDS))
                 second.send("""{"t":"error","code":"viewer_unavailable"}""")
-                await { session.failure == "viewer_unavailable" }
+                await("New stream delivered its own error") { session.failure == "viewer_unavailable" }
                 assertEquals("ended", session.phase)
                 assertEquals(List(2) { "/api/v1/viewer/editor/stream" }, List(2) { nas.takeRequest().url.encodedPath })
             } finally { session.close() }
         }
     }
 
-    private fun await(ready: () -> Boolean) {
+    private fun await(message: String, ready: () -> Boolean) {
         val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         while (!ready() && System.nanoTime() < until) Thread.sleep(10)
-        assertTrue(ready())
+        assertTrue(message, ready())
     }
 }

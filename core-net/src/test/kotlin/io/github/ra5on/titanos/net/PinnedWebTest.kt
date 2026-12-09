@@ -32,6 +32,7 @@ class PinnedWebTest {
                 seen += request
                 return when (request.url.encodedPath) {
                     "/api/v1/session" -> MockResponse.Builder().body("{}").build()
+                    "/editor.wasm" -> MockResponse.Builder().addHeader("Content-Type", "application/wasm").body("wasm").build()
                     "/files" -> MockResponse.Builder().addHeader("Content-Type", "text/html; charset=utf-8")
                         .addHeader("Set-Cookie", "lang=de; Path=/").addHeader("X-Frame-Options", "DENY").body("<p>Dateien</p>").build()
                     "/old" -> MockResponse.Builder().code(302).addHeader("Location", "/files").build()
@@ -59,6 +60,17 @@ class PinnedWebTest {
         assertFalse(o.allowPublic)
         // Ein anderes Gerät unter der Adresse (anderes Zertifikat): keine Adresse.
         assertNull(PinnedOrigin.resolve(OkHttpClient(), pairing(Spki.of(strangerCert.certificate))))
+    }
+
+    @Test
+    fun webViewSuppliesTheWasmMimeTypeExactlyOnce() {
+        val pinned = origin()
+        val response = requireNotNull(PinnedWebProxy(pinned).fetch("GET", "https://localhost:${nas.port}/editor.wasm", emptyMap()))
+        response.body.use {
+            assertEquals(200, response.status)
+            assertEquals("application/wasm", response.mimeType)
+            assertFalse(response.headers.keys.any { it.equals("Content-Type", ignoreCase = true) })
+        }
     }
 
     @Test

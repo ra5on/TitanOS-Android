@@ -156,7 +156,7 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
         copyWord = stringResource(R.string.office_copy_word),
     )
     val errorText = stringResource(R.string.office_error)
-    val graphicsText = stringResource(R.string.office_graphics_unavailable)
+    val graphicsText = stringResource(R.string.office_graphics_unavailable, app.name)
     val readOnlyText = stringResource(R.string.office_readonly_error)
     fun answer(id: Int, value: String?) {
         val js = "window.titanAnswer($id, ${if (value == null) "null" else JsonPrimitive(value)})"

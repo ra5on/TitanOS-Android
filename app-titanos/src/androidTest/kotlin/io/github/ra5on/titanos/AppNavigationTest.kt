@@ -4,6 +4,10 @@ import io.github.ra5on.titanos.compute.webText
 import io.github.ra5on.titanos.workspace.WorkspaceMode
 import io.github.ra5on.titanos.workspace.WorkspaceSettings
 import android.content.Intent
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -51,6 +55,33 @@ class AppNavigationTest {
             device.pressBack()
             assertTrue(device.wait(Until.gone(recent), 10_000))
         }
+    }
+
+    @Test fun workspaceAcceptsMouseContextMenuAndKeyboardLauncher() = withFreshProfile(WorkspaceMode.Always) { app, device ->
+        assertTrue(device.wait(Until.hasObject(By.desc(app.webText("desktop.dock.menu"))), 15_000))
+        val mouse = MotionEvent.PointerProperties().apply {
+            id = 0
+            toolType = MotionEvent.TOOL_TYPE_MOUSE
+        }
+        val point = MotionEvent.PointerCoords().apply {
+            x = device.displayWidth * 0.6f
+            y = device.displayHeight * 0.65f
+            pressure = 1f
+        }
+        val down = SystemClock.uptimeMillis()
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val buttons = if (action == MotionEvent.ACTION_DOWN) MotionEvent.BUTTON_SECONDARY else 0
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, arrayOf(mouse), arrayOf(point),
+                0, buttons, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+            try { assertTrue(automation.injectInputEvent(event, true)) } finally { event.recycle() }
+        }
+        val sort = By.text(app.webText("desktop.ctx.sort"))
+        assertTrue("Desktop context menu", device.wait(Until.hasObject(sort), 8_000))
+        device.pressKeyCode(KeyEvent.KEYCODE_ESCAPE)
+        assertTrue(device.wait(Until.gone(sort), 8_000))
+        device.pressKeyCode(KeyEvent.KEYCODE_SPACE, KeyEvent.META_CTRL_ON)
+        assertTrue("Keyboard launcher", device.wait(Until.hasObject(By.text(app.webText("desktop.menu.recent"))), 8_000))
     }
 
     private fun withFreshProfile(mode: WorkspaceMode, check: (TitanApp, UiDevice) -> Unit) {

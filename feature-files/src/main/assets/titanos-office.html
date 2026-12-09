@@ -279,8 +279,8 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
         break;
       case 'webapp-failed':
         // T-Word supports a WebGL2 renderer when the WebGPU adapter cannot start its canvas.
-        const graphicsFailure = cfg.wordRendererFallback && /texture_dimension|webgpu|webgl|adapter|graphics/i.test(String(m.text || ''));
-        if (!ready && !retriedRenderer && graphicsFailure) {
+        const graphicsFailure = !ready && /texture_dimension|webgpu|webgl|graphics adapter/i.test(String(m.text || ''));
+        if (graphicsFailure && cfg.wordRendererFallback && !retriedRenderer) {
           retriedRenderer = true;
           const compatible = new URL(cfg.src, location.origin);
           compatible.searchParams.set('webgl', '1');
