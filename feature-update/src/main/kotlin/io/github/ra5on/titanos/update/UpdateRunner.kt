@@ -21,7 +21,7 @@ internal object UpdateRunner {
     /** Startet [block]; null, wenn schon eine Installation läuft. */
     @Synchronized
     fun start(block: suspend () -> Unit): Job? {
-        if (current?.isActive == true) return null
+        if (current?.isActive == true || UpdateState.installInProgress) return null
         return scope.launch {
             try {
                 block()

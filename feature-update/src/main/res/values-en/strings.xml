@@ -14,6 +14,7 @@
     <string name="upd_yesterday">yesterday</string>
     <string name="upd_check_now">Check now</string>
     <string name="upd_check_failed">GitHub was not reachable. The app checks again later.</string>
+    <string name="upd_last_install_failure">Last failed in-app update (%1$s) · Android status %2$d</string>
     <string name="upd_failed">Update failed: %1$s</string>
     <string name="upd_allow_note">To install, Android asks once whether TitanOS may “install unknown apps”. The “Install” button leads there.</string>
     <string name="upd_section">Updates</string>
@@ -29,6 +30,9 @@
     <string name="upd_channel">Updates</string>
     <string name="upd_note_title">TitanOS %1$s is available</string>
     <string name="upd_note_text">Tap to install the new version.</string>
+    <string name="upd_open_confirmation">Open Android confirmation</string>
+    <string name="upd_confirm_unavailable">Android confirmation is unavailable.</string>
+    <string name="upd_install_status">Android status %1$d</string>
     <string name="upd_confirm_title">Update ready</string>
     <string name="upd_confirm_text">Android still asks whether to install the new version.</string>
     <string name="upd_agent_old">Agent app %1$s</string>

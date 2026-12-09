@@ -3,6 +3,7 @@ package io.github.ra5on.titanos.update
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -29,17 +30,38 @@ import java.security.MessageDigest
 /** Was gerade passiert; die Seite „Über die App“ liest es. */
 sealed interface UpdateStep {
     data object Idle : UpdateStep
-    data object Checking : UpdateStep
     data class Downloading(val kind: AppKind, val done: Long, val total: Long) : UpdateStep
     data class Installing(val kind: AppKind) : UpdateStep
     /** Android wartet auf „Installieren“ im eigenen Dialog. */
-    data class NeedsConfirm(val kind: AppKind) : UpdateStep
-    data class Failed(val reason: String) : UpdateStep
+    class NeedsConfirm(val kind: AppKind, private val confirmation: Intent) : UpdateStep {
+        var launchFailed by mutableStateOf(false)
+            private set
+
+        /** Only called by a visible action. Keep the same session if Android cannot open it. */
+        fun open(context: Context) {
+            if (UpdateState.step !== this) return
+            launchFailed = false
+            try {
+                context.startActivity(confirmation)
+            } catch (_: ActivityNotFoundException) {
+                launchFailed = true
+            } catch (_: SecurityException) {
+                launchFailed = true
+            }
+        }
+    }
+    data class Failed(val reason: String, val installerStatus: Int? = null) : UpdateStep
 }
 
 /** Gemeinsamer Zustand für Seite, Worker und Empfänger (eine App, ein Prozess). */
 object UpdateState {
     var step: UpdateStep by mutableStateOf(UpdateStep.Idle)
+    val installInProgress: Boolean get() = when (step) {
+        is UpdateStep.Downloading, is UpdateStep.Installing, is UpdateStep.NeedsConfirm -> true
+        else -> false
+    }
+    var checking by mutableStateOf(false)
+        internal set
     var available: AppRelease? by mutableStateOf(null)
     var lastCheckMs: Long by mutableStateOf(0L)
     var lastError: String? by mutableStateOf(null)
@@ -73,6 +95,7 @@ class Installer(
 ) {
 
     suspend fun install(release: AppRelease, kind: AppKind) {
+        UpdateState.step = UpdateStep.Downloading(kind, 0, release.sizes[kind] ?: 0)
         val url = release.apks[kind] ?: throw IOException("no ${kind.name} in ${release.tag}")
         val sumsUrl = release.sums ?: throw IOException("no SHA256SUMS in ${release.tag}")
         val dir = File(context.cacheDir, "updates")
@@ -82,7 +105,6 @@ class Installer(
         }
         val apk = File(dir, "${kind.assetPrefix}${release.versionName}.apk")
         val expected = withContext(io) { sumFor(sumsUrl, apk.name) }
-        UpdateState.step = UpdateStep.Downloading(kind, 0, release.sizes[kind] ?: 0)
         val actual = withContext(io) { download(url, apk, kind) }
         check(apk, kind, release.versionCode, expected, actual)
         UpdateState.step = UpdateStep.Installing(kind)
@@ -159,6 +181,16 @@ class Installer(
     }
 
     companion object {
+        fun start(context: Context, release: AppRelease, kind: AppKind) {
+            if (UpdateState.installInProgress) return
+            if (!canInstall(context)) {
+                context.startActivity(allowInstallIntent(context))
+                return
+            }
+            val app = context.applicationContext
+            UpdateRunner.start { Installer(app, UpdateCheck.client).install(release, kind) }
+        }
+
         fun versionCode(context: Context, kind: AppKind): Int = runCatching {
             context.packageManager.getPackageInfo(kind.packageName, 0).longVersionCode.toInt()
         }.getOrDefault(0)
@@ -188,31 +220,36 @@ class Installer(
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val kind = runCatching { AppKind.valueOf(intent.getStringExtra(KIND).orEmpty()) }.getOrDefault(AppKind.TitanOS)
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return
-                UpdateState.step = UpdateStep.NeedsConfirm(kind)
-                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                // Im Vordergrund gleich der Dialog von Android, sonst eine Mitteilung zum Antippen. Aus dem
-                // Hintergrund blockt Android 14+ den Start oft still (ohne Ausnahme): dann nur die Mitteilung.
-                val started = inFront() && runCatching { context.startActivity(confirm) }.isSuccess
-                if (!started) Notifier.confirm(context, confirm)
+                val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+                if (confirm == null) {
+                    UpdateState.step = UpdateStep.Failed(context.getString(R.string.upd_confirm_unavailable))
+                    return
+                }
+                UpdateState.step = UpdateStep.NeedsConfirm(kind, confirm)
+                Notifier.confirm(context, confirm)
             }
             PackageInstaller.STATUS_SUCCESS -> {
+                Notifier.clearConfirmation(context)
+                InstallFailureStore(context, kind).clear()
                 UpdateState.step = UpdateStep.Idle
                 UpdateState.available = null
             }
-            else -> UpdateState.step = UpdateStep.Failed(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "install")
+            else -> {
+                Notifier.clearConfirmation(context)
+                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)?.takeIf { it.isNotBlank() }
+                val reported = status.takeIf { intent.hasExtra(PackageInstaller.EXTRA_STATUS) }
+                if (reported != null) InstallFailureStore(context, kind).record(reported, message)
+                UpdateState.step = UpdateStep.Failed(message ?: "install", reported)
+            }
         }
     }
 
     companion object {
         const val KIND = "kind"
 
-        /** Ob die App gerade vorne zu sehen ist (dann darf sie den Dialog von Android selbst öffnen). */
-        private fun inFront(): Boolean = android.app.ActivityManager.RunningAppProcessInfo().also {
-            android.app.ActivityManager.getMyMemoryState(it)
-        }.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 }
 
@@ -245,6 +282,10 @@ object Notifier {
             .build()
         if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         runCatching { NotificationManagerCompat.from(context).notify(ID_AVAILABLE, n) }
+    }
+
+    fun clearConfirmation(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancel(ID_CONFIRM)
     }
 
     fun confirm(context: Context, confirm: Intent) {

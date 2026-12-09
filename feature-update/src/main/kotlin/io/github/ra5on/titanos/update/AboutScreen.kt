@@ -2,6 +2,7 @@ package io.github.ra5on.titanos.update
 
 import android.content.Intent
 import android.net.Uri
+import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +67,8 @@ fun AboutScreen(nasVersion: String?, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = remember { UpdateSettings(context) }
+    val failures = remember(context) { InstallFailureStore(context, AppKind.TitanOS).changes() }
+    val lastFailure by failures.collectAsState(initial = null)
     var auto by remember { mutableStateOf(settings.autoCheck) }
     var test by remember { mutableStateOf(settings.includeTest) }
     val c = Titan.colors
@@ -81,17 +85,6 @@ fun AboutScreen(nasVersion: String?, onBack: () -> Unit) {
         return
     }
 
-    fun install(kind: AppKind) {
-        val release = UpdateState.available ?: return
-        if (!Installer.canInstall(context)) {
-            context.startActivity(Installer.allowInstallIntent(context))
-            return
-        }
-        // Nicht im Scope der Seite: „Zurück“ bricht Laden und Installieren sonst ab.
-        val app = context.applicationContext
-        UpdateRunner.start { Installer(app, UpdateCheck.client).install(release, kind) }
-    }
-
     Page(topBar = { Box(Modifier.statusBarsPadding()) { TopBar(stringResource(R.string.upd_title), onBack = onBack, backLabel = stringResource(UiR.string.ui_back)) } }) {
         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             InstalledIcon(context.packageName, 72.dp) { AppIcon("storage", "dark", 72.dp) }
@@ -102,41 +95,7 @@ fun AboutScreen(nasVersion: String?, onBack: () -> Unit) {
                 color = c.muted,
             )
         }
-        val step = UpdateState.step
-        val found = UpdateState.available
-        if (found != null) {
-            Card {
-                ListRow(
-                    stringResource(R.string.upd_available, found.versionName),
-                    sub = stringResource(R.string.upd_available_text, Format.bytes(found.sizes[AppKind.TitanOS] ?: 0)),
-                    icon = { RowIcon(TitanIcons.update, tint = c.accent) },
-                )
-                Box(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
-                    UpdateAction(step, AppKind.TitanOS, onInstall = { install(AppKind.TitanOS) })
-                }
-            }
-            if (found.notes.isNotBlank()) {
-                SectionHeader(stringResource(R.string.upd_new_in, found.versionName))
-                Card { Text(found.notes, style = TitanType.body, color = c.text, modifier = Modifier.padding(14.dp)) }
-            }
-        } else {
-            Card {
-                ListRow(
-                    if (step == UpdateStep.Checking) stringResource(R.string.upd_checking) else stringResource(R.string.upd_current),
-                    sub = UpdateState.lastCheckMs.takeIf { it > 0 }?.let {
-                        stringResource(R.string.upd_checked, Format.shortDate(Instant.ofEpochMilli(it), stringResource(R.string.upd_today), stringResource(R.string.upd_yesterday)))
-                    },
-                    icon = { RowIcon(TitanIcons.check, tint = c.okInk) },
-                    right = { TitanButton(stringResource(R.string.upd_check_now), { scope.launch { UpdateCheck.run(context) } }) },
-                )
-            }
-            UpdateState.lastError?.let { Problem(stringResource(R.string.upd_check_failed), Modifier.padding(top = 10.dp)) }
-        }
-        if (step is UpdateStep.Failed) Problem(stringResource(R.string.upd_failed, step.reason), Modifier.padding(top = 10.dp))
-        if (!Installer.canInstall(context)) {
-            Note(stringResource(R.string.upd_allow_note), Modifier.padding(top = 12.dp))
-        }
-
+        UpdatePanel(UpdateState.step, UpdateState.available, lastFailure)
         SectionHeader(stringResource(R.string.upd_section))
         Card {
             ListRow(
@@ -186,15 +145,65 @@ fun AboutScreen(nasVersion: String?, onBack: () -> Unit) {
 }
 
 @Composable
+internal fun UpdatePanel(step: UpdateStep, found: AppRelease?, lastFailure: InstallFailure?) {
+    val context = LocalContext.current
+    val c = Titan.colors
+    val scope = rememberCoroutineScope()
+    if (found != null || UpdateState.installInProgress) {
+        Card {
+            if (found != null) ListRow(
+                stringResource(R.string.upd_available, found.versionName),
+                sub = stringResource(R.string.upd_available_text, Format.bytes(found.sizes[AppKind.TitanOS] ?: 0)),
+                icon = { RowIcon(TitanIcons.update, tint = c.accent) },
+            )
+            Box(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+                UpdateAction(step, AppKind.TitanOS, onInstall = { found?.let { Installer.start(context, it, AppKind.TitanOS) } })
+            }
+        }
+    } else {
+        Card {
+            ListRow(
+                if (UpdateState.checking) stringResource(R.string.upd_checking) else stringResource(R.string.upd_current),
+                sub = UpdateState.lastCheckMs.takeIf { it > 0 }?.let {
+                    stringResource(R.string.upd_checked, Format.shortDate(Instant.ofEpochMilli(it), stringResource(R.string.upd_today), stringResource(R.string.upd_yesterday)))
+                },
+                icon = { RowIcon(TitanIcons.check, tint = c.okInk) },
+                right = { TitanButton(stringResource(R.string.upd_check_now), { scope.launch { UpdateCheck.run(context) } }) },
+            )
+        }
+        UpdateState.lastError?.let { Problem(stringResource(R.string.upd_check_failed), Modifier.padding(top = 10.dp)) }
+    }
+    if (step is UpdateStep.Failed) {
+        val status = step.installerStatus?.let { stringResource(R.string.upd_install_status, it) }
+        Problem(listOfNotNull(stringResource(R.string.upd_failed, step.reason), status).joinToString("\n"), Modifier.padding(top = 10.dp))
+    } else if (step == UpdateStep.Idle && lastFailure != null) {
+        val time = DateUtils.formatDateTime(context, lastFailure.timeMillis, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
+        val title = stringResource(R.string.upd_last_install_failure, time, lastFailure.status)
+        Problem(listOfNotNull(title, lastFailure.message).joinToString("\n"), Modifier.padding(top = 10.dp))
+    }
+    if (!Installer.canInstall(context)) {
+        Note(stringResource(R.string.upd_allow_note), Modifier.padding(top = 12.dp))
+    }
+    if (found != null && found.notes.isNotBlank()) {
+        SectionHeader(stringResource(R.string.upd_new_in, found.versionName))
+        Card { Text(found.notes, style = TitanType.body, color = c.text, modifier = Modifier.padding(14.dp)) }
+    }
+}
+
+@Composable
 private fun UpdateAction(step: UpdateStep, kind: AppKind, onInstall: () -> Unit) {
     val c = Titan.colors
+    val context = LocalContext.current
     when {
         step is UpdateStep.Downloading && step.kind == kind -> Column {
             Text(stringResource(R.string.upd_downloading, Format.bytes(step.done), Format.bytes(step.total)), style = TitanType.small, color = c.muted)
             Bar(if (step.total > 0) step.done.toFloat() / step.total else 0f, Modifier.padding(top = 8.dp))
         }
         step is UpdateStep.Installing && step.kind == kind -> Text(stringResource(R.string.upd_installing), style = TitanType.body, color = c.muted)
-        step is UpdateStep.NeedsConfirm && step.kind == kind -> Text(stringResource(R.string.upd_confirm_text), style = TitanType.body, color = c.muted)
+        step is UpdateStep.NeedsConfirm && step.kind == kind -> Column {
+            TitanButton(stringResource(R.string.upd_open_confirmation), { step.open(context) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary)
+            if (step.launchFailed) Problem(stringResource(R.string.upd_confirm_unavailable))
+        }
         else -> TitanButton(stringResource(R.string.upd_install), onInstall, Modifier.fillMaxWidth(), kind = ButtonKind.Primary)
     }
 }

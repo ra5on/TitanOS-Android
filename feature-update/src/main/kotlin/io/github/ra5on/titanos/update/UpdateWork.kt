@@ -10,11 +10,14 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 /** Sucht nach neuen Versionen (beim Öffnen von „Über die App“, beim Start und täglich). */
 object UpdateCheck {
+    private val lookup = Mutex()
     private const val DAILY = "update-check"
 
     /** Der Client für GitHub: normale Zertifikatsprüfung, keine Verbindung zum NAS. */
@@ -22,18 +25,17 @@ object UpdateCheck {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
     }
 
-    suspend fun run(context: Context, http: OkHttpClient = client): AppRelease? {
+    suspend fun run(context: Context, http: OkHttpClient = client): AppRelease? = lookup.withLock {
+        if (UpdateState.installInProgress) return@withLock UpdateState.available
         val settings = UpdateSettings(context)
-        // Läuft gerade eine Installation (etwa vom Hinweis auf der Startseite), nicht dazwischen suchen.
-        val busy = UpdateState.step
-        if (busy is UpdateStep.Downloading || busy is UpdateStep.Installing || busy is UpdateStep.NeedsConfirm) return UpdateState.available
-        UpdateState.step = UpdateStep.Checking
-        return try {
+        UpdateState.checking = true
+        try {
             val source = ReleaseSource(http)
             val all = source.releases()
             val own = AppKind.own(context.packageName)
             // Nur die eigene App; die Agent-App bekommt ab 1.01 keine Updates mehr (ihr Nachfolger ist die App Kyce).
             val mine = ReleaseSource.pick(all, Installer.versionCode(context, own), settings.includeTest, own)
+            if (UpdateState.installInProgress) return@withLock UpdateState.available
             UpdateState.available = mine
             UpdateState.lastError = null
             UpdateState.lastCheckMs = System.currentTimeMillis()
@@ -44,7 +46,7 @@ object UpdateCheck {
             UpdateState.lastError = e.message ?: e.javaClass.simpleName
             null
         } finally {
-            if (UpdateState.step == UpdateStep.Checking) UpdateState.step = UpdateStep.Idle
+            UpdateState.checking = false
         }
     }
 

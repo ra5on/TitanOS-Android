@@ -291,7 +291,7 @@ internal fun ShellContent(
                         UpdateBanner(
                             v,
                             onUpdate = {
-                                io.github.ra5on.titanos.update.UpdateHint.install(context, graph.scope)
+                                io.github.ra5on.titanos.update.UpdateHint.install(context)
                                 // Fortschritt und Rückfragen zeigt „Über die App“.
                                 closeAll()
                                 graph.openAbout = true

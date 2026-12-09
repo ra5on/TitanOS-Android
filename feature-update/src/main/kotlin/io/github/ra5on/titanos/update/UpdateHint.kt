@@ -63,19 +63,9 @@ object UpdateHint {
     }
 
     /** Beginnt die Installation wie unter „Über die App“ (Laden, Prüfen, Android fragt). */
-    fun install(context: Context, scope: CoroutineScope) {
+    fun install(context: Context) {
         val release = UpdateState.available ?: return
-        if (!Installer.canInstall(context)) {
-            context.startActivity(Installer.allowInstallIntent(context).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        }
-        scope.launch {
-            try {
-                Installer(context, UpdateCheck.client).install(release, AppKind.own(context.packageName))
-            } catch (e: Exception) {
-                UpdateState.step = UpdateStep.Failed(e.message ?: e.javaClass.simpleName)
-            }
-        }
+        Installer.start(context, release, AppKind.own(context.packageName))
     }
 
     /** Beim Kommen in den Vordergrund (MainActivity onStart). */
