@@ -131,7 +131,7 @@ object UpdateHint {
     fun dismiss(context: Context) = Unit
 
     @Suppress("UNUSED_PARAMETER")
-    fun install(context: Context, scope: kotlinx.coroutines.CoroutineScope) = Unit
+    fun install(context: Context) = Unit
 
     @Suppress("UNUSED_PARAMETER")
     fun onForeground(context: Context, scope: kotlinx.coroutines.CoroutineScope, now: Long = 0L) = Unit

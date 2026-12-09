@@ -43,11 +43,15 @@ fun SettingsRoute(onDisclaimer: () -> Unit = {}) {
         // Haftungsausschluss (Inhaber 23.11.2026), wie „Über die App“ am Handy.
         item { RowButton(stringResource(io.github.ra5on.titanos.ui.R.string.ui_disclaimer_title), onClick = onDisclaimer, icon = TitanIcons.info) }
         when {
-            step is UpdateStep.Checking -> item { Busy(stringResource(R.string.w_update_checking)) }
             step is UpdateStep.Downloading -> item {
                 Busy(if (step.total > 0) stringResource(R.string.w_update_loading_of, Format.bytes(step.done), Format.bytes(step.total)) else stringResource(R.string.w_update_loading))
             }
-            step is UpdateStep.Installing || step is UpdateStep.NeedsConfirm -> item { Busy(stringResource(R.string.w_update_installing)) }
+            step is UpdateStep.Installing -> item { Busy(stringResource(R.string.w_update_installing)) }
+            step is UpdateStep.NeedsConfirm -> item {
+                RowButton(stringResource(io.github.ra5on.titanos.update.R.string.upd_open_confirmation), onClick = { step.open(context) })
+                if (step.launchFailed) Problem(stringResource(io.github.ra5on.titanos.update.R.string.upd_confirm_unavailable))
+            }
+            UpdateState.checking && found == null -> item { Busy(stringResource(R.string.w_update_checking)) }
             found != null -> {
                 item { WText(stringResource(R.string.w_update_found, found.versionName), center = true) }
                 if (!Installer.canInstall(context)) {
@@ -56,10 +60,7 @@ fun SettingsRoute(onDisclaimer: () -> Unit = {}) {
                 }
                 item {
                     RowButton(stringResource(R.string.w_update_install), filled = true, icon = TitanIcons.download, onClick = {
-                        scope.launch {
-                            runCatching { Installer(context, UpdateCheck.client).install(found, AppKind.Watch) }
-                                .onFailure { UpdateState.step = UpdateStep.Failed(it.message ?: "update") }
-                        }
+                        Installer.start(context, found, AppKind.Watch)
                     })
                 }
             }
@@ -73,7 +74,7 @@ fun SettingsRoute(onDisclaimer: () -> Unit = {}) {
                 }
             }
         }
-        if (step is UpdateStep.Failed) item { Problem(stringResource(R.string.w_update_failed)) }
+        if (step is UpdateStep.Failed) item { Problem(stringResource(io.github.ra5on.titanos.update.R.string.upd_failed, step.reason) + step.installerStatus?.let { " ($it)" }.orEmpty()) }
         item { Header(stringResource(R.string.w_pairing)) }
         g.pairing?.let { p -> item { WText(stringResource(R.string.w_paired_with, p.user, p.hostname.ifBlank { p.addresses.firstOrNull()?.server.orEmpty() }), center = true) } }
         item { RowButton(stringResource(R.string.w_unpair), onClick = { confirmUnpair = true }, icon = TitanIcons.x, danger = true) }
