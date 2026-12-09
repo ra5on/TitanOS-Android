@@ -58,14 +58,24 @@ Die 14 Vorgängerkennungen im Serverkatalog verweisen auf Nachfolger und erhalte
 
 ## Geprüfte Dokumentwege
 
-Die folgenden Prüfungen liefen mit einer regulär gekoppelten Android-App und einem isolierten TitanOS 1.94.0 mit synthetischem Konto. Die installierten Office-Pakete stammten aus dem Serverkatalog.
+Die folgenden Prüfungen liefen mit einer regulär gekoppelten Android-App und einem isolierten TitanOS 1.94.0 mit synthetischem Konto. Das Labor-NAS installierte alle 14 aktuellen Programme mit den hinterlegten Größen und SHA-256-Werten. Ein separater Prüflauf verwendete ausschließlich für T-Word den ausdrücklich gekennzeichneten Office-PR-Kandidaten.
 
 | Programm und Format | Bedienweg und Ergebnis |
 |---|---|
 | T-Exel 1.8.0, XLSX | Über Apps im Testvolume neu angelegt. A1 enthielt 7, A2 die Formel =A1*6. Nach Speichern und Schließen öffnete Dateien die Arbeitsmappe erneut. Das gespeicherte OOXML enthielt Zellwert, Formel und Ergebnis 42. |
 | T-PDF 1.8.0, PDF | Vorhandene einseitige Labor-PDF über Apps und Ordnerauswahl geöffnet. Der Seiteninhalt war lesbar. PDF-Schreiben wurde nicht geprüft. |
 | T-Word 1.8.0, DOCX | Zwei API-36-Emulatoren mit 4096 Pixel maximaler Texturseite meldeten den Startfehler bereits vor der Dokumentanlage. Der getrennte [Office-Kandidat](https://github.com/ra5on/TitanOS-Office/pull/14) wird unabhängig vom Android-Paket gebaut. |
+| T-Word, Office-PR 14, DOCX | Vorhandenes LibreOffice-Dokument über Dateien geöffnet, Text ergänzt, gespeichert und nach einem App-Neustart wieder geöffnet. Unabhängig im Testvolume bestätigt. Auf dem Fold-Emulator über Apps ein leeres Dokument angelegt. Der ungesicherte Text überstand Zu- und Aufklappen. Nach dem Speichern enthielt word/document.xml genau den eingegebenen Text. Der verwendete Wasm-Build stammt aus [Office-PR 14](https://github.com/ra5on/TitanOS-Office/pull/14). Er ist kein Bestandteil des Android-Pakets. |
+| T-Light 1.7.0 | Über Apps gestartet. Die Android-WebView lieferte das Wasm-Modul mit einem einzelnen Inhaltstyp application/wasm aus. T-Light erreichte seine Begrüßungsseite. Eine Fotobibliothek wurde nicht bearbeitet. |
+| T-Deck 1.8.0, PPTX | Apps und Ordnerauswahl übergaben die Testpräsentation. Die veröffentlichte Version brach auf dem 4096-Pixel-Adapter vor der Folienanzeige ab. Lesen und Schreiben auf diesem Gerät offen. |
+| T-Vector 1.7.0, SVG | Der Editor erhielt die ausgewählte SVG-Datei. Der Renderer meldete auf dem 4096-Pixel-Adapter denselben Startfehler. Für diesen Adapter ist kein Schreibnachweis vorhanden. |
 | Dateien, Text | Ohne Netz bearbeitet, App-Prozess beendet und Entwurf wieder geöffnet. Nach einer parallelen NAS-Änderung behielt „Beide Fassungen behalten“ zwei Dateien. Beide Inhalte wurden direkt im Testvolume geprüft. |
+
+Für T-CAD, T-Fig, T-Film, T-Design, T-Effect, T-Sound, T-Texture und T-Material wurde der Installationsstatus im laufenden NAS-Katalog geprüft. Dateiimport, Bearbeitung und Export dieser acht Programme sowie die weiteren angebotenen Altformate bleiben ungeprüft. Office-Dokumente wurden online bearbeitet.
+
+## Displays und Eingabe
+
+Der Texteditor behielt sein Dokument beim Wechsel zwischen den drei gemeldeten Fold-Zuständen. Auf dem simulierten Großbildschirm öffnete Strg+Leertaste den Launcher. Dateien und Fotos blieben beim Wechsel des aktiven Fensters und beim Resize geöffnet. Ein zusätzliches virtuelles Display nahm dieselbe Android-Activity auf. Drei Instrumentierungstests prüfen auf einer frischen Installation Navigation, Arbeitsplatzmenü und die Kombination aus sekundärer Maustaste und Tastatur. Alle Geräte waren Emulatoren.
 
 ## Docker-Programme
 
