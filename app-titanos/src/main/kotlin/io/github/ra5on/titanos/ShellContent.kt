@@ -324,6 +324,7 @@ internal fun ShellContent(
             val canVms = admin && programs.any { it.id == "vms" }
             AppsTab(
                 catalog = home.state.catalog,
+                disabled = home.state.disabled,
                 programs = programs,
                 docker = data.docker?.map { AppsEntry(it.key, it.label, it.running) },
                 vms = data.vms?.map { AppsEntry(it.key, it.label, it.running) },

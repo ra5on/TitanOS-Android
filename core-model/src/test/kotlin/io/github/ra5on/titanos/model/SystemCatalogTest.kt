@@ -23,5 +23,7 @@ class SystemCatalogTest {
         val catalog = PersonalCatalog(personalPrograms(docker, web))
         assertEquals(listOf("docker:editor", "webapp:sheet"), catalog.available.map { it.key })
         assertEquals(AppAvailability.NotInstalled, catalog.entries.last().unavailable)
+        val stopped = personalPrograms(OwnDockerApps(listOf(OwnDockerApp("editor", webui = "present", running = false))), OwnWebApps())
+        assertEquals(AppAvailability.Stopped, stopped.single().unavailable)
     }
 }

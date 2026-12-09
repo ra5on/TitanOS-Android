@@ -156,6 +156,8 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
         copyWord = stringResource(R.string.office_copy_word),
     )
     val errorText = stringResource(R.string.office_error)
+    val graphicsText = stringResource(R.string.office_graphics_unavailable)
+    val readOnlyText = stringResource(R.string.office_readonly_error)
     fun answer(id: Int, value: String?) {
         val js = "window.titanAnswer($id, ${if (value == null) "null" else JsonPrimitive(value)})"
         web?.evaluateJavascript(js, null)
@@ -216,7 +218,13 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                         put = { target, b64 -> officePut(h, target, b64, accessRule) },
                         onAsk = { a -> main.post { askName = a.name; ask = a } },
                         onDirty = { d -> main.post { dirty = d } },
-                        onError = { kind, code -> main.post { notice = String.format(errorText, kind, code) } },
+                        onError = { kind, code -> main.post {
+                            notice = when {
+                                kind == "graphics" -> graphicsText
+                                code == "read_only_share" -> readOnlyText
+                                else -> String.format(errorText, kind, code)
+                            }
+                        } },
                         onSaved = { path -> main.post { notice = texts.saved; current = path.substringAfterLast('/'); dirty = false; scope.launch { model.reload() } } },
                         onPick = { accept, _ -> main.post { pick.launch(acceptTypes(accept)) } },
                         onKeep = { n, b64 ->

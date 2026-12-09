@@ -137,4 +137,6 @@
     <string name="app_leave_edit">Leave the editor?</string>
     <string name="app_leave_unsaved">Changes have not yet been saved to the NAS.</string>
     <string name="app_leave_confirm">Leave editor</string>
+    <string name="apps_disabled_group">Disabled programs</string>
+    <string name="apps_disabled_service">Disabled on this NAS or for this account</string>
 </resources>

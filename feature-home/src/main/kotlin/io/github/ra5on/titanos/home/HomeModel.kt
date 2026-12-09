@@ -69,6 +69,7 @@ data class HomeState(
     val version: String = "",
     val programs: List<Program> = emptyList(),
     val catalog: PersonalCatalog = PersonalCatalog(),
+    val disabled: List<Program> = emptyList(),
     /** Für die Widgets „Container“ und „VMs“ (nur geladen, wenn eines davon auf dem Startbildschirm steht); null: noch nicht. */
     val docker: List<WidgetItem>? = null,
     val vms: List<WidgetItem>? = null,
@@ -127,6 +128,12 @@ class HomeModel(
             val docker = async { if ("docker" in kinds) runCatching { lists?.invoke("docker") }.getOrNull() else null }
             val vms = async { if ("vms" in kinds) runCatching { lists?.invoke("vms") }.getOrNull() else null }
             val s = system.await()
+            val switches = services.await()
+            val accountRole = role()
+            val disabled = SYSTEM_APPS.filter { app ->
+                val key = if (app.optIn) app.id else app.service
+                (!app.admin || accountRole in setOf("owner", "admin")) && key != null && switches[key] == false
+            }.phonePrograms()
             state = state.copy(
                 docker = docker.await() ?: state.docker,
                 vms = vms.await() ?: state.vms,
@@ -138,7 +145,8 @@ class HomeModel(
                 notificationsLatest = s.notificationsLatest,
                 volumes = storage.await(),
                 catalog = own.await(),
-                programs = visiblePrograms(role(), services.await()) +
+                disabled = disabled,
+                programs = visiblePrograms(accountRole, switches) +
                     own.await().available.map { Program(it.key, if (it.docker) "docker" else "store", if (it.docker) "blue" else "teal", it) },
                 loading = false,
                 problem = null,
@@ -153,6 +161,7 @@ class HomeModel(
                 changedPin = cert?.seenSpki,
                 programs = state.programs.filter { it.ownedApp == null },
                 catalog = PersonalCatalog(incomplete = true),
+                disabled = emptyList(),
                 problem = when {
                     cert != null -> HomeProblem.Certificate
                     e is SessionLockedException -> HomeProblem.Locked

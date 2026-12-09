@@ -14,7 +14,7 @@ data class OwnedApp(val key: String, val label: String, val icon: String = "", v
 data class OwnDockerApps(val apps: List<OwnDockerApp> = emptyList())
 
 @Serializable
-data class OwnDockerApp(val app: String, val title: String = "", val icon: String = "", val webui: String = "", val url: String = "", val stream: String = "")
+data class OwnDockerApp(val app: String, val title: String = "", val icon: String = "", val webui: String = "", val url: String = "", val stream: String = "", val running: Boolean? = null, val state: String = "")
 
 @Serializable
 data class OwnWebApps(val apps: List<OwnWebApp> = emptyList())
@@ -31,7 +31,7 @@ data class OwnWebApp(
     val successor: String? = null,
 )
 
-enum class AppAvailability { NotInstalled, Preparing, NoViewer, Unavailable }
+enum class AppAvailability { NotInstalled, Preparing, Stopped, NoViewer, Unavailable }
 
 data class PersonalCatalog(
     val entries: List<OwnedApp> = emptyList(),
@@ -45,7 +45,12 @@ data class PersonalCatalog(
 fun personalPrograms(docker: OwnDockerApps, web: OwnWebApps): List<OwnedApp> = buildList {
     for (a in docker.apps) {
         if (!APP_ID.matches(a.app)) continue
-        val reason = if (a.webui.isBlank() && a.url.isBlank() && a.stream.isBlank()) AppAvailability.NoViewer else null
+        val reason = when {
+            a.state in setOf("starting", "updating", "installing") -> AppAvailability.Preparing
+            a.running == false -> AppAvailability.Stopped
+            a.webui.isBlank() && a.url.isBlank() && a.stream.isBlank() -> AppAvailability.NoViewer
+            else -> null
+        }
         add(OwnedApp("docker:${a.app}", a.title.ifBlank { a.app }, a.icon, unavailable = reason))
     }
     for (a in web.apps) {

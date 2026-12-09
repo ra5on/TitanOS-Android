@@ -462,4 +462,6 @@
     <string name="edit_draft_conflict">Die Datei wurde auf dem NAS geändert. Du kannst deinen lokalen Entwurf als separate Datei speichern.</string>
     <string name="edit_leave_draft">Mit lokalem Entwurf schließen</string>
     <string name="edit_drafts">Lokale Textentwürfe</string>
+    <string name="office_graphics_unavailable">T-Word kann auf dieser Grafik keine Dokumentseite anzeigen. Zurück führt zum Ordner. Dort kannst du „Im Browser öffnen“ wählen.</string>
+    <string name="office_readonly_error">Dieser Speicherort ist schreibgeschützt.</string>
 </resources>

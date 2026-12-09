@@ -75,6 +75,7 @@ internal fun AppsTab(
     onVm: (String) -> Unit,
     load: suspend () -> Pair<Boolean, Boolean>,
     bottomBar: @Composable () -> Unit = {},
+    disabled: List<Program> = emptyList(),
     catalog: io.github.ra5on.titanos.model.PersonalCatalog = io.github.ra5on.titanos.model.PersonalCatalog(),
 ) {
     val c = Titan.colors
@@ -156,11 +157,18 @@ internal fun AppsTab(
             }
         }
         val unavailable = catalog.entries.filter { it.unavailable != null && it.label.contains(query, ignoreCase = true) }
+        val disabledLabels = disabled.map { programLabel(it) }.filter { it.contains(query, ignoreCase = true) }
+        if (filter in setOf(AppsFilter.All, AppsFilter.TitanOS) && disabledLabels.isNotEmpty()) {
+            SettingGroup(stringResource(R.string.apps_disabled_group)) {
+                for (title in disabledLabels) SettingRow(title = title, desc = stringResource(R.string.apps_disabled_service))
+            }
+        }
         if (filter == AppsFilter.All && unavailable.isNotEmpty()) {
             SettingGroup(stringResource(R.string.apps_unavailable)) {
                 for (app in unavailable) SettingRow(title = app.label, desc = stringResource(when (app.unavailable) {
                     io.github.ra5on.titanos.model.AppAvailability.NotInstalled -> R.string.apps_not_installed
                     io.github.ra5on.titanos.model.AppAvailability.Preparing -> R.string.apps_preparing
+                    io.github.ra5on.titanos.model.AppAvailability.Stopped -> R.string.apps_stopped
                     io.github.ra5on.titanos.model.AppAvailability.NoViewer -> R.string.apps_no_viewer
                     else -> R.string.own_app_unreachable
                 }))

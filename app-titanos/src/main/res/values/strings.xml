@@ -138,4 +138,6 @@
     <string name="app_leave_edit">Editor verlassen?</string>
     <string name="app_leave_unsaved">Änderungen wurden noch nicht auf dem NAS gespeichert.</string>
     <string name="app_leave_confirm">Editor verlassen</string>
+    <string name="apps_disabled_group">Deaktivierte Programme</string>
+    <string name="apps_disabled_service">Für dieses Konto oder auf diesem NAS deaktiviert</string>
 </resources>

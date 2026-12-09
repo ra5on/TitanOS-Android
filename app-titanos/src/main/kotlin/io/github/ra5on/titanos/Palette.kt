@@ -142,12 +142,9 @@ internal val PALETTE_PAGES = listOf(
  * Programme der Startseite, die das Web nicht als Seite der Palette führt
  * (Mail, Kalender, Kontakte, Kyce, Terminal …): ihre Adresse im Web.
  */
-internal fun programHref(id: String): String = when (id) {
-    "backup" -> "/settings/backups"
-    "security" -> "/settings/firewall"
-    // Das Web leitet /logs dorthin um; so steht „Protokolle“ nur einmal da.
-    "logs" -> "/tools/logs"
-    else -> "/$id"
+internal fun programHref(id: String): String {
+    val catalogId = if (id == "plugins") "appcenter" else id
+    return io.github.ra5on.titanos.model.SYSTEM_APPS.firstOrNull { it.id == catalogId }?.href ?: "/$id"
 }
 
 /** Seiten nur der App (Menü der Startseite): Fotos, VPN, NAS und Konten, Abgleich, Arbeitsplatz, Über die App. */
