@@ -67,6 +67,20 @@ class TransferAccessLostTest {
         FilesRuntime.apiFor = { FilesRuntime.api() }
     }
 
+    @Test fun legacyAndDifferentScopeNeverStartNetworkWork() = runBlocking {
+        val store = TransferStore(null)
+        FilesRuntime.store = store
+        for (binding in listOf(null, "another-account-and-node")) {
+            val t = store.add(Transfer(0, "test.txt", Direction.Upload, "Docs", "share/Docs", "",
+                total = 5, scope = binding, source = "content://test.denied/a.pdf"))
+            val worker = TestListenableWorkerBuilder<TransferWorker>(app)
+                .setInputData(workDataOf(TransferWorker.KEY_ID to t.id)).build()
+            assertTrue(worker.doWork() is ListenableWorker.Result.Failure)
+            assertTrue(store.get(t.id)!!.retryable)
+        }
+        assertEquals(0, server.requestCount)
+    }
+
     @Test
     fun missingReceiptAfterFinishDoesNotStartAnotherUpload() = runBlocking {
         server.dispatcher = object : Dispatcher() {
@@ -76,7 +90,7 @@ class TransferAccessLostTest {
         val store = TransferStore(null)
         FilesRuntime.store = store
         val t = store.add(Transfer(0, "report.pdf", Direction.Upload, "Docs", "share/Docs", "",
-            total = 5, source = "content://test.denied/report.pdf", uploadId = "completed", finishing = true))
+            scope = requireNotNull(FilesRuntime.apiFor("")).transferScope, total = 5, source = "content://test.denied/report.pdf", uploadId = "completed", finishing = true))
         val worker = TestListenableWorkerBuilder<TransferWorker>(app).setInputData(workDataOf(TransferWorker.KEY_ID to t.id)).build()
         assertTrue(worker.doWork() is ListenableWorker.Result.Failure)
         assertEquals(app.getString(R.string.tr_finish_unknown), store.get(t.id)?.reason)
@@ -88,7 +102,7 @@ class TransferAccessLostTest {
     fun lostReadAccessFailsTheJobInsteadOfRunningForever() = runBlocking {
         val store = TransferStore(null)
         FilesRuntime.store = store
-        val t = store.add(Transfer(0, "a.pdf", Direction.Upload, "Docs", "share/Docs", "", total = 5, source = "content://test.denied/a.pdf"))
+        val t = store.add(Transfer(0, "a.pdf", Direction.Upload, "Docs", "share/Docs", "", scope = requireNotNull(FilesRuntime.apiFor("")).transferScope, total = 5, source = "content://test.denied/a.pdf"))
         val worker = TestListenableWorkerBuilder<TransferWorker>(app).setInputData(workDataOf(TransferWorker.KEY_ID to t.id)).build()
         val result = worker.doWork()
         assertTrue(result is ListenableWorker.Result.Failure)

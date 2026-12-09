@@ -69,12 +69,12 @@ data class EditorState(
  * bleibt), die vorige Fassung (`.prev`) ansehen und zurückholen.
  */
 @Composable
-fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () -> Unit) {
+fun EditorScreen(api: FilesApi, location: Location, name: String, draftId: String? = null, onClose: () -> Unit) {
     val path = location.full(name)
     val context = androidx.compose.ui.platform.LocalContext.current
     val drafts = remember(api) { TextDrafts(context, api.mediaScope) }
-    var journal by remember(api, location.root.id, path) { mutableStateOf(drafts.get(location.root.id, path)) }
-    var s by remember(api, location.root.id, path) { mutableStateOf(EditorState()) }
+    var journal by remember(api, location.root.id, path, draftId) { mutableStateOf(drafts.get(location.root.id, path, draftId)) }
+    var s by remember(api, location.root.id, path, draftId) { mutableStateOf(EditorState()) }
     var askClose by remember { mutableStateOf(false) }
     var showPrevious by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -93,12 +93,11 @@ fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () ->
             journal?.let(drafts::remove)
             journal = null
         } else {
-            drafts.put(d)
-            journal = d
+            journal = drafts.put(d, journal)
         }
         s = s.copy(draft = text, saved = false)
     }
-    LaunchedEffect(api, location.root.id, path) {
+    LaunchedEffect(api, location.root.id, path, draftId) {
         val d = journal
         if (d != null) {
             s = EditorState(loading = false, original = d.original, draft = d.text, version = d.version)

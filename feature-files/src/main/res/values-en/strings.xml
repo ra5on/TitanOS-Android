@@ -82,7 +82,7 @@
     <string name="off_wifi_only_text">Off: also sync over mobile data</string>
     <string name="off_sync_now">Sync now</string>
     <string name="off_used">Used on the phone: %1$s of at most %2$s</string>
-    <string name="off_read_only">Other apps open offline copies read-only. Changes on the phone do not go back to the NAS in this version.</string>
+    <string name="off_read_only">Save a local text draft in TitanOS to sync it with the NAS. Other apps can open pinned offline copies for reading.</string>
     <string name="off_remove">Stop keeping “%1$s” offline</string>
     <string name="off_folder_empty">No files kept yet. The sync fetches them as soon as the NAS is reachable.</string>
     <string name="off_folder_toggle">Folder available offline</string>
@@ -132,4 +132,6 @@
     <string name="video_volume">Volume</string>
     <string name="video_unsupported">Your phone cannot play this video (format or codec not supported). Use “Share” to open it in another app.</string>
     <string name="video_failed">The video could not be played (%1$s).</string>
+    <string name="off_draft_count">Local text drafts (%1$d)</string>
+    <string name="edit_draft_copy">%1$s · draft %2$s</string>
 </resources>

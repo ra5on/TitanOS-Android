@@ -30,11 +30,31 @@ internal class TextDrafts(context: Context, scope: String) {
     private val prefs = context.getSharedPreferences("text-drafts-" + hash(scope), Context.MODE_PRIVATE)
 
     fun list(): List<TextDraft> = prefs.all.values.filterIsInstance<String>().map { Json.decodeFromString<TextDraft>(it) }
-    fun get(root: String, path: String): TextDraft? = prefs.getString(key(root, path), null)?.let { Json.decodeFromString(it) }
-    fun put(d: TextDraft) = prefs.edit().putString(key(d.root.id, d.path), Json.encodeToString(d)).apply()
-    fun remove(d: TextDraft) {
-        if (get(d.root.id, d.path) == d) prefs.edit().remove(key(d.root.id, d.path)).apply()
+    fun get(root: String, path: String, id: String? = null): TextDraft? {
+        val primary = read(key(root, path))
+        if (primary != null && (id == null || primary.copyId == id)) return primary
+        if (id != null) return read(id)?.takeIf { it.root.id == root && it.path == path }
+        return list().firstOrNull { it.root.id == root && it.path == path }
     }
+
+    /** Two separate windows may edit the same file before either one writes to the NAS. */
+    fun put(d: TextDraft, previous: TextDraft?): TextDraft = synchronized(prefs) {
+        val primaryKey = key(d.root.id, d.path)
+        val primary = read(primaryKey)
+        val existing = if (primary?.copyId == d.copyId) primary else read(d.copyId)
+        val next = if (existing != null && existing != previous) d.copy(copyId = UUID.randomUUID().toString()) else d
+        val slot = if (primary?.copyId == next.copyId || (primary == null && existing == null)) primaryKey else next.copyId
+        prefs.edit().putString(slot, Json.encodeToString(next)).apply()
+        next
+    }
+
+    fun remove(d: TextDraft) = synchronized(prefs) {
+        val primaryKey = key(d.root.id, d.path)
+        val slot = if (read(primaryKey) == d) primaryKey else d.copyId
+        if (read(slot) == d) prefs.edit().remove(slot).apply()
+    }
+
+    private fun read(key: String): TextDraft? = prefs.getString(key, null)?.let { Json.decodeFromString(it) }
 
     private fun key(root: String, path: String) = hash("${root.length}:$root$path")
     private fun hash(value: String) = MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }

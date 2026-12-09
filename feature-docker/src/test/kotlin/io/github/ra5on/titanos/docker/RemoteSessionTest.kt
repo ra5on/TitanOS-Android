@@ -6,6 +6,9 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import java.net.InetAddress
+import java.net.Socket
+import javax.net.SocketFactory
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -24,14 +27,25 @@ class RemoteSessionTest {
             }).build()
             nas.enqueue(response)
             nas.enqueue(response)
-            val client = ComputeAccess(listOf(Endpoint(nas.url("/"), OkHttpClient())), null)
+            val sockets = LinkedBlockingQueue<Socket>()
+            val factory = object : SocketFactory() {
+                override fun createSocket() = Socket().also { sockets.add(it) }
+                override fun createSocket(host: String, port: Int) = Socket(host, port)
+                override fun createSocket(host: InetAddress, port: Int) = Socket(host, port)
+                override fun createSocket(host: String, port: Int, local: InetAddress, localPort: Int) =
+                    Socket(host, port, local, localPort)
+                override fun createSocket(host: InetAddress, port: Int, local: InetAddress, localPort: Int) =
+                    Socket(host, port, local, localPort)
+            }
+            val transport = OkHttpClient.Builder().socketFactory(factory).build()
+            val client = ComputeAccess(listOf(Endpoint(nas.url("/"), transport)), null)
             val session = RemoteSession(client, "editor")
             try {
                 session.open()
                 val first = requireNotNull(streams.poll(5, TimeUnit.SECONDS))
                 first.send("""{"t":"clipboard","text":"Test"}""")
                 await { session.clipboard == "Test" }
-                first.cancel()
+                requireNotNull(sockets.poll(5, TimeUnit.SECONDS)).close()
                 await { session.phase == "ended" && session.clipboard.isEmpty() }
                 assertEquals("lost", session.bye)
                 session.open()

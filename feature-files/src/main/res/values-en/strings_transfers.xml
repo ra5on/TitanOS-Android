@@ -65,4 +65,7 @@
     <string name="tr_just_now">just now</string>
     <string name="tr_scope_changed">The account or cluster node has changed. Select the original target and retry.</string>
     <string name="tr_finish_unknown">The NAS did not confirm completion. Check the destination before uploading this file again.</string>
+    <string name="tr_legacy_hint">Confirm the destination of this older transfer.</string>
+    <string name="tr_legacy_title">Confirm transfer destination</string>
+    <string name="tr_legacy_target">Account, NAS and applicable cluster node: %1$s. Check the original destination before resuming the transfer.</string>
 </resources>

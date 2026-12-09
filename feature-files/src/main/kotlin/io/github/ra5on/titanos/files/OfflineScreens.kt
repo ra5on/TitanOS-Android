@@ -40,9 +40,10 @@ import java.time.Instant
 
 /** Zusammenfassung für die Zeile „Offline verfügbar“ (Entwurf 20). */
 @Composable
-fun offlineSummary(store: OfflineStore): String {
+fun offlineSummary(store: OfflineStore, draftCount: Int = 0): String {
     val dirs = store.pins.count { it.dir }
     val files = store.pins.sumOf { it.files }
+    if (draftCount > 0) return stringResource(R.string.off_draft_count, draftCount)
     return if (store.pins.isEmpty()) stringResource(R.string.off_none_short)
     else stringResource(R.string.off_summary, dirs, files, Format.bytes(store.usedBytes))
 }

@@ -65,4 +65,7 @@
     <string name="tr_just_now">gerade eben</string>
     <string name="tr_scope_changed">Das Konto oder der Cluster-Knoten hat gewechselt. Wähle das ursprüngliche Ziel und versuche es erneut.</string>
     <string name="tr_finish_unknown">Die Bestätigung des NAS fehlt. Prüfe den Zielordner, bevor du diese Datei erneut hochlädst.</string>
+    <string name="tr_legacy_hint">Das Ziel dieses älteren Auftrags muss bestätigt werden.</string>
+    <string name="tr_legacy_title">Ziel des Auftrags bestätigen</string>
+    <string name="tr_legacy_target">Konto, NAS und gegebenenfalls Cluster-Knoten: %1$s. Vergleiche das ursprüngliche Ziel, bevor du den Auftrag fortsetzt.</string>
 </resources>

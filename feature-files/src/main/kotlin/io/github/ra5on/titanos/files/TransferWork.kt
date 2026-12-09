@@ -92,9 +92,31 @@ object TransferQueue {
         return t.id
     }
 
+    internal data class LegacyTarget(val id: Long, val scope: String, val label: String)
+
+    internal fun legacyTarget(t: Transfer): LegacyTarget? {
+        val legacy = io.github.ra5on.titanos.net.NasRegistry.LEGACY_ID
+        if (t.scope != null || t.nas.ifEmpty { legacy } != FilesRuntime.activeNas().ifEmpty { legacy }) return null
+        val pairing = FilesRuntime.access()?.pairing ?: return null
+        val api = (if (t.paired) FilesRuntime.pairedApiFor(t.nas) else FilesRuntime.apiFor(t.nas)) ?: return null
+        val target = if (t.paired) pairing.withoutNode() else pairing
+        val label = listOf(target.user, target.hostname.ifBlank { target.addresses.firstOrNull()?.server.orEmpty() },
+            target.nodeName.ifBlank { target.node }).filter(String::isNotBlank).joinToString(" · ")
+        return LegacyTarget(t.id, api.transferScope, label)
+    }
+
+    internal fun confirmLegacy(context: Context, target: LegacyTarget) {
+        val store = FilesRuntime.store ?: return
+        val t = store.get(target.id) ?: return
+        if (legacyTarget(t) != target || !t.retryable) return
+        store.update(t.id) { it.copy(scope = target.scope, finishing = it.finishing || it.uploadId != null) }
+        retry(context, t.id)
+    }
+
     /** Neuer Versuch einer gescheiterten Übertragung (macht beim Stand des NAS weiter). */
     fun retry(context: Context, id: Long) {
         val store = FilesRuntime.store ?: return
+        if (store.get(id)?.scope == null) return
         store.update(id) { it.copy(state = TransferState.Waiting, reason = null, offline = false, finishedAtMs = null) }
         schedule(context, id, userInitiated = true)
     }
@@ -158,7 +180,11 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
             fail(store, id, "not paired", offline = false)
             return Result.failure()
         }
-        if (t.scope != null && t.scope != api.transferScope) {
+        if (t.scope == null) {
+            fail(store, id, applicationContext.getString(R.string.tr_legacy_hint), offline = false)
+            return Result.failure()
+        }
+        if (t.scope != api.transferScope) {
             fail(store, id, applicationContext.getString(R.string.tr_scope_changed), offline = false)
             return Result.failure()
         }

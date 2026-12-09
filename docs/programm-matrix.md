@@ -56,6 +56,17 @@ Die App liest Installation, Version, Status und Dateitypen über `GET /api/v1/we
 
 Die 14 Vorgängerkennungen im Serverkatalog verweisen auf Nachfolger und erhalten keine zweite Kachel. Eine installierte Web-App auf einem entfernten Cluster-Knoten erfordert eine direkte Kopplung mit diesem NAS.
 
+## Geprüfte Dokumentwege
+
+Die folgenden Prüfungen liefen mit einer regulär gekoppelten Android-App und einem isolierten TitanOS 1.94.0 mit synthetischem Konto. Die installierten Office-Pakete stammten aus dem Serverkatalog.
+
+| Programm und Format | Bedienweg und Ergebnis |
+|---|---|
+| T-Exel 1.8.0, XLSX | Über Apps im Testvolume neu angelegt. A1 enthielt 7, A2 die Formel =A1*6. Nach Speichern und Schließen öffnete Dateien die Arbeitsmappe erneut. Das gespeicherte OOXML enthielt Zellwert, Formel und Ergebnis 42. |
+| T-PDF 1.8.0, PDF | Vorhandene einseitige Labor-PDF über Apps und Ordnerauswahl geöffnet. Der Seiteninhalt war lesbar. PDF-Schreiben wurde nicht geprüft. |
+| T-Word 1.8.0, DOCX | Zwei API-36-Emulatoren mit 4096 Pixel maximaler Texturseite meldeten den Startfehler bereits vor der Dokumentanlage. Der getrennte [Office-Kandidat](https://github.com/ra5on/TitanOS-Office/pull/14) wird unabhängig vom Android-Paket gebaut. |
+| Dateien, Text | Ohne Netz bearbeitet, App-Prozess beendet und Entwurf wieder geöffnet. Nach einer parallelen NAS-Änderung behielt „Beide Fassungen behalten“ zwei Dateien. Beide Inhalte wurden direkt im Testvolume geprüft. |
+
 ## Docker-Programme
 
 Die Quelle für den Launcher ist `GET /api/v1/apps/mine`. Der Server liefert nur freigegebene Installationen mit Weboberfläche oder Proxy-Adresse. Die Fernansicht kontaktiert dasselbe NAS und prüft das Konto erneut. Das Android-Gerät gibt keine NAS-Sitzung an Container-Webseiten weiter. Auf dem isolierten Test-NAS war kein Docker-Container installiert. [Serverseitige Freigabe](https://github.com/ra5on/TitanOS/blob/16a6dbfa6049bde29230366d1543c0a7b6b8774f/backend/internal/api/app_access.go)
