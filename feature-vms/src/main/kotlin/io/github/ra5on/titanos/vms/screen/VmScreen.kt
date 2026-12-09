@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.sp
 import io.github.ra5on.titanos.ui.components.IconButton
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,25 +78,19 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import io.github.ra5on.titanos.compute.Choice
 import io.github.ra5on.titanos.compute.ComputeEnv
 import io.github.ra5on.titanos.compute.ConsoleRequest
-import io.github.ra5on.titanos.compute.Field
 import io.github.ra5on.titanos.compute.LocalComputeUi
-import io.github.ra5on.titanos.compute.MenuEntry
 import io.github.ra5on.titanos.compute.t
 import io.github.ra5on.titanos.ui.components.ButtonKind
 import io.github.ra5on.titanos.ui.components.TitanButton
@@ -107,9 +99,7 @@ import io.github.ra5on.titanos.ui.theme.TitanIcons
 import io.github.ra5on.titanos.ui.theme.TitanType
 import io.github.ra5on.titanos.vms.NoticeBox
 import io.github.ra5on.titanos.vms.NoticeLevel
-import io.github.ra5on.titanos.vms.OverlaySheet
 import io.github.ra5on.titanos.vms.R
-import io.github.ra5on.titanos.vms.Tool
 import io.github.ra5on.titanos.vms.Vm
 import io.github.ra5on.titanos.vms.VmApi
 import io.github.ra5on.titanos.vms.s
@@ -118,59 +108,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-
-/** Anzeige wie im Web: einpassen, Auflösung der VM anpassen, 100 % mit Verschieben. */
-enum class ScaleMode(val key: String) { Scale("scale"), Remote("remote"), Full("full") }
-
-/** Finger als Trackpad mit Zeiger oder direkt an der Stelle (vnc-input.ts). */
-enum class PointerMode(val key: String) { Trackpad("trackpad"), Direct("direct") }
-
-/** Einstellungen des Bildschirms, auf diesem Gerät gespeichert (wie localStorage im Web). */
-class ScreenPrefs(context: Context) {
-    private val prefs = context.getSharedPreferences("vms_screen", Context.MODE_PRIVATE)
-    var mode: ScaleMode
-        get() = ScaleMode.entries.firstOrNull { it.key == prefs.getString("mode", null) } ?: ScaleMode.Scale
-        set(v) = prefs.edit().putString("mode", v.key).apply()
-    var pointer: PointerMode
-        get() = if (prefs.getString("pointer", null) == "direct") PointerMode.Direct else PointerMode.Trackpad
-        set(v) = prefs.edit().putString("pointer", v.key).apply()
-    var factor: Float
-        get() = prefs.getFloat("factor", 1f)
-        set(v) = prefs.edit().putFloat("factor", v).apply()
-    var keyBar: Boolean
-        get() = prefs.getBoolean("keybar", true)
-        set(v) = prefs.edit().putBoolean("keybar", v).apply()
-    var naturalScroll: Boolean
-        get() = prefs.getBoolean("natural", true)
-        set(v) = prefs.edit().putBoolean("natural", v).apply()
-    var speed: Float
-        get() = prefs.getFloat("speed", 1f)
-        set(v) = prefs.edit().putFloat("speed", v).apply()
-}
-
-/** Gehaltene Umschalter der Tastenleiste für die nächste Taste. */
-data class Mods(val ctrl: Boolean = false, val alt: Boolean = false, val win: Boolean = false) {
-    val any: Boolean get() = ctrl || alt || win
-}
-
-/** Tastenkombinationen, die Handy oder NAS sonst für sich behielten (KEYS in vm-page.ts). */
-private val COMBOS: List<Pair<String, List<Int>>> = listOf(
-    "Ctrl+Alt+Delete" to listOf(Keysyms.CONTROL, Keysyms.ALT, Keysyms.DELETE),
-    "Ctrl+Alt+⌫" to listOf(Keysyms.CONTROL, Keysyms.ALT, Keysyms.BACKSPACE),
-) + listOf(1, 2, 3, 7).map { n -> "Ctrl+Alt+F$n" to listOf(Keysyms.CONTROL, Keysyms.ALT, Keysyms.f(n)) } + listOf(
-    "Alt+Tab" to listOf(Keysyms.ALT, Keysyms.TAB),
-    "Alt+F4" to listOf(Keysyms.ALT, Keysyms.f(4)),
-    "Win" to listOf(Keysyms.SUPER),
-    "Print" to listOf(Keysyms.PRINT),
-)
-
-/** Trackpad: schnelle Bewegung bewegt den Zeiger weiter (accelerate im Web). */
-fun accelerate(delta: Float, dtMs: Long): Float {
-    val speed = abs(delta) / max(dtMs, 1L)
-    val factor = if (speed < 0.2f) 1f else if (speed < 0.8f) 1.6f else 2.4f
-    return delta * factor
-}
 
 /**
  * Der Bildschirm einer laufenden VM, nativ: eigener RFB-Client, Finger als
@@ -313,24 +250,10 @@ fun VmScreen(env: ComputeEnv, api: VmApi, vm: Vm, full: Boolean, onFull: () -> U
         anchor = if (zoom > 1f && scaleNow() > 0f)
             (next + Offset(box.width / 2f, box.height / 2f)) / scaleNow() else null
     }
-    fun origin(): Offset {
-        val sc = scaleNow()
-        val cw = fw * sc
-        val ch = fh * sc
-        val ox = if (cw <= box.width) (box.width - cw) / 2 else -pan.x.coerceIn(0f, cw - box.width)
-        val oy = if (ch <= box.height) (box.height - ch) / 2 else -pan.y.coerceIn(0f, ch - box.height)
-        return Offset(ox, oy)
-    }
-    fun toFb(p: Offset): Pair<Int, Int> {
-        val o = origin()
-        val sc = scaleNow()
-        return ((p.x - o.x) / sc).toInt().coerceIn(0, max(0, fw - 1)) to ((p.y - o.y) / sc).toInt().coerceIn(0, max(0, fh - 1))
-    }
-    fun fbToBox(x: Float, y: Float): Offset {
-        val o = origin()
-        val sc = scaleNow()
-        return Offset(o.x + x * sc, o.y + y * sc)
-    }
+    fun geometry() = FramebufferGeometry(fw, fh, box, pan, scaleNow())
+    fun origin() = geometry().origin()
+    fun toFb(point: Offset) = geometry().toFb(point)
+    fun fbToBox(x: Float, y: Float) = geometry().fbToBox(x, y)
     /** Hält den Zeiger im sichtbaren Ausschnitt, wenn das Bild größer als die Fläche ist. */
     fun follow(fx: Float, fy: Float) {
         val sc = scaleNow()
@@ -807,255 +730,6 @@ private fun endedText(phase: ScreenPhase.Ended): String = when {
     phase.reason.contains("switched off") -> s(R.string.vms_screen_disabled)
     phase.reason.contains("login") -> s(R.string.vms_screen_login_ended)
     else -> s(R.string.vms_screen_ended_text)
-}
-
-/** Werkzeuge über dem Bild (ScreenToolbar.svelte). */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Toolbar(
-    vm: Vm,
-    shownMode: ScaleMode,
-    resizable: Boolean,
-    connected: Boolean,
-    onMode: (ScaleMode) -> Unit,
-    onCombo: (List<Int>) -> Unit,
-    onPaste: () -> Unit,
-    onType: () -> Unit,
-    guestClipboard: String,
-    onCopyGuest: () -> Unit,
-    onScreenshot: () -> Unit,
-    onSerial: () -> Unit,
-    onFull: () -> Unit,
-    onSettings: () -> Unit,
-    onReconnect: () -> Unit,
-) {
-    val ui = LocalComputeUi.current
-    val names = mapOf("Ctrl" to t("shortcuts.ctrl"), "Alt" to t("shortcuts.alt"), "Delete" to s(R.string.vms_key_delete), "Print" to s(R.string.vms_key_print), "Win" to s(R.string.vms_key_win))
-    val comboLabel = { label: String -> label.split('+').joinToString("+") { names[it] ?: it } }
-    val clipText = t("vms.clipboard")
-    val typeText = s(R.string.vms_type_text)
-    val copyGuest = s(R.string.vms_guest_clipboard)
-    val modeTexts = ScaleMode.entries.associateWith { t("vms.mode.${it.key}") }
-    val modeHints = ScaleMode.entries.associateWith { if (it == ScaleMode.Remote && !resizable) t("vms.mode.remote.unsupported") else t("vms.mode.${it.key}.hint") }
-    val sendTitle = t("vms.send")
-    val displayTitle = t("vms.display")
-    Lane(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Tool(t("vms.send"), TitanIcons.key, {
-            ui.menu(sendTitle, COMBOS.map { (label, keys) -> MenuEntry(comboLabel(label)) { onCombo(keys) } } +
-                listOfNotNull(
-                    MenuEntry("$clipText …", TitanIcons.edit, onClick = onPaste),
-                    MenuEntry(typeText, TitanIcons.edit, onClick = onType),
-                    MenuEntry(copyGuest, TitanIcons.file, onClick = onCopyGuest).takeIf { guestClipboard.isNotEmpty() },
-                ))
-        }, enabled = connected)
-        Tool("${t("vms.display")}: ${modeTexts[shownMode]}", TitanIcons.monitor, {
-            ui.menu(displayTitle, ScaleMode.entries.map { m ->
-                MenuEntry((if (m == shownMode) "✓ " else "") + modeTexts[m] + " – " + modeHints[m], enabled = m != ScaleMode.Remote || resizable) { onMode(m) }
-            })
-        })
-        Tool(t("vms.screenshot"), TitanIcons.photo, onScreenshot, enabled = connected)
-        Tool(t("vms.serial"), TitanIcons.key, onSerial)
-        Tool(t("vms.fullscreen"), TitanIcons.grid, onFull, enabled = connected)
-        Tool(s(R.string.vms_reconnect), TitanIcons.restart, onReconnect)
-        Tool(s(R.string.vms_screen_settings), TitanIcons.gear, onSettings)
-    }
-}
-
-/**
- * Eine Reihe von Knöpfen: am Handy eine Zeile zum seitlichen Wischen (das
- * Bild behält die Höhe), breiter umbrechend.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Lane(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    if (androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600 ||
-        io.github.ra5on.titanos.ui.currentWidth() == io.github.ra5on.titanos.ui.Width.Phone) {
-        Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { content() }
-    } else {
-        FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
-    }
-}
-
-/** Tastenleiste unter dem Bild (VncKeyBar.svelte), dazu Win halten und Zoom zurück. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun KeyBar(
-    keyboardOpen: Boolean,
-    onKeyboard: () -> Unit,
-    mods: Mods,
-    onMods: (Mods) -> Unit,
-    fkeys: Boolean,
-    onFkeys: () -> Unit,
-    onKey: (Int) -> Unit,
-    onCad: () -> Unit,
-    full: Boolean,
-    onFull: () -> Unit,
-    pointer: PointerMode,
-    onPointer: (PointerMode) -> Unit,
-    zoomed: Boolean,
-    onZoomReset: () -> Unit,
-    onMore: () -> Unit = {},
-    compact: Boolean,
-) {
-    val held = t("vms.touch.held")
-    Column(
-        Modifier.fillMaxWidth().then(if (compact) Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()) else Modifier)
-            .padding(top = 6.dp).semantics { contentDescription = "" },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Lane {
-            KeyButton(t("vms.touch.keyboard"), onKeyboard, on = keyboardOpen, icon = TitanIcons.edit)
-            if (full) {
-                KeyButton(t("vms.touch." + pointer.key), {
-                    onPointer(if (pointer == PointerMode.Trackpad) PointerMode.Direct else PointerMode.Trackpad)
-                }, on = true)
-                KeyButton("⋯", onMore, description = t("common.more"))
-                if (zoomed) KeyButton(s(R.string.vms_zoom_reset), onZoomReset)
-                KeyButton("←", { onKey(Keysyms.LEFT) }, description = t("vms.touch.left"))
-                KeyButton("↑", { onKey(Keysyms.UP) }, description = t("vms.touch.up"))
-                KeyButton("↓", { onKey(Keysyms.DOWN) }, description = t("vms.touch.down"))
-                KeyButton("→", { onKey(Keysyms.RIGHT) }, description = t("vms.touch.right"))
-                KeyButton(t("vms.ctrlAltDel"), onCad)
-            }
-            KeyButton(t("vms.touch.esc"), { onKey(Keysyms.ESCAPE) })
-            KeyButton(t("vms.touch.tab"), { onKey(Keysyms.TAB) })
-            KeyButton(t("shortcuts.ctrl"), { onMods(mods.copy(ctrl = !mods.ctrl)) }, on = mods.ctrl, extra = if (mods.ctrl) held else null)
-            KeyButton(t("shortcuts.alt"), { onMods(mods.copy(alt = !mods.alt)) }, on = mods.alt, extra = if (mods.alt) held else null)
-            KeyButton(s(R.string.vms_key_win), { onMods(mods.copy(win = !mods.win)) }, on = mods.win, extra = if (mods.win) held else null)
-            KeyButton(t("vms.touch.fkeys"), onFkeys, on = fkeys)
-            if (full) NavigationKeys(onKey)
-        }
-        if (fkeys) {
-            Lane {
-                for (n in 1..12) KeyButton("F$n", { onKey(Keysyms.f(n)) })
-            }
-        }
-        if (full) return@Column
-        Lane {
-            KeyButton("←", { onKey(Keysyms.LEFT) }, description = t("vms.touch.left"))
-            KeyButton("↑", { onKey(Keysyms.UP) }, description = t("vms.touch.up"))
-            KeyButton("↓", { onKey(Keysyms.DOWN) }, description = t("vms.touch.down"))
-            KeyButton("→", { onKey(Keysyms.RIGHT) }, description = t("vms.touch.right"))
-            NavigationKeys(onKey)
-            KeyButton(t("vms.ctrlAltDel"), onCad)
-            KeyButton(t(if (full) "vms.touch.fullClose" else "vms.touch.full"), onFull, on = full, icon = TitanIcons.grid)
-            if (zoomed) KeyButton(s(R.string.vms_zoom_reset), onZoomReset, icon = TitanIcons.search)
-        }
-        val phone = io.github.ra5on.titanos.ui.currentWidth() == io.github.ra5on.titanos.ui.Width.Phone
-        if (phone) {
-            // Am Handy braucht das Bild die Höhe: die Art der Bedienung als zwei Knöpfe in der Leiste, die Erklärung in den Einstellungen.
-            Lane {
-                for (m in PointerMode.entries) KeyButton(t("vms.touch.${m.key}"), { onPointer(m) }, on = pointer == m, radio = true)
-            }
-            return@Column
-        }
-        Text(t("vms.touch.mode"), style = TitanType.small, color = Titan.colors.muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (m in PointerMode.entries) {
-                Box(Modifier.weight(1f)) {
-                    KeyButton(t("vms.touch.${m.key}"), { onPointer(m) }, on = pointer == m, fill = true, radio = true)
-                }
-            }
-        }
-        Text(
-            t(if (pointer == PointerMode.Trackpad) "vms.touch.trackpadHint" else "vms.touch.directHint") + " " + s(R.string.vms_touch_zoom_hint),
-            style = TitanType.small,
-            color = Titan.colors.muted,
-        )
-    }
-}
-
-@Composable
-private fun NavigationKeys(onKey: (Int) -> Unit) {
-    KeyButton(s(R.string.vms_key_home), { onKey(Keysyms.HOME) })
-    KeyButton(s(R.string.vms_key_end), { onKey(Keysyms.END) })
-    KeyButton(s(R.string.vms_key_pgup), { onKey(Keysyms.PAGE_UP) })
-    KeyButton(s(R.string.vms_key_pgdn), { onKey(Keysyms.PAGE_DOWN) })
-    KeyButton(s(R.string.vms_key_delete), { onKey(Keysyms.DELETE) })
-}
-
-@Composable
-private fun KeyButton(
-    text: String,
-    onClick: () -> Unit,
-    on: Boolean = false,
-    extra: String? = null,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    description: String? = null,
-    fill: Boolean = false,
-    radio: Boolean = false,
-) {
-    val c = Titan.colors
-    val shape = RoundedCornerShape(10.dp)
-    val onText = s(R.string.vms_on_state)
-    Row(
-        Modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier).heightIn(min = 46.dp).widthIn(min = 48.dp).clip(shape)
-            .background(if (on) c.accent.copy(alpha = .22f) else c.chip).border(1.dp, if (on) c.accent else c.border, shape)
-            .clickable(role = if (radio) Role.RadioButton else Role.Button, onClick = onClick)
-            .semantics {
-                if (description != null) contentDescription = description
-                if (radio) selected = on else if (on) stateDescription = onText
-            }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-    ) {
-        if (icon != null) Icon(icon, null, tint = c.text, modifier = Modifier.size(18.dp))
-        Text(text, style = TitanType.body.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color = c.text, textAlign = TextAlign.Center)
-        if (extra != null) Text(extra, style = TitanType.small, color = c.muted)
-    }
-}
-
-/** Text in die VM: als Zwischenablage oder Zeichen für Zeichen getippt. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TextSheet(title: String, hint: String, submit: String, onClose: () -> Unit, onSend: (String) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    OverlaySheet(onClose) {
-        Text(title, style = TitanType.rowTitle, color = Titan.colors.text)
-        Text(hint, style = TitanType.body, color = Titan.colors.muted, modifier = Modifier.padding(vertical = 6.dp))
-        Field(title, text, { text = it })
-        FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TitanButton(t("common.cancel"), onClose)
-            TitanButton(submit, { onSend(text) }, kind = ButtonKind.Primary, enabled = text.isNotEmpty())
-        }
-    }
-}
-
-/** Weitere Einstellungen des Bildschirms (auf diesem Gerät). */
-@Composable
-private fun ScreenSettings(
-    factor: Float,
-    onFactor: (Float) -> Unit,
-    keyBar: Boolean,
-    onKeyBar: (Boolean) -> Unit,
-    natural: Boolean,
-    onNatural: (Boolean) -> Unit,
-    speed: Float,
-    onSpeed: (Float) -> Unit,
-) {
-    var f by remember { mutableFloatStateOf(factor) }
-    var k by remember { mutableStateOf(keyBar) }
-    var n by remember { mutableStateOf(natural) }
-    var sp by remember { mutableFloatStateOf(speed) }
-    Text(s(R.string.vms_screen_settings), style = TitanType.rowTitle, color = Titan.colors.text)
-    Choice(
-        s(R.string.vms_resolution_factor),
-        listOf(0.75f, 1f, 1.25f, 1.5f, 2f, 2.5f, 3f).map { it.toString() to "${it}×" },
-        f.toString(),
-        { f = it.toFloat(); onFactor(f) },
-        hint = s(R.string.vms_resolution_factor_hint),
-    )
-    Choice(
-        s(R.string.vms_pointer_speed),
-        listOf(0.5f, 0.75f, 1f, 1.5f, 2f, 3f).map { it.toString() to "${it}×" },
-        sp.toString(),
-        { sp = it.toFloat(); onSpeed(sp) },
-    )
-    io.github.ra5on.titanos.compute.SwitchRow(s(R.string.vms_keybar), k, { k = it; onKeyBar(it) })
-    io.github.ra5on.titanos.compute.SwitchRow(s(R.string.vms_natural_scroll), n, { n = it; onNatural(it) }, sub = s(R.string.vms_natural_scroll_hint))
-    Text(t("vms.touch.trackpadHint"), style = TitanType.small, color = Titan.colors.muted, modifier = Modifier.padding(top = 8.dp))
-    Text(t("vms.touch.directHint") + " " + s(R.string.vms_touch_zoom_hint), style = TitanType.small, color = Titan.colors.muted, modifier = Modifier.padding(top = 6.dp))
 }
 
 private fun Context.findActivity(): Activity? {

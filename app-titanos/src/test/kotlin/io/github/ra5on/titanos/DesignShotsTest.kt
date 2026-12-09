@@ -113,8 +113,8 @@ class DesignShotsTest {
                 programs = io.github.ra5on.titanos.home.homePrograms(home.programs),
                 docker = listOf(AppsEntry("docker:immich", "Immich", true), AppsEntry("docker:jellyfin", "Jellyfin", true), AppsEntry("docker:paperless", "Paperless", false)),
                 vms = listOf(AppsEntry("win11", "Windows 11 Büro", false), AppsEntry("debian", "Debian", true)),
-                canCompute = true,
-                onProgram = {}, onDocker = {}, onVm = {}, load = {},
+                canDocker = true, canVms = true,
+                onProgram = {}, onDocker = {}, onVm = {}, load = { true to true },
             )
         }
     }

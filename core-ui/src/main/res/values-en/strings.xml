@@ -50,4 +50,6 @@
     <string name="ui_kyce_open">Open with Kyce</string>
     <string name="ui_kyce_settings_app">You set the rules of Kyce in the Kyce app.</string>
     <string name="ui_kyce_settings_web">You set the rules of Kyce in the Kyce app or in the browser under Settings › Kyce.</string>
+    <string name="ui_expanded_state">Expanded</string>
+    <string name="ui_collapsed_state">Collapsed</string>
 </resources>

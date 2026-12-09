@@ -28,7 +28,7 @@ data class SystemApp(val id: String, val glyph: String, val gradient: String, va
 val SYSTEM_APPS = listOf(
     SystemApp("files", "files", "orange", false), SystemApp("shares", "shares", "yellow", true), SystemApp("storage", "storage", "dark", true),
     SystemApp("docker", "docker", "blue", true, "docker"), SystemApp("vms", "vm", "violet", true, "vms"), SystemApp("lxc", "lxc", "teal", true, "lxc"),
-    SystemApp("appcenter", "store", "pink", true), SystemApp("backup", "backup", "green", true), SystemApp("nvr", "nvr", "red", true),
+    SystemApp("appcenter", "store", "pink", true), SystemApp("backup", "backup", "green", true), SystemApp("nvr", "nvr", "red", false),
     SystemApp("mail", "mail", "blue", false, optIn = true), SystemApp("calendar", "calendar", "violet", false, optIn = true),
     SystemApp("contacts", "contacts", "green", false, optIn = true),
     // Kyce (TitanOS 1.92) mit der Kennung des alten KI-Agenten wie apps.ts; nur mit `services.kyce`.
@@ -97,6 +97,14 @@ suspend fun loadPrograms(access: ComputeAccess, role: String, label: (String) ->
             if (!w.b("installed") || w.s("state") != "ready" || !APP_ID.matches(id) ||
                 !VERSION.matches(version) || w.s("url") != path) null
             else Program("webapp:$id", w.s("name").ifEmpty { id }, "", letterGradient(id), "webapp", image = w.s("icon"), path = path)
+        }
+    }
+    if (role in setOf("owner", "admin") && services["vms"] != false) {
+        val machines = runCatching { access.tree("GET", "/vms") }.getOrNull().list("vms")
+        out += machines.mapNotNull { vm ->
+            val name = vm.s("name").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            Program("vm:$name", vm.s("displayName").ifBlank { name }, "vm", "violet", "vm",
+                path = "/vms/screen?vm=" + ComputeAccess.q(name))
         }
     }
     return out

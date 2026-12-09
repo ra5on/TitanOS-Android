@@ -79,15 +79,22 @@ internal fun SettingsProgram(graph: AppGraph, id: String, onClose: () -> Unit, s
     val link = start
     when (id) {
         "settings" -> {
+            var pimSync by rememberSaveable(link) { mutableStateOf(false) }
             val nav = remember(link) { SettingsNav(link?.takeIf { it.startsWith("/settings") }) }
             val links = listOf(
                 AppLink(stringResource(R.string.set_link_photos), null, WebIcons["photo"]) { onClose(); graph.openPhotos = true },
                 AppLink(stringResource(R.string.set_link_files), null, WebIcons["folder"]) { onClose(); graph.openTab = "files" },
                 AppLink(stringResource(R.string.set_link_notify), null, WebIcons["bell"]) { onClose(); graph.openTab = "notifications" },
-                AppLink(stringResource(io.github.ra5on.titanos.pim.R.string.sync_title), stringResource(io.github.ra5on.titanos.pim.R.string.sync_menu_sub), TitanIcons.sync) { graph.programLink = null; graph.openProgram = PIM_SYNC },
+                AppLink(stringResource(io.github.ra5on.titanos.pim.R.string.sync_title), stringResource(io.github.ra5on.titanos.pim.R.string.sync_menu_sub), TitanIcons.sync) { pimSync = true },
                 AppLink(stringResource(io.github.ra5on.titanos.home.R.string.home_menu_about), null, TitanIcons.info) { onClose(); graph.openAbout = true },
             )
-            SettingsApp(env, onClose, appLinks = links, nav = nav)
+            if (pimSync) {
+                val nas = remember(graph.pairing) { graph.connection() }
+                if (nas != null) io.github.ra5on.titanos.pim.sync.SyncScreen(nas) { pimSync = false }
+                else pimSync = false
+            } else {
+                SettingsApp(env, onClose, appLinks = links, nav = nav)
+            }
         }
         "account" -> AccountApp(env, onClose, start = link)
     }

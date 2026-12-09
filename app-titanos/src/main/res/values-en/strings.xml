@@ -127,4 +127,5 @@
     <!-- 1.08: “TitanOS Photos” -->
     <string name="photos_app_title">TitanOS Photos</string>
     <string name="photos_app_label">T-Photos</string>
+    <string name="apps_load_failed">The app list could not be loaded completely.</string>
 </resources>

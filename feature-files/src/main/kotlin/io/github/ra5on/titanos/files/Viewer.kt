@@ -186,14 +186,16 @@ fun ViewerScreen(
             val e = files[page]
             val active = page == pager.currentPage
             val top = if (chrome) 64.dp else 0.dp
-            Box(Modifier.fillMaxSize()) {
-                when (Kinds.of(e.name)) {
-                    FileKind.Image -> ImagePage(api, location, e, active, onZoom = { if (active) zoomed = it }, onTap = { if (!embedded) chrome = !chrome })
-                    FileKind.Video -> if (api != null) MediaPage(api, location, e, active, audio = false, files, pip)
-                    FileKind.Audio -> if (api != null) MediaPage(api, location, e, active, audio = true, files, pip)
-                    FileKind.Pdf -> PdfPage(api, location, e, top, onZoom = { if (active) zoomed = it }, onTap = { if (!embedded) chrome = !chrome }, actions)
-                    FileKind.Text -> TextPage(api, location, e, top, actions)
-                    else -> OtherPage(api, location, e, top, actions)
+            androidx.compose.runtime.key(api, location, e.name, e.modified) {
+                Box(Modifier.fillMaxSize()) {
+                    when (Kinds.of(e.name)) {
+                        FileKind.Image -> ImagePage(api, location, e, active, onZoom = { if (active) zoomed = it }, onTap = { if (!embedded) chrome = !chrome })
+                        FileKind.Video -> if (api != null) MediaPage(api, location, e, active, audio = false, files, pip)
+                        FileKind.Audio -> if (api != null) MediaPage(api, location, e, active, audio = true, files, pip)
+                        FileKind.Pdf -> PdfPage(api, location, e, top, onZoom = { if (active) zoomed = it }, onTap = { if (!embedded) chrome = !chrome }, actions)
+                        FileKind.Text -> TextPage(api, location, e, top, actions)
+                        else -> OtherPage(api, location, e, top, actions)
+                    }
                 }
             }
         }
@@ -306,7 +308,7 @@ private fun ImagePage(api: FilesApi?, location: Location, e: FileEntry, active: 
     val context = LocalContext.current
     val path = location.full(e.name)
     val maxPx = (screenPx() * 2).coerceAtMost(4096)
-    val thumb by produceState(NasImages.cached(location.root.id, path, e.modified, 1280), api, path) {
+    val thumb by produceState(NasImages.cached(api, location.root.id, path, e.modified, 1280), api, path) {
         if (value == null && api != null && Kinds.hasThumb(e.name)) value = NasImages.thumb(api, location.root.id, path, e.modified, 1280, context.applicationContext)
     }
     // Das Original erst für die sichtbare Seite (und ihre Nachbarn, sobald sie sichtbar werden).
@@ -435,7 +437,7 @@ private fun PdfPage(api: FilesApi?, location: Location, e: FileEntry, top: andro
     val doc by produceState<PdfDoc?>(null, api, path) {
         if (api == null) return@produceState
         value = try {
-            val file = NasImages.cacheFile(context, location.root.id, path, e.modified)
+            val file = NasImages.cacheFile(context, api, location.root.id, path, e.modified)
             if (!file.exists()) api.downloadTo(location.root.id, path, file, PDF_LIMIT) { done, total -> if (total > 0) progress = done.toFloat() / total }
             withContext(Dispatchers.IO) { PdfDoc.open(file) }
         } catch (ex: CancellationException) {

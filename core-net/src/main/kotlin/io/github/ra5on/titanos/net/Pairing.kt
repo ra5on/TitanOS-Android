@@ -37,6 +37,14 @@ data class Pairing(
     val node: String = "",
     val nodeName: String = "",
 ) {
+    /** Unveränderliche Herkunft für den Mediencache der jeweiligen Verbindung. */
+    fun mediaScope(profileId: String): String {
+        val direct = addresses.filterNot { it.isVpn }
+        val pins = direct.map { it.spki }.filter { it.isNotEmpty() }.distinct().sorted()
+        val origin = pins.ifEmpty { direct.map { it.server }.distinct().sorted() }
+        return (listOf(profileId, device, user, node) + origin).joinToString("") { "${it.length}:$it" }
+    }
+
     /** Dieselbe Kopplung ohne gewählten Cluster-Knoten: alle Anfragen meinen das gekoppelte NAS. */
     fun withoutNode(): Pairing = if (node.isEmpty() && nodeName.isEmpty()) this else copy(node = "", nodeName = "")
 }

@@ -1,5 +1,7 @@
 package io.github.ra5on.titanos
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import io.github.ra5on.titanos.mail.MailApp
@@ -66,10 +68,16 @@ internal fun rememberKyceOn(graph: AppGraph): Boolean {
 @Composable
 internal fun KyceProgram(graph: AppGraph, onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    if (remember { io.github.ra5on.titanos.ui.Kyce.installed(context) }) {
+    var installed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(io.github.ra5on.titanos.ui.Kyce.installed(context)) }
+    var failed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(context) {
+        installed = io.github.ra5on.titanos.ui.Kyce.installed(context)
+        if (installed) failed = false
+        onPauseOrDispose { }
+    }
+    if (installed && !failed) {
         androidx.compose.runtime.LaunchedEffect(Unit) {
-            io.github.ra5on.titanos.ui.Kyce.open(context)
-            onClose()
+            if (io.github.ra5on.titanos.ui.Kyce.open(context)) onClose() else failed = true
         }
         return
     }

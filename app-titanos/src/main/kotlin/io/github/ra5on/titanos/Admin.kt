@@ -29,6 +29,11 @@ val ADMIN_PROGRAMS = setOf("storage", "shares", "users", "plugins", "monitor", "
 @Composable
 fun AdminProgram(start: String, graph: AppGraph, onBack: () -> Unit) = AdminProgramAt(start, graph, null, onBack)
 
+internal fun adminStartPage(link: String?, program: String): String? {
+    val family = if (program in setOf("logs", "monitor", "planner") && link?.startsWith("/tools/") == true) "tools" else program
+    return startPage(link, family)
+}
+
 /** Wie [AdminProgram], an der Stelle aus einer Adresse des Webs ([link], Links.kt). */
 @Composable
 fun AdminProgramAt(start: String, graph: AppGraph, link: String?, onBack: () -> Unit) {
@@ -37,7 +42,7 @@ fun AdminProgramAt(start: String, graph: AppGraph, link: String?, onBack: () -> 
     val webOnly = stringResource(R.string.app_later_toast)
     var program by rememberSaveable(start) { mutableStateOf(start) }
     // Eine Adresse wie `/tools/activity` oder `/storage/smart?disk=sda` öffnet die Seite darin.
-    var page by rememberSaveable(start, link) { mutableStateOf(startPage(link, start)) }
+    var page by rememberSaveable(start, link) { mutableStateOf(adminStartPage(link, start)) }
     val env = remember(pairing) {
         AdminEnv(
             AdminHttp(NasConnection.forPairing(graph.shared, pairing, graph.sessions)),

@@ -58,6 +58,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ra5on.titanos.ui.R
@@ -65,7 +66,14 @@ import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanType
 
 /** Ein Platz im Dock: Schlüssel, Name, Strichsymbol und wahlweise eine Zahl (ungelesene Mitteilungen). */
-data class DockItem(val key: String, val label: String, val icon: ImageVector, val badge: Int = 0, val appIcon: (@Composable () -> Unit)? = null)
+data class DockItem(
+    val key: String,
+    val label: String,
+    val icon: ImageVector,
+    val badge: Int = 0,
+    val appIcon: (@Composable () -> Unit)? = null,
+    val scaledAppIcon: (@Composable (Dp) -> Unit)? = null,
+)
 
 /**
  * Wie die Namen im Dock stehen: in normaler oder kleiner Schrift, oder gar
@@ -179,10 +187,12 @@ fun DockBar(
     geometry?.scrolling = scrolling
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(26.dp)
+        val glassOn = io.github.ra5on.titanos.ui.theme.LocalGlass.current != null
+        val effAlpha = if (glassOn && c.surface.alpha < .999f) (c.surface.alpha * opacity.coerceIn(30, 100) / 100f).coerceAtLeast(.35f) else 1f
         BoxWithConstraints(
             Modifier.widthIn(max = 560.dp).fillMaxWidth()
                 .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = .3f), spotColor = Color.Black.copy(alpha = .3f))
-                .glassSurface(shape, c.surface.copy(alpha = if (io.github.ra5on.titanos.ui.theme.LocalGlass.current == null) 1f else c.surface.alpha * opacity.coerceIn(30, 100) / 100f))
+                .glassSurface(shape, c.surface.copy(alpha = effAlpha))
                 .then(if (geometry != null) Modifier.onGloballyPositioned { geometry.rect = it.boundsInWindow(); geometry.count = items.size } else Modifier)
                 .padding(horizontal = 4.dp, vertical = 6.dp),
         ) {
@@ -231,7 +241,7 @@ fun DockBar(
                 }
             }
             when {
-                scrolling -> ScrollingDock(shown, selected, slot, style.pinFirst && shown.firstOrNull()?.key == "app:home", dropSlot, dockName, geometry, cell)
+                scrolling -> ScrollingDock(shown, selected, slot, style.pinFirst && shown.isNotEmpty(), dropSlot, dockName, geometry, cell)
                 !paged -> Box(Modifier.semantics { contentDescription = dockName }) { row(shown) }
                 else -> {
                     val pager = androidx.compose.foundation.pager.rememberPagerState { pages.size }
@@ -241,8 +251,8 @@ fun DockBar(
                     androidx.compose.runtime.LaunchedEffect(at / perView, at >= 0) { if (at >= 0) pager.animateScrollToPage(at / perView) }
                     val pageLabel = stringResource(R.string.ui_dock_page, pager.currentPage + 1, pages.size)
                     Column(Modifier.semantics { contentDescription = dockName; stateDescription = pageLabel }) {
-                        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth(), key = { it }) { i -> row(pages[i]) }
-                        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center) {
+                        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth(), key = { it }) { i -> pages.getOrNull(i)?.let { row(it) } }
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center) {
                             for (i in pages.indices) {
                                 val on = i == pager.currentPage
                                 Box(Modifier.padding(horizontal = 3.dp).size(if (on) 7.dp else 5.dp).clip(CircleShape).background(if (on) c.text else c.muted.copy(alpha = .6f)))
@@ -273,8 +283,9 @@ private fun ScrollingDock(
 ) {
     val density = LocalDensity.current
     val slotDp = with(density) { slot.toDp() }
-    val fixed = if (pinFirst) shown.take(1) else emptyList()
-    val moving = if (pinFirst) shown.drop(1) else shown
+    val pinIndex = if (pinFirst) shown.indexOfFirst { it.key == "app:home" }.let { if (it >= 0) it else 0 } else -1
+    val fixed = if (pinIndex >= 0) listOf(shown[pinIndex]) else emptyList()
+    val moving = if (pinIndex >= 0) shown.filterIndexed { idx, _ -> idx != pinIndex } else shown
     val state = androidx.compose.foundation.lazy.rememberLazyListState()
     val fling = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(state, androidx.compose.foundation.gestures.snapping.SnapPosition.Start)
     // Wie weit gescrollt ist, für das Ablegen (alle Plätze sind gleich breit).
@@ -395,23 +406,28 @@ private fun DockTab(
                 if (onEdit != null) customActions = listOf(CustomAccessibilityAction(editLabel) { onEdit(); true })
                 stateDescription = listOfNotNull(if (on) "✓" else null, unread).joinToString(", ")
             }
-            .heightIn(min = 48.dp).padding(top = 4.dp, bottom = 2.dp),
+            .heightIn(min = 48.dp).padding(top = 8.dp, bottom = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         // Mit Feder: Der gewählte Platz wächst kurz (1.08); die Größe stellt man in den Einstellungen ein.
+        val still = reduceMotion()
         val pop by androidx.compose.animation.core.animateFloatAsState(
-            if (on) 1.08f else 1f,
-            androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+            if (on && !still) 1.08f else 1f,
+            if (still) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
             label = "dock-pop",
         )
         Box(Modifier.size(40.dp * iconScale, 28.dp * iconScale).graphicsLayer { scaleX = pop; scaleY = pop }, contentAlignment = Alignment.Center) {
-            if (item.appIcon != null) Box(Modifier.size(28.dp * iconScale), contentAlignment = Alignment.Center) { item.appIcon.invoke() }
-            else Icon(item.icon, null, tint = if (on) c.text else c.muted, modifier = Modifier.size(24.dp * iconScale))
+            val iconSize = 28.dp * iconScale
+            when {
+                item.scaledAppIcon != null -> Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) { item.scaledAppIcon.invoke(iconSize) }
+                item.appIcon != null -> Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) { item.appIcon.invoke() }
+                else -> Icon(item.icon, null, tint = if (on) c.text else c.muted, modifier = Modifier.size(24.dp * iconScale))
+            }
             if (item.badge > 0) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-4).dp).heightIn(min = 18.dp).widthIn(min = 18.dp)
-                        .clip(CircleShape).background(c.statusError).padding(horizontal = 4.dp),
+                    Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-5).dp).heightIn(min = 18.dp).widthIn(min = 18.dp)
+                        .clip(CircleShape).background(Color(0xFFDC2626)).padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(if (item.badge > 99) "99+" else item.badge.toString(), style = TitanType.small.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold), color = Color.White)

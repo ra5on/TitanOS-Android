@@ -69,6 +69,9 @@ object ThumbSizes {
     fun local(cellPx: Int): Int = LOCAL.firstOrNull { it >= cover(cellPx) } ?: LOCAL.last()
 }
 
+internal fun fileMediaKey(scope: String, root: String, path: String, modified: String, size: Int) =
+    listOf(scope, root, path, modified, size.toString()).joinToString("") { "${it.length}:$it" }
+
 object NasImages {
     // Etwa ein Sechstel dessen, was Android der App gibt, höchstens 96 MB: ein Bildschirm voll scharfer Kacheln und mehr.
     private val memory = object : LruCache<String, Bitmap>(minOf(96L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 6).toInt()) {
@@ -81,9 +84,8 @@ object NasImages {
     /** Bis zu dieser Größe lädt der Betrachter das Original (wie das NAS für Vorschaubilder). */
     const val ORIGINAL_LIMIT = 64L * 1024 * 1024
 
-    private fun key(root: String, path: String, modified: String, size: Int) = "$root|$path|$modified|$size"
-
-    fun cached(root: String, path: String, modified: String, size: Int): Bitmap? = memory.get(key(root, path, modified, size))
+    fun cached(api: FilesApi?, root: String, path: String, modified: String, size: Int): Bitmap? =
+        api?.let { memory.get(fileMediaKey(it.mediaScope, root, path, modified, size)) }
 
     /**
      * Vorschaubild; null, wenn das NAS keines hat (415) oder es nicht geht.
@@ -91,7 +93,7 @@ object NasImages {
      * Zurückscrollen und der nächste Start nicht erneut laden.
      */
     suspend fun thumb(api: FilesApi, root: String, path: String, modified: String, size: Int, context: Context? = null): Bitmap? {
-        val k = key(root, path, modified, size)
+        val k = fileMediaKey(api.mediaScope, root, path, modified, size)
         memory.get(k)?.let { return it }
         if (k in none) return null
         val disk = context?.let { thumbFile(it, k) }
@@ -127,7 +129,7 @@ object NasImages {
      */
     suspend fun originalFile(context: Context, api: FilesApi, root: String, path: String, modified: String, sizeBytes: Long): File? {
         if (sizeBytes > ORIGINAL_LIMIT) return null
-        val file = cacheFile(context, root, path, modified)
+        val file = cacheFile(context, api, root, path, modified)
         if (file.isFile) return file
         if (!FilesSettings.allowed(context, FilesSettings.get(context).originals)) return null
         return full.withPermit {
@@ -161,9 +163,9 @@ object NasImages {
     }
 
     /** Eine Kopie im Cache je Datei und Stand; ältere räumt Android bei Platzmangel weg. */
-    fun cacheFile(context: Context, root: String, path: String, modified: String): File {
+    fun cacheFile(context: Context, api: FilesApi, root: String, path: String, modified: String): File {
         val dir = File(context.cacheDir, "view").apply { mkdirs() }
-        val id = MessageDigest.getInstance("SHA-256").digest("$root|$path|$modified".toByteArray()).take(12).joinToString("") { "%02x".format(it) }
+        val id = MessageDigest.getInstance("SHA-256").digest(fileMediaKey(api.mediaScope, root, path, modified, 0).toByteArray()).take(12).joinToString("") { "%02x".format(it) }
         val ext = Kinds.ext(path)
         return File(dir, if (ext.isEmpty()) id else "$id.$ext")
     }
@@ -245,9 +247,11 @@ private fun NasThumbSized(
     fallback: @Composable BoxScope.() -> Unit,
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val bitmap by produceState(NasImages.cached(root, path, modified, size), api, root, path, modified, size) {
-        if (value == null && api != null && Kinds.hasThumb(path) && FilesSettings.allowed(ctx, FilesSettings.get(ctx).thumbs)) {
-            value = NasImages.thumb(api, root, path, modified, size, ctx.applicationContext)
+    val bitmap by androidx.compose.runtime.key(api, root, path, modified, size) {
+        produceState(NasImages.cached(api, root, path, modified, size)) {
+            if (value == null && api != null && Kinds.hasThumb(path) && FilesSettings.allowed(ctx, FilesSettings.get(ctx).thumbs)) {
+                value = NasImages.thumb(api, root, path, modified, size, ctx.applicationContext)
+            }
         }
     }
     Box(modifier, contentAlignment = Alignment.Center) {

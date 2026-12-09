@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos.tools
 
+import io.github.ra5on.titanos.ui.components.ProtectWindow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,6 +71,7 @@ internal fun ToolsProgram(env: AdminEnv, start: String?, onBack: () -> Unit) {
     var page by rememberSaveable(start) { mutableStateOf(first) }
     val stack = rememberSaveable(start, saver = listSaver()) { mutableStateListOf<String>() }
     val ctx = remember(env, start) { ToolsCtx(env, ToolsApi(env.http), first, startQuery(start)) }
+    ProtectWindow(ctx.dirty)
     var leave by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun guarded(action: () -> Unit) {
         if (ctx.dirty) leave = action else action()

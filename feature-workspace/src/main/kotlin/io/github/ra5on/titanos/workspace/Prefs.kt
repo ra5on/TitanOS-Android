@@ -142,7 +142,7 @@ fun sanitizeDesktop(input: JsonElement?): DesktopPrefs {
     val wp = v["wallpaper"].obj() ?: JsonObject(emptyMap())
     val live = wp["live"].bool() != false
     val wallpaper = if (wp["source"].str() == "custom") {
-        Wallpaper(true, "", long(wp["version"], 0, 1_000_000_000_000, 0), live)
+        Wallpaper(true, "", long(wp["version"], 0, Long.MAX_VALUE, 0), live)
     } else {
         Wallpaper(false, wp["id"].str()?.takeIf { it in WALLPAPERS } ?: "wave", 0, live)
     }

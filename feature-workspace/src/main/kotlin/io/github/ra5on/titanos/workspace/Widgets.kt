@@ -323,7 +323,7 @@ internal fun WidgetBody(state: WorkspaceState, w: Widget) {
             Title(t("desktop.widget.vms"))
             val list = data.vms.orEmpty()
             if (list.isEmpty()) Muted(t("desktop.widget.noVms"))
-            for (vm in list.take(8)) ListRowButton(vm.label, vm.running) { state.open("app:vms", "/vms?vm=" + vm.key) }
+            for (vm in list.take(8)) ListRowButton(vm.label, vm.running) { state.open("app:vms", "/vms?vm=" + io.github.ra5on.titanos.compute.ComputeAccess.q(vm.key)) }
         }
         "temperatures" -> Column(scroll) {
             Title(t("desktop.widget.temperatures"))

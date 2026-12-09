@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos.settings.pages.system
 
+import io.github.ra5on.titanos.ui.components.ProtectWindow
 import android.app.LocaleManager
 import android.os.LocaleList
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -299,6 +300,7 @@ private fun ExtrasBar(icon: AppIconState, login: LoginLookState) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val dirty = icon.dirty || login.dirty
+    ProtectWindow(dirty, busy)
     if (!dirty && message == null) return
     SettingGroup {
         Text(

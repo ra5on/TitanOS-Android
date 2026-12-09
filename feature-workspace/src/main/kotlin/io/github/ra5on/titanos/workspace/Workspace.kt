@@ -14,12 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,11 +93,18 @@ fun Workspace(
     val photosLabel = androidx.compose.ui.res.stringResource(io.github.ra5on.titanos.ui.R.string.ui_nav_photos)
     val notificationsLabel = androidx.compose.ui.res.stringResource(io.github.ra5on.titanos.ui.R.string.ui_nav_notifications)
     val notesLabel = androidx.compose.ui.res.stringResource(R.string.workspace_notes)
-    if (live) {
+    var foreground by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(state) {
+        foreground = true
+        onPauseOrDispose { foreground = false }
+    }
+    if (live && foreground) {
         LaunchedEffect(state, photosLabel, notificationsLabel, notesLabel) {
             state.store.load()
             val recent = state.settings.recent(state.user)
             if (recent.isNotEmpty()) state.store.change { it.copy(recent = recent) }
+        }
+        LaunchedEffect(state, photosLabel, notificationsLabel, notesLabel, state.launcher, state.role) {
             val label = { id: String ->
                 when (id) {
                     "photos" -> photosLabel
@@ -107,8 +115,11 @@ fun Workspace(
                     else -> context.webText("desktop.app.$id").replace("­", "")
                 }
             }
-            state.access?.let { a -> state.programs = loadPrograms(a, state.role, label, directNas = state.directNas) + androidPrograms(label) }
-            wm.windows.forEach { w -> state.programOf(w.app)?.let { wm.retitle(w.id, it.label) } }
+            do {
+                state.access?.let { a -> state.programs = loadPrograms(a, state.role, label, directNas = state.directNas) + androidPrograms(label) }
+                wm.windows.forEach { w -> state.programOf(w.app)?.let { if (w.title != it.label) wm.retitle(w.id, it.label) } }
+                delay(30_000)
+            } while (isActive)
         }
         // System alle 5 s (Leiste, Auslastung, Netzwerk), Speicher alle 30 s, Listen der Widgets alle 15 s.
         LaunchedEffect(state, "system") { while (isActive) { state.data.system(); delay(5_000) } }
@@ -123,15 +134,9 @@ fun Workspace(
                 delay(15_000)
             }
         }
-        // Zurück in die App: die Einrichtung neu lesen (im Web oder in der Systemsteuerung geändert).
-        var resumed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        androidx.lifecycle.compose.LifecycleResumeEffect(state) {
-            if (resumed) state.refresh()
-            resumed = true
-            onPauseOrDispose { }
-        }
-        // Was beim Verlassen noch wartet, geht gleich ans NAS (flushPrefs im Web).
-        DisposableEffect(state) { onDispose { state.scope.launch { state.store.flush() } } }
+    }
+    if (live) DisposableEffect(state) {
+        onDispose { state.scope.launch { state.store.flush() } }
     }
 
     // Zurück: zuerst Menüs und Dialoge, dann das vordere Fenster (eine Seite zurück, sonst minimieren).
@@ -159,9 +164,11 @@ fun Workspace(
             .focusable()
             .onPreviewKeyEvent { e -> deskKey(state, e) },
     ) {
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        LaunchedEffect(wm.focused, overlay) {
+            if (wm.focused == null && !overlay) focus.requestFocus()
+        }
         WallpaperFill(prefs.wallpaper, light, state.access, Modifier.matchParentSize())
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             TopBar(state) { state.launcher = true }
             Box(
                 Modifier.fillMaxWidth().weight(1f)

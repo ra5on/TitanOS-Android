@@ -147,7 +147,7 @@ internal fun nasHost(env: ComputeEnv): String = env.access.connection.endpoints.
 internal fun DockerProgram(env: ComputeEnv, onBack: () -> Unit, start: String? = null) {
     val state = remember(env.access) { DockerState(DockerApi(env.access)) }
     val first = start?.substringBefore('?')?.substringBefore('/')
-    var section by rememberSaveable { mutableStateOf(first?.takeIf { it in DOCKER_SECTIONS } ?: "containers") }
+    var section by rememberSaveable(start) { mutableStateOf(first?.takeIf { it in DOCKER_SECTIONS } ?: "containers") }
     // `apps/<app>` (Systemsteuerung › Proxy › „Bearbeiten“): die App in der Liste öffnen, sobald sie geladen ist.
     val openApp = start?.takeIf { first == "apps" }?.substringAfter("apps/", "")?.substringBefore('?')?.takeIf { it.isNotEmpty() }
     val sections = listOf(

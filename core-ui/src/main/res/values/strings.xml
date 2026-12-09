@@ -50,4 +50,6 @@
     <string name="ui_kyce_open">Mit Kyce öffnen</string>
     <string name="ui_kyce_settings_app">Die Regeln von Kyce stellst du in der Kyce-App ein.</string>
     <string name="ui_kyce_settings_web">Die Regeln von Kyce stellst du in der Kyce-App oder im Browser unter Einstellungen › Kyce ein.</string>
+    <string name="ui_expanded_state">Ausgeklappt</string>
+    <string name="ui_collapsed_state">Eingeklappt</string>
 </resources>

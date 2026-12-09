@@ -53,7 +53,6 @@ object Poster {
     const val EXTRA_NAS = "io.github.ra5on.titanos.notify.NAS"
     /** Kennung der angetippten Mitteilung: sie gilt danach in der Liste als gelesen (Auftrag I3). */
     const val EXTRA_ID = "io.github.ra5on.titanos.notify.ID"
-    private const val GROUP = "notify"
 
     /** Kanäle aller gekoppelten NAS (je NAS eine Gruppe mit dem NAS-Namen) und der ruhige Kanal der Dauerverbindung. */
     fun ensureChannels(context: Context) {
@@ -77,11 +76,11 @@ object Poster {
                 },
             )
         }
+        // The foreground service has one channel shared by all profiles.
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_LIVE, context.getString(R.string.notify_live_channel), NotificationManager.IMPORTANCE_MIN).apply {
                 description = context.getString(R.string.notify_live_channel_text)
                 setShowBadge(false)
-                this.group = GROUP
             },
         )
     }

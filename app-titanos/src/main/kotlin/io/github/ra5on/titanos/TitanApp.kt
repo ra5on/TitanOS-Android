@@ -159,12 +159,19 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
 
     /** Schlüssel, Sitzung und Verbindungen eines NAS. */
     inner class NasLink(val id: String) {
-        val key: DeviceKey = KeystoreDeviceKey(registry.profile(id)?.keyAlias ?: NasNames.keyAlias(id))
-        val sessions = SessionManager({ registry.profile(id)?.pairing }, key).also {
-            it.onDeviceUnknown = { main.post { forget(id, byNas = true) } }
+        private val keyAlias = registry.profile(id)?.keyAlias ?: NasNames.keyAlias(id)
+        val key: DeviceKey = KeystoreDeviceKey(keyAlias)
+        val sessions = SessionManager(::pairing, key, id).also { manager ->
+            manager.onDeviceUnknown = {
+                main.post {
+                    // Nach erneutem Koppeln darf eine Antwort der vorigen Sitzung das neue Profil nicht entfernen.
+                    val current = synchronized(links) { links[id] === this@NasLink }
+                    if (current && pairing() != null) forget(id, byNas = true)
+                }
+            }
         }
 
-        fun pairing(): Pairing? = registry.profile(id)?.pairing
+        fun pairing(): Pairing? = registry.profile(id)?.takeIf { it.keyAlias == keyAlias }?.pairing
         fun connection(client: okhttp3.OkHttpClient = shared): NasConnection? = pairing()?.let { NasConnection.forPairing(client, it, sessions) }
         fun api(): TitanApi? = connection()?.let(::TitanApi)
 
@@ -273,6 +280,10 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
     var notifyApi: NotifyApi? = null
         private set
 
+    var consoles = io.github.ra5on.titanos.terminal.Consoles()
+        private set
+    private var consoleOwner: List<String>? = null
+
     init {
         rebuild()
     }
@@ -281,6 +292,12 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
     private fun rebuild() {
         profiles = registry.profiles
         val p = registry.active
+        val owner = p?.let { listOf(it.id, it.pairing.device, it.pairing.user, it.pairing.node) }
+        if (owner != consoleOwner) {
+            consoles.retire()
+            consoles = io.github.ra5on.titanos.terminal.Consoles()
+            consoleOwner = owner
+        }
         pairing = p?.pairing
         if (p == null) {
             api = null

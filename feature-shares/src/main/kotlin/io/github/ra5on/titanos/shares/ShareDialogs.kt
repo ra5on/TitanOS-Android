@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos.shares
 
+import io.github.ra5on.titanos.ui.components.ProtectWindow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -69,6 +70,7 @@ internal fun ShareForm(state: SharesState, share: Share?, onClose: () -> Unit, o
     var errorCode by remember { mutableStateOf("") }
     var confirmClose by remember { mutableStateOf(false) }
     val dirty = draft != initial
+    ProtectWindow(dirty, working)
     val volume = state.volumes.firstOrNull { it.name == draft.volume }
     val btrfs = volume?.filesystem == "btrfs"
     val quotaState = volume?.shareQuotas ?: "off"

@@ -121,9 +121,7 @@ class TermEmulator(cols: Int, rows: Int, private val scrollbackMax: Int = 5000, 
     private enum class State { Ground, Escape, EscInter, Csi, Osc, OscEsc, Str, StrEsc }
 
     private var state = State.Ground
-    private var utfNeed = 0
-    private var utfCode = 0
-    private var utfMin = 0
+    private val decoder = TerminalUtf8Decoder(::codepoint)
     private val params = ArrayList<IntArray>()
     private val current = ArrayList<Int>()
     private var number = -1
@@ -133,31 +131,11 @@ class TermEmulator(cols: Int, rows: Int, private val scrollbackMax: Int = 5000, 
     private val osc = StringBuilder()
 
     fun feed(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size - offset) {
-        for (i in offset until offset + length) byte(bytes[i].toInt() and 0xFF)
+        for (i in offset until offset + length) decoder.accept(bytes[i].toInt() and 0xFF)
         version++
     }
 
     fun feed(text: String) = feed(text.toByteArray(Charsets.UTF_8))
-
-    private fun byte(b: Int) {
-        if (utfNeed > 0) {
-            if (b and 0xC0 == 0x80) {
-                utfCode = (utfCode shl 6) or (b and 0x3F)
-                utfNeed--
-                if (utfNeed == 0) codepoint(if (utfCode < utfMin || utfCode in 0xD800..0xDFFF || utfCode > 0x10FFFF) 0xFFFD else utfCode)
-                return
-            }
-            utfNeed = 0
-            codepoint(0xFFFD)
-        }
-        when {
-            b < 0x80 -> codepoint(b)
-            b and 0xE0 == 0xC0 -> { utfNeed = 1; utfCode = b and 0x1F; utfMin = 0x80 }
-            b and 0xF0 == 0xE0 -> { utfNeed = 2; utfCode = b and 0x0F; utfMin = 0x800 }
-            b and 0xF8 == 0xF0 -> { utfNeed = 3; utfCode = b and 0x07; utfMin = 0x10000 }
-            else -> codepoint(0xFFFD)
-        }
-    }
 
     private fun codepoint(c: Int) {
         when (state) {
@@ -728,113 +706,19 @@ class TermEmulator(cols: Int, rows: Int, private val scrollbackMax: Int = 5000, 
         version++
     }
 
-    private fun blankCell(ch: Int, st: Long) = (ch == ' '.code || ch == WIDE_TAIL) && bgOf(st) == DEFAULT_COLOR && flagsOf(st) and INVERSE == 0L
-
-    /** Umbruch des Hauptbildschirms samt Verlauf auf [c] Spalten und [r] Zeilen. */
     private fun reflowMain(c: Int, r: Int) {
-        val oldCols = cols
-        val all = ArrayList<Line>(history.size + main.size)
-        all.addAll(history)
-        all.addAll(main)
-        val topOld = history.size
         val saved = savedMain
-        val curAbsOld: Int
-        val curXOld: Int
-        when {
-            !altScreen -> { curAbsOld = topOld + cursorY; curXOld = cursorX }
-            saved != null -> { curAbsOld = topOld + saved.y.coerceIn(0, main.size - 1); curXOld = saved.x }
-            else -> {
-                curAbsOld = topOld + (main.indexOfLast { l -> (0 until minOf(oldCols, l.chars.size)).any { !blankCell(l.chars[it], l.styles[it]) } }).coerceAtLeast(0)
-                curXOld = 0
-            }
-        }
-        val out = ArrayList<Line>(all.size)
-        var newCurAbs = 0
-        var newCurX = 0
-        var newTop = 0
-        var lastContentOld = curAbsOld
-        var lastContentNew = -1
-        var i = 0
-        while (i < all.size) {
-            val start = i
-            while (i < all.size - 1 && all[i].wrapped) i++
-            val end = i
-            i++
-            // Zellen der logischen Zeile; ein Füllfeld am Rand vor einem breiten Zeichen fällt weg.
-            val cap = (end - start + 1) * oldCols
-            val ch = IntArray(cap) { ' '.code }
-            val st = LongArray(cap) { DEFAULT_STYLE }
-            val offsets = IntArray(end - start + 1)
-            var n = 0
-            for (k in start..end) {
-                val l = all[k]
-                offsets[k - start] = n
-                var m = minOf(oldCols, l.chars.size)
-                if (k < end && m == oldCols && blankCell(l.chars[m - 1], l.styles[m - 1])) {
-                    val next = all[k + 1]
-                    if (next.chars.size > 1 && next.chars[1] == WIDE_TAIL) m--
-                }
-                System.arraycopy(l.chars, 0, ch, n, m)
-                System.arraycopy(l.styles, 0, st, n, m)
-                n += if (k < end) m else oldCols
-            }
-            var len = n
-            while (len > 0 && blankCell(ch[len - 1], st[len - 1])) len--
-            if (len > 0) {
-                var k = end
-                while (k > start && offsets[k - start] >= len) k--
-                lastContentOld = maxOf(lastContentOld, k)
-            }
-            val curOff = if (curAbsOld in start..end) offsets[curAbsOld - start] + curXOld.coerceIn(0, oldCols - 1) else -1
-            val topOff = if (topOld in start..end) offsets[topOld - start] else -1
-            val need = maxOf(len, curOff + 1)
-            if (topOff == 0) newTop = out.size
-            var cur = Line(c)
-            var col = 0
-            var p = 0
-            while (p < need) {
-                val wide = p + 1 < n && ch[p + 1] == WIDE_TAIL && ch[p] != WIDE_TAIL
-                val w = if (wide) 2 else 1
-                if (col + w > c) {
-                    cur.wrapped = true
-                    out.add(cur)
-                    cur = Line(c)
-                    col = 0
-                }
-                if (p == curOff || (wide && p + 1 == curOff)) { newCurAbs = out.size; newCurX = col + (curOff - p) }
-                if (p == topOff || (wide && p + 1 == topOff)) newTop = out.size
-                cur.chars[col] = if (ch[p] == WIDE_TAIL) ' '.code else ch[p]
-                cur.styles[col] = st[p]
-                if (wide) {
-                    cur.chars[col + 1] = WIDE_TAIL
-                    cur.styles[col + 1] = st[p + 1]
-                }
-                col += w
-                p += w
-            }
-            out.add(cur)
-            if (len > 0) lastContentNew = out.size - 1
-        }
-        lastContentNew = maxOf(lastContentNew, newCurAbs)
-        // Breiter geworden: was der Bildschirm an Zeilen verlor, kommt aus dem Verlauf nach.
-        val lost = (lastContentOld - topOld + 1) - (lastContentNew - newTop + 1)
-        if (lost > 0) newTop -= minOf(lost, newTop)
-        // Mehr Zeilen: aus dem Verlauf zurückholen.
-        if (r > rows) newTop -= minOf(r - rows, newTop)
-        // Weniger Zeilen: leere Zeilen unten fallen weg, sonst wandern obere in den Verlauf.
-        if (r < rows) newTop = maxOf(newTop, minOf(newCurAbs, lastContentNew - r + 1))
-        if (newCurAbs >= newTop + r) newTop = newCurAbs - r + 1
-        if (newCurAbs < newTop) newTop = newCurAbs
-        newTop = newTop.coerceIn(0, out.size)
+        val cursor = if (!altScreen) cursorX to cursorY else saved?.let { it.x to it.y.coerceIn(main.indices) }
+        val result = reflowScreen(history + main, cols, rows, history.size, cursor, c, r)
         history.clear()
-        for (k in maxOf(0, newTop - scrollbackMax) until newTop) history.addLast(out[k])
-        main = ArrayList(out.subList(newTop, minOf(out.size, newTop + r)))
+        for (i in maxOf(0, result.top - scrollbackMax) until result.top) history.addLast(result.rows[i])
+        main = ArrayList(result.rows.subList(result.top, minOf(result.rows.size, result.top + r)))
         while (main.size < r) main.add(Line(c))
         if (!altScreen) {
-            cursorX = newCurX.coerceIn(0, c - 1)
-            cursorY = newCurAbs - newTop
+            cursorX = result.cursorX
+            cursorY = result.cursorY
         } else if (saved != null) {
-            savedMain = saved.copy(x = newCurX.coerceIn(0, c - 1), y = (newCurAbs - newTop).coerceIn(0, r - 1))
+            savedMain = saved.copy(x = result.cursorX, y = result.cursorY.coerceIn(0, r - 1))
         }
     }
 
@@ -846,29 +730,8 @@ class TermEmulator(cols: Int, rows: Int, private val scrollbackMax: Int = 5000, 
      * [button]: 0 links, 1 Mitte, 2 rechts, 3 keine (Bewegung), 64/65 Rad
      * hoch/runter. [col]/[row] zählen ab 0 auf dem Bildschirm.
      */
-    fun mouse(button: Int, col: Int, row: Int, action: MouseAction, shift: Boolean = false, alt: Boolean = false, ctrl: Boolean = false): ByteArray? {
-        val mode = mouseTracking
-        if (mode == 0) return null
-        val wheel = button >= 64
-        when (action) {
-            MouseAction.Release -> if (mode == 9 || wheel) return null
-            MouseAction.Motion -> if (mode == 9 || mode == 1000 || (mode == 1002 && button == 3)) return null
-            MouseAction.Press -> {}
-        }
-        var cb = button
-        if (mode != 9) {
-            if (shift) cb += 4
-            if (alt) cb += 8
-            if (ctrl) cb += 16
-        }
-        if (action == MouseAction.Motion) cb += 32
-        val x = col.coerceIn(0, cols - 1) + 1
-        val y = row.coerceIn(0, rows - 1) + 1
-        if (mouseSgr) return "\u001b[<$cb;$x;$y${if (action == MouseAction.Release) 'm' else 'M'}".toByteArray(Charsets.US_ASCII)
-        if (x > 223 || y > 223) return null
-        val b = if (action == MouseAction.Release) 3 or (cb and 0b11100) else cb
-        return byteArrayOf(0x1b, '['.code.toByte(), 'M'.code.toByte(), (32 + b).toByte(), (32 + x).toByte(), (32 + y).toByte())
-    }
+    fun mouse(button: Int, col: Int, row: Int, action: MouseAction, shift: Boolean = false, alt: Boolean = false, ctrl: Boolean = false): ByteArray? =
+        encodeMouse(mouseTracking, mouseSgr, cols, rows, button, col, row, action, shift, alt, ctrl)
 
     /** Text der Zeilen [from] bis [to] (einschließlich), Spalten wie markiert; Umbrüche durch Weiterlaufen entfallen. */
     fun text(fromLine: Int, fromCol: Int, toLine: Int, toCol: Int): String = buildString {

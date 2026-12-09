@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos.tools
 
+import io.github.ra5on.titanos.ui.components.ProtectWindow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -395,6 +396,7 @@ private fun ScriptEditor(ctx: ToolsCtx, id: String, timezone: String?, onClose: 
     }
     val d = draft
     val dirty = d != null && d != initial
+    ProtectWindow(dirty, busy)
     val tooLarge = d != null && scriptTooLarge(d)
     val canSave = d != null && !busy && d.name.isNotBlank() && !tooLarge && (d.trigger != "schedule" || parseCron(d.cron) != null) && (id.isEmpty() || dirty)
 

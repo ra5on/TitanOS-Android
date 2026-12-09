@@ -144,4 +144,39 @@ class WmTest {
         assertTrue(showWorkspace(WorkspaceMode.Always, 412, externalDisplay = false, holding = false))
         assertFalse(showWorkspace(WorkspaceMode.Never, 2560, externalDisplay = true, holding = true))
     }
+    @Test fun equivalentLinksAndRestoredLayoutsReuseWindows() {
+        val wm = Wm { 123L }
+        for ((key, host, href) in listOf(
+            Triple("app:appcenter", "app:docker", "/docker/catalog"),
+            Triple("app:backup", "app:settings", "/settings/backups"),
+            Triple("app:security", "app:settings", "/settings/firewall"),
+            Triple("app:logs", "app:tools", "/tools/logs"),
+        )) {
+            assertEquals(wm.open(key, "", key), wm.open(host, href, key))
+        }
+        val a = wm.open("app:vms", "/vms?vm=one", "One")
+        val b = wm.open("app:vms", "/vms?vm=two", "Two")
+        assertTrue(a != b)
+        assertEquals(a, wm.open("vm:one", "/vms/screen?vm=one", "One"))
+        val first = LayoutWindow("app:files", "/files?root=a", 0, 0, 600, 450)
+        val layout = SavedLayout("layout", "Files", listOf(first, first.copy(href = "/files?root=b", x = 600)))
+        wm.restore(layout) { it }
+        val ids = wm.windows.filter { it.app == "app:files" }.map { it.id }
+        wm.restore(layout) { it }
+        assertEquals(2, ids.size)
+        assertEquals(ids, wm.windows.filter { it.app == "app:files" }.map { it.id })
+    }
+    @Test fun cameraMenuIsAvailableForAccountsWithCameraGrants() {
+        assertTrue(allowedApps("user", emptyMap()).any { it.id == "nvr" })
+        assertFalse(allowedApps("user", emptyMap()).any { it.id == "vms" })
+    }
+    @Test fun oldCatalogAliasIsMergedWithoutLosingExplicitWindows() {
+        val saved = kotlinx.serialization.json.Json.parseToJsonElement(
+            """[{"id":"a","app":"app:appcenter","href":""},{"id":"b","app":"app:docker","href":"/docker/catalog"},{"id":"c","app":"app:docker","href":"/docker/catalog"}]"""
+        ) as kotlinx.serialization.json.JsonArray
+        val wm = Wm()
+        wm.load(saved)
+        assertEquals(listOf("b", "c"), wm.windows.map { it.id })
+        assertEquals(setOf("app:appcenter"), wm.windows.map { it.app }.toSet())
+    }
 }

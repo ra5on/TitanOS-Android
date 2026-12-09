@@ -24,18 +24,19 @@ import java.util.Locale
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "de-w390dp-h844dp-xhdpi")
 class TerminalScreenshotTest {
+    private val consoles = Consoles()
     private val env = ComputeEnv(ComputeAccess(emptyList(), null), { "owner" }, { "alex" })
 
     @Before
     fun setUp() {
         Locale.setDefault(Locale.GERMANY)
-        Consoles.closeAll()
+        consoles.closeAll()
         val nas = ConsoleRequest.nas().copy(title = "nas")
-        Consoles.open(nas)
-        Consoles.open(ConsoleRequest.container("abc", "immich · server"))
-        Consoles.active = Consoles.sessions.first().id
-        for (s in Consoles.sessions) s.openForTest()
-        val emu = Consoles.sessions.first().emulator
+        consoles.open(nas)
+        consoles.open(ConsoleRequest.container("abc", "immich · server"))
+        consoles.active = consoles.sessions.first().id
+        for (s in consoles.sessions) s.openForTest()
+        val emu = consoles.sessions.first().emulator
         emu.feed("\u001b[90mroot-Shell auf dem NAS\u001b[0m\r\n")
         emu.feed("root@titan:~# ls --color /mnt\r\n\u001b[1;34mData\u001b[0m  \u001b[1;34mFast\u001b[0m  \u001b[32mbackup.sh\u001b[0m\r\n")
         emu.feed("root@titan:~# df -h /mnt/Data\r\nDateisystem  Größe Benutzt Verf. Verw%\r\n/dev/md0      1,8T    720G  1,1T   40%\r\n")
@@ -45,7 +46,7 @@ class TerminalScreenshotTest {
     @After
     fun tearDown() {
         RuntimeEnvironment.setFontScale(1f)
-        Consoles.closeAll()
+        consoles.closeAll()
     }
 
     private fun shot(name: String, fold: io.github.ra5on.titanos.ui.Fold? = null) {
@@ -54,7 +55,7 @@ class TerminalScreenshotTest {
                 TitanTheme(dark = dark) {
                   androidx.compose.runtime.CompositionLocalProvider(io.github.ra5on.titanos.ui.LocalFoldOverride provides fold) {
                     ProgramShell("Terminal", "terminal", "dark", emptyList(), "", {}, {}) {
-                        Column(Modifier.fillMaxSize()) { Sessions(env, TerminalInfo(enabled = true, nasShell = true, idleMinutes = 15)) }
+                        Column(Modifier.fillMaxSize()) { Sessions(consoles, env, TerminalInfo(enabled = true, nasShell = true, idleMinutes = 15)) }
                     }
                   }
                 }

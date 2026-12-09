@@ -71,6 +71,7 @@ import io.github.ra5on.titanos.ui.components.TopBar
 import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanIcons
 import io.github.ra5on.titanos.ui.theme.TitanType
+import io.github.ra5on.titanos.ui.theme.glassSurface
 import io.github.ra5on.titanos.ui.theme.dangerInk
 import kotlinx.coroutines.launch
 
@@ -139,16 +140,17 @@ internal fun dockChoices(programs: List<Program>, graph: AppGraph? = null): List
     )
     return fixed + programs.filter { it.id != "files" && it.id != "photos" }.map { p ->
         val app = p.ownedApp
-        val image: (@Composable () -> Unit)? = if (app != null && graph != null) {
-            { PhoneOwnAppIcon(graph, app, 28.dp) }
+        val scaled: (@Composable (androidx.compose.ui.unit.Dp) -> Unit)? = if (app != null && graph != null) {
+            { size -> PhoneOwnAppIcon(graph, app, size) }
         } else null
-        DockChoice(programKey(p.id), programLabel(p), dockIcon(programKey(p.id)), image)
+        val image: (@Composable () -> Unit)? = scaled?.let { render -> { render(28.dp) } }
+        DockChoice(programKey(p.id), programLabel(p), dockIcon(programKey(p.id)), image, scaled)
     }
 }
 
 /** „Startbildschirm und Dock“ mit der Ablage des gewählten NAS (auch als Fenster am Arbeitsplatz). */
 @Composable
-internal fun HomeDockSettingsHost(graph: AppGraph, store: HomeLayoutStore, programs: List<Program>, onEdit: () -> Unit, onBack: () -> Unit) {
+internal fun HomeDockSettingsHost(graph: AppGraph, store: HomeLayoutStore, programs: List<Program>, onEdit: () -> Unit, onBack: () -> Unit, editReady: Boolean = true) {
     val context = LocalContext.current
     HomeDockSettingsPage(
         prefs = store.own,
@@ -157,7 +159,7 @@ internal fun HomeDockSettingsHost(graph: AppGraph, store: HomeLayoutStore, progr
         onChange = { saveHome(context, graph, store, it) },
         onEdit = onEdit,
         onBack = onBack,
-        enabled = store.loaded && programs.size > 2,
+        enabled = store.loaded && editReady && programs.size > 2,
     )
 }
 
@@ -197,7 +199,8 @@ internal fun BoxScope.SideMenu(
         val width = minOf(maxWidth * 0.86f, 340.dp)
         val shape = RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp)
         Column(
-            Modifier.width(width).fillMaxHeight().clip(shape).background(c.surface).border(1.dp, c.border, shape)
+            Modifier.width(width).fillMaxHeight()
+                .glassSurface(shape, c.surface.copy(alpha = maxOf(c.surface.alpha, .92f)))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding().navigationBarsPadding()
@@ -289,10 +292,13 @@ internal fun nasName(p: io.github.ra5on.titanos.net.NasProfile): String =
     io.github.ra5on.titanos.net.NasNames.display(p.label, reportedHosts[p.id].orEmpty(), p.pairing.hostname, p.pairing.addresses.firstOrNull()?.server.orEmpty())
 
 /** Der Name im Knopf oben auf der Startseite; [reported]: Rechnername, den das gewählte NAS (oder der gewählte Knoten) meldet. */
+@Composable
 internal fun homeNasTitle(graph: AppGraph, reported: String): String {
     val p = graph.activeProfile ?: return io.github.ra5on.titanos.net.NasNames.short(reported)
     // Ist ein Knoten gewählt, meldet die Startseite dessen Namen; oben steht trotzdem zuerst das NAS.
-    if (p.pairing.node.isEmpty() && reported.isNotBlank() && reportedHosts[p.id] != reported) reportedHosts[p.id] = reported
+    if (p.pairing.node.isEmpty() && reported.isNotBlank() && reportedHosts[p.id] != reported) {
+        androidx.compose.runtime.SideEffect { reportedHosts[p.id] = reported }
+    }
     return nasName(p)
 }
 
@@ -320,7 +326,9 @@ internal fun UpdateBanner(version: String, onUpdate: () -> Unit, onLater: () -> 
     val c = Titan.colors
     val shape = RoundedCornerShape(16.dp)
     Column(
-        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.accent.copy(alpha = .6f), shape)
+        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth()
+            .glassSurface(shape)
+            .border(1.dp, c.accent.copy(alpha = .6f), shape)
             .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

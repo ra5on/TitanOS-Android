@@ -4,6 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import io.github.ra5on.titanos.ui.theme.LocalGlass
+import io.github.ra5on.titanos.ui.theme.GlassInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -83,5 +87,26 @@ fun DeskWallpaper(custom: Boolean, id: String, light: Boolean, image: ImageBitma
     ) {
         if (image != null) Image(image, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         content()
+    }
+}
+
+/** Sample the desktop wallpaper itself when drawing glass above it. */
+@Composable
+fun DeskWallpaperBackdrop(
+    custom: Boolean, id: String, light: Boolean, image: ImageBitmap?,
+    modifier: Modifier, content: @Composable BoxScope.() -> Unit,
+) {
+    val inherited = LocalGlass.current
+    if (inherited == null || !inherited.effects) {
+        DeskWallpaper(custom, id, light, image, modifier, content)
+        return
+    }
+    val layer = rememberLayerBackdrop()
+    val info = androidx.compose.runtime.remember(inherited, layer) {
+        GlassInfo(layer, inherited.liquid, inherited.blur, true)
+    }
+    Box(modifier) {
+        DeskWallpaper(custom, id, light, image, Modifier.matchParentSize().layerBackdrop(layer))
+        androidx.compose.runtime.CompositionLocalProvider(LocalGlass provides info) { content() }
     }
 }

@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos.settings.pages.network
 
+import io.github.ra5on.titanos.ui.components.ProtectWindow
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
@@ -230,6 +231,7 @@ fun NetworkPage(a: PageArgs) {
         }
     }
     // Ungetestete Änderungen gehen nicht stillschweigend verloren.
+    ProtectWindow(m.dirty && !m.pending, m.busy)
     BackHandler(enabled = m.dirty && !m.pending && !ov.open) {
         ov.confirm(tr.t("netx.unsaved"), tr.t("netx.discardText"), action = tr.t("netcfg.discard"), cancel = tr.t("common.cancel"), danger = true) {
             m.reset()

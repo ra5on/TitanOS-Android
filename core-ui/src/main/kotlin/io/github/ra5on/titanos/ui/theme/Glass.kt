@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import io.github.ra5on.titanos.ui.generated.TitanColors
@@ -105,15 +106,15 @@ object TitanGlass {
     /** Deckkraft der Glasflächen: wie das Web, „Liquid“ etwas klarer. */
     fun alpha(dark: Boolean): Float {
         // Formeln und Werte aus dem Web (erzeugt von web/scripts/android-theme.mjs, ui/generated/TitanGlass.kt).
-        if (glass == 0f) return 1f
+        if (glass == 0f || level == 100) return 1f
         val web = if (dark) WebGlass.darkToneAlpha(glass.roundToInt(), blur.roundToInt()) else WebGlass.lightToneAlpha(glass.roundToInt())
         return if (liquid) (web - 0.14f).coerceAtLeast(if (dark) 0.40f else 0.45f) else web
     }
 
     /** Die Theme-Farben mit Glas: Seiten durchsichtig, Flächen im einen Glaston, Linien und Felder als Tönung der Schrift. */
-    fun colors(base: TitanColors): TitanColors {
+    fun colors(base: TitanColors, useWebDarkTone: Boolean = true): TitanColors {
         val a = alpha(base.dark)
-        val tone = if (base.dark) WebGlass.darkTone.copy(alpha = a) else base.surface.copy(alpha = a)
+        val tone = if (base.dark && useWebDarkTone) WebGlass.darkTone.copy(alpha = a) else base.surface.copy(alpha = a)
         return TitanColors(
             dark = base.dark, bg = Color.Transparent, surface = tone, header = tone,
             border = base.text.copy(alpha = 0.15f), text = base.text, muted = base.muted,
@@ -141,12 +142,13 @@ internal fun glassEffectsAvailable(): Boolean = Build.VERSION.SDK_INT >= 33 && B
  * deckend mit Rahmen wie bisher. Mit Transparenz der Glaston; „Liquid“ mit
  * Unschärfe, Linse am Rand und Lichtkante über dem Hintergrundbild.
  */
-fun Modifier.glassSurface(shape: Shape, color: Color? = null): Modifier = composed {
+fun Modifier.glassSurface(shape: Shape, color: Color? = null, outline: Boolean = true): Modifier = composed {
     val c = Titan.colors
     val glass = LocalGlass.current
     val tone = color ?: c.surface
+    fun Modifier.edge(color: Color) = if (outline) border(1.dp, color, shape) else this
     when {
-        glass == null -> clip(shape).background(tone).border(1.dp, c.border, shape)
+        glass == null || tone.alpha >= 0.999f -> clip(shape).background(tone).edge(c.border)
         glass.liquid && glass.effects && glass.backdrop != null -> {
             val px = with(LocalDensity.current) { glass.blur.toPx() }
             val lensH = with(LocalDensity.current) { 14.dp.toPx() }
@@ -154,16 +156,31 @@ fun Modifier.glassSurface(shape: Shape, color: Color? = null): Modifier = compos
             drawBackdrop(
                 backdrop = glass.backdrop,
                 shape = { shape },
+                shadow = { null },
                 effects = {
                     vibrancy()
                     blur(px)
                     lens(lensH, lensA)
                 },
                 onDrawSurface = { drawRect(tone) },
-            ).clip(shape)
+            ).clip(shape).edge(if (c.dark) Color.White.copy(alpha = .14f) else c.border)
         }
-        glass.liquid -> clip(shape).background(tone).liquidRim(c.dark).border(1.dp, Color.White.copy(alpha = if (c.dark) .22f else .65f), shape)
-        else -> clip(shape).background(tone).border(1.dp, c.border, shape)
+        !glass.liquid && glass.effects && glass.backdrop != null -> {
+            val px = with(LocalDensity.current) { glass.blur.toPx() }
+            drawBackdrop(
+                backdrop = glass.backdrop,
+                shape = { shape },
+                highlight = { null },
+                shadow = { null },
+                effects = {
+                    colorControls(saturation = WebGlass.SATURATION)
+                    blur(px)
+                },
+                onDrawSurface = { drawRect(tone) },
+            ).clip(shape).edge(c.border)
+        }
+        glass.liquid -> clip(shape).background(tone).liquidRim(c.dark).edge(Color.White.copy(alpha = if (c.dark) .22f else .65f))
+        else -> clip(shape).background(tone).edge(c.border)
     }
 }
 

@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.ra5on.titanos.compute.ComputeAccess
-import io.github.ra5on.titanos.ui.components.DeskWallpaper
+import io.github.ra5on.titanos.ui.components.DeskWallpaperBackdrop
 import io.github.ra5on.titanos.ui.components.DeskWallpapers
 import io.github.ra5on.titanos.net.throwIfError
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +34,7 @@ fun wallpaperColors(w: Wallpaper, light: Boolean): List<Color> = DeskWallpapers.
 /** Ob der Hintergrund hell ist (Schrift der Symbole dunkel). */
 fun wallpaperLight(w: Wallpaper, light: Boolean): Boolean = DeskWallpapers.light(w.custom, w.id, light)
 
-private val cache = HashMap<String, ImageBitmap>()
+private val cache = android.util.LruCache<Pair<String, String>, ImageBitmap>(4)
 
 /** Die Adresse des Bildes am NAS, null bei einem gezeichneten Hintergrund. */
 fun wallpaperPath(w: Wallpaper): String? = DeskWallpapers.path(w.custom, w.id, w.version)
@@ -43,9 +43,10 @@ fun wallpaperPath(w: Wallpaper): String? = DeskWallpapers.path(w.custom, w.id, w
 @Composable
 fun WallpaperFill(w: Wallpaper, light: Boolean, access: ComputeAccess?, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit = {}) {
     val path = wallpaperPath(w)
-    var image by remember(path) { mutableStateOf(path?.let { synchronized(cache) { cache[it] } }) }
+    val key = if (access != null && path != null) access.cacheKey to path else null
+    var image by remember(key) { mutableStateOf(key?.let { cache.get(it) }) }
     LaunchedEffect(path, access) {
-        if (path == null || access == null || image != null) return@LaunchedEffect
+        if (key == null || path == null || access == null || image != null) return@LaunchedEffect
         image = runCatching {
             withContext(Dispatchers.IO) {
                 access.execute { base -> Request.Builder().url(base.newBuilder().encodedPath(path.substringBefore('?')).encodedQuery(path.substringAfter('?', "").ifEmpty { null }).build()).build() }.use { r ->
@@ -54,7 +55,7 @@ fun WallpaperFill(w: Wallpaper, light: Boolean, access: ComputeAccess?, modifier
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
                 }
             }
-        }.getOrNull()?.also { synchronized(cache) { cache[path] = it } }
+        }.getOrNull()?.also { cache.put(key, it) }
     }
-    DeskWallpaper(w.custom, w.id, light, image, modifier, content)
+    DeskWallpaperBackdrop(w.custom, w.id, light, image, modifier, content)
 }

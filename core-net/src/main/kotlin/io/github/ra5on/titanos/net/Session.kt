@@ -24,6 +24,7 @@ data class SessionCookie(val name: String, val token: String) {
 class SessionManager(
     private val pairing: () -> Pairing?,
     private val key: DeviceKey,
+    val profileId: String = "",
 ) {
     @Volatile
     private var cookie: SessionCookie? = null
@@ -43,6 +44,7 @@ class SessionManager(
 
     fun forget() {
         cookie = null
+        user = null
     }
 
     /**
@@ -69,7 +71,7 @@ class SessionManager(
             user = s.user
             return fresh
         } catch (e: DeviceUnknownException) {
-            cookie = null
+            forget()
             onDeviceUnknown?.invoke()
             throw e
         }

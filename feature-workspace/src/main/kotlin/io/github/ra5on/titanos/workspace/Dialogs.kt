@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import io.github.ra5on.titanos.ui.components.ConfirmDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,18 @@ import kotlin.math.roundToInt
 /** Die Dialoge des Arbeitsplatzes (DesktopDialogs.svelte). */
 @Composable
 internal fun BoxScope.DeskDialogs(state: WorkspaceState) {
+    if (state.closing != null) {
+        ConfirmDialog(
+            title = t("shares.unsaved"),
+            text = stringResource(R.string.ws_discard_changes),
+            actions = listOf(
+                io.github.ra5on.titanos.ui.components.DialogAction(t("shares.discard"), danger = true, onClick = state::confirmClose),
+                io.github.ra5on.titanos.ui.components.DialogAction(stringResource(io.github.ra5on.titanos.ui.R.string.ui_cancel), onClick = state::cancelClose),
+            ),
+            onDismiss = state::cancelClose,
+        )
+        return
+    }
     when (state.dialog) {
         DeskDialog.Wallpaper -> WallpaperDialog(state)
         DeskDialog.Settings -> SettingsDialog(state)

@@ -78,11 +78,16 @@ class NasRegistryTest {
         assertTrue(NasRegistry.sameNas(pairing(), pairing(server = "nas.tail.ts.net:8443")))
         assertTrue(!NasRegistry.sameNas(pairing(), pairing(user = "anna")))
         assertTrue(!NasRegistry.sameNas(pairing(), pairing(spki = "pinB")))
+        assertTrue(!NasRegistry.sameNas(pairing(spki = ""), pairing()))
         assertTrue(NasRegistry.sameNas(pairing(spki = ""), pairing(spki = "")))
         val registry = NasRegistry(MemoryRegistryStorage(), MemoryRegistryStorage())
         registry.add(NasProfile("n1", pairing()))
         assertEquals("n1", registry.findSame(pairing(server = "x:1"))?.id)
         assertNull(registry.findSame(pairing(user = "anna")))
+        registry.add(NasProfile("n2", pairing(server = "other:8443")))
+        val store = AddingPairingStore(registry, "n3")
+        store.save(pairing())
+        assertEquals(setOf("n1", "n2", "n3"), registry.profiles.map { it.id }.toSet())
     }
 
     @Test

@@ -65,7 +65,7 @@ internal fun workspaceFirst(graph: AppGraph): Boolean {
             settings,
             // Fenster, „Zuletzt“ und eigene Einrichtung je NAS: ein anderes NAS hat andere Programme
             // (beim Umschalten beginnt MainShell neu und lädt die Einrichtung des neuen NAS).
-            graph.activeId + "/" + pairing.user,
+            graph.activeId + "/" + pairing.user + pairing.node.takeIf { it.isNotEmpty() }?.let { "/" + android.net.Uri.encode(it) }.orEmpty(),
             { graph.sessions.user?.role ?: "user" },
             graph.scope,
             directNas = pairing.node.isEmpty(),
@@ -95,13 +95,12 @@ internal fun workspaceFirst(graph: AppGraph): Boolean {
     state.onLock = if (io.github.ra5on.titanos.ui.guard.Guard.available(context)) { { AppLockNow.requests++ } } else null
     // Eine Suche für alles: das Suchfeld der oberen Leiste öffnet „Schnell finden“ (Palette.kt) wie Strg/⌘+K.
     state.onSearch = { graph.openPalette = true }
+    val kyceOn = rememberKyceOn(graph)
     Workspace(
         state,
         program = { win, close ->
-            val first = state.wm.windows.firstOrNull { it.app == "app:files" }?.id
             androidx.compose.runtime.CompositionLocalProvider(
-                LocalFirstFilesWindow provides first,
-                io.github.ra5on.titanos.ui.LocalKyceOn provides rememberKyceOn(graph),
+                io.github.ra5on.titanos.ui.LocalKyceOn provides kyceOn,
             ) { WorkspaceProgram(graph, win, close, state.programOf(win.app)) }
         },
         onAppearance = { state.open("app:settings", "/settings/appearance") },
@@ -134,7 +133,7 @@ private fun WorkspaceRoutes(graph: AppGraph, state: WorkspaceState) {
     LaunchedEffect(graph.paletteLink) {
         val link = graph.paletteLink ?: return@LaunchedEffect
         graph.paletteLink = null
-        openPaletteEntry(context, graph, link, home = {}, later = {})
+        openPaletteEntry(context, graph, link, home = { if (state.wm.windows.any { !it.minimized }) state.wm.showDesktop() }, later = { android.widget.Toast.makeText(context, R.string.app_later_toast, android.widget.Toast.LENGTH_SHORT).show() })
     }
     LaunchedEffect(graph.openProgram) {
         val id = graph.openProgram ?: return@LaunchedEffect
@@ -145,7 +144,7 @@ private fun WorkspaceRoutes(graph: AppGraph, state: WorkspaceState) {
     // Reiter aus der Systemsteuerung (Dateien › Einstellungen, Mitteilungen): hier als Fenster.
     LaunchedEffect(graph.openTab) {
         when (graph.openTab) {
-            "files" -> { state.open("app:files"); graph.files?.push(io.github.ra5on.titanos.files.FilesRoute.Settings) }
+            "files" -> state.open("app:files", "/files/settings")
             "notifications" -> state.open("app:notifications")
             null -> return@LaunchedEffect
         }
@@ -155,13 +154,18 @@ private fun WorkspaceRoutes(graph: AppGraph, state: WorkspaceState) {
     // Mitteilung einer Übertragung: Dateien mit der Seite „Übertragungen“.
     LaunchedEffect(graph.openTransfers) {
         if (graph.openTransfers) {
-            state.open("app:files")
-            graph.files?.let { f -> if (f.route != io.github.ra5on.titanos.files.FilesRoute.Transfers) f.push(io.github.ra5on.titanos.files.FilesRoute.Transfers) }
+            state.open("app:files", "/files/transfers")
             graph.openTransfers = false
         }
     }
     LaunchedEffect(graph.openAbout) { if (graph.openAbout) { state.open("app:about"); graph.openAbout = false } }
     LaunchedEffect(graph.openVpn) { if (graph.openVpn) { state.open("app:vpn"); graph.openVpn = false } }
+    LaunchedEffect(graph.openNasList) { if (graph.openNasList) { state.open("app:naslist"); graph.openNasList = false } }
+    LaunchedEffect(graph.openShortcut) {
+        val id = graph.openShortcut ?: return@LaunchedEffect
+        graph.openShortcut = null
+        state.open(if (id.contains(':')) id else "app:$id")
+    }
     // Startbildschirm und Dock der Handy-Gestaltung (PLAN 117): hier als Fenster; die App-Einstellungen gibt es nur am Handy.
     LaunchedEffect(graph.openHomeSettings) { if (graph.openHomeSettings) { state.open("app:homedock"); graph.openHomeSettings = false } }
     LaunchedEffect(graph.openAppSettings) { graph.openAppSettings = false }
@@ -191,6 +195,7 @@ private fun WorkspaceRoutes(graph: AppGraph, state: WorkspaceState) {
 @Composable
 internal fun WorkspaceProgram(graph: AppGraph, win: Win, close: () -> Unit, selected: Program? = null) {
     val id = win.app.removePrefix("app:")
+    val start = win.href.takeUnless { it.isEmpty() || it == "/" }
     when {
         win.app.startsWith("docker:") || win.app.startsWith("webapp:") -> {
             if (selected == null) Later()
@@ -200,15 +205,17 @@ internal fun WorkspaceProgram(graph: AppGraph, win: Win, close: () -> Unit, sele
                 close,
             )
         }
+        win.app.startsWith("vm:") && graph.sessions.user?.role in setOf("owner", "admin") ->
+            ComputeProgramAt("vms", graph, "/vms/screen?vm=" + android.net.Uri.encode(win.app.removePrefix("vm:")), close)
         id == "files" -> FilesWindow(graph, win)
         id == "photos" -> graph.photos?.let { io.github.ra5on.titanos.photos.PhotosTab(it, {}, graph.files) }
         id == "notifications" -> io.github.ra5on.titanos.notify.NotifyTab(nav = {})
         id == KYCE_PROGRAM -> KyceProgram(graph, close)
         id in PROGRAMS || id == PIM_SYNC -> PimWindow(graph, id, win.href, close)
         // Links (Mitteilungen, Systemsteuerung, andere Programme) landen an ihrer Stelle (Links.kt, I1).
-        id == "appcenter" -> ComputeProgramAt("docker", graph, win.href.ifEmpty { "/docker/catalog" }, close)
-        id in ADMIN_PROGRAMS -> AdminProgramAt(id, graph, win.href.ifEmpty { null }, close)
-        id in COMPUTE_PROGRAMS -> ComputeProgramAt(id, graph, win.href.ifEmpty { null }, close)
+        id == "appcenter" -> ComputeProgramAt("docker", graph, start ?: "/docker/catalog", close)
+        id in ADMIN_PROGRAMS -> AdminProgramAt(id, graph, start, close)
+        id in COMPUTE_PROGRAMS -> ComputeProgramAt(id, graph, start, close)
         id == "vpn" -> io.github.ra5on.titanos.vpn.VpnPage(onBack = close)
         id == "about" -> {
             var nasVersion by remember { mutableStateOf<String?>(null) }
@@ -216,17 +223,11 @@ internal fun WorkspaceProgram(graph: AppGraph, win: Win, close: () -> Unit, sele
             io.github.ra5on.titanos.update.AboutScreen(nasVersion, onBack = close)
         }
         // Systemsteuerung und Konto (E); Sicherheit und Sicherung sind Seiten der Systemsteuerung wie im Web.
-        id in SETTINGS_PROGRAMS -> SettingsProgram(graph, id, close, start = win.href.ifEmpty { null })
-        id == "security" -> SettingsProgram(graph, "settings", close, start = win.href.ifEmpty { "/settings/firewall" })
-        id == "backup" -> SettingsProgram(graph, "settings", close, start = win.href.ifEmpty { "/settings/backups" })
+        id in SETTINGS_PROGRAMS -> SettingsProgram(graph, id, close, start = start)
+        id == "security" -> SettingsProgram(graph, "settings", close, start = start ?: "/settings/firewall")
+        id == "backup" -> SettingsProgram(graph, "settings", close, start = start ?: "/settings/backups")
         id == WORKSPACE_SETTINGS -> io.github.ra5on.titanos.workspace.WorkspaceSettingsPage(close)
-        id == "homedock" -> HomeDockSettingsHost(
-            graph,
-            rememberHomeStore(graph),
-            io.github.ra5on.titanos.home.homePrograms(io.github.ra5on.titanos.home.ALL_PROGRAMS.filter { it.id in graph.paletteProgramIds }),
-            onEdit = close,
-            onBack = close,
-        )
+        id == "homedock" -> WorkspaceHomeEditor(graph, close)
         id == "naslist" -> NasListPage(graph, onBack = close, onAdd = { close(); graph.beginAdd() }, onPhotos = { graph.openPhotos = true })
         else -> Later()
     }
@@ -239,31 +240,27 @@ private fun Later() {
     }
 }
 
-/**
- * Dateien in einem Fenster. Das erste Dateien-Fenster nimmt das Modell der App
- * (Systemsteuerung › Dateien, Teilen, Widgets führen dorthin); jedes weitere
- * hat ein eigenes Modell mit eigenem Ordner und eigener Auswahl.
- */
+/** Each window owns its folder, selection and back stack for its entire lifetime. */
 @Composable
 private fun FilesWindow(graph: AppGraph, win: Win) {
     val context = LocalContext.current
-    val workspaceFirstFiles = LocalFirstFilesWindow.current
-    val shared = graph.files ?: return
     val api = graph.api ?: return
-    val model = if (workspaceFirstFiles == win.id) shared else remember(win.id, api) {
+    val model = remember(win.id, api) {
         io.github.ra5on.titanos.files.FilesModel(context.applicationContext, api, graph.transfers, graph.scope, graph.offline)
     }
-    // `/files?root=…&path=…` aus einem Link: diesen Ordner zeigen.
-    LaunchedEffect(model, win.href) {
+    LaunchedEffect(model, win.href, win.navigation) {
         val root = queryValue(win.href, "root")
+        val page = when (win.href.substringBefore('?')) {
+            "/files/settings" -> io.github.ra5on.titanos.files.FilesRoute.Settings
+            "/files/transfers" -> io.github.ra5on.titanos.files.FilesRoute.Transfers
+            else -> null
+        }
+        if (page != null && page != model.route) model.push(page)
         if (root != null) model.openAt(root, queryValue(win.href, "path").orEmpty())
     }
-    if (model !== shared) androidx.compose.runtime.DisposableEffect(model) { onDispose { model.dispose() } }
+    androidx.compose.runtime.DisposableEffect(model) { onDispose { model.dispose() } }
     io.github.ra5on.titanos.files.FilesTab(model, nav = {})
 }
-
-/** Kennung des ersten (ältesten) Dateien-Fensters. */
-internal val LocalFirstFilesWindow = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
 
 /** Mail, Kalender, Kontakte und der Abgleich in einem Fenster; [href] ist die Stelle (`/mail?…`). */
 @Composable
