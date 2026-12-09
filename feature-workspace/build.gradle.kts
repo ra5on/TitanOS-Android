@@ -38,6 +38,7 @@ roborazzi {
 }
 
 dependencies {
+    implementation(project(":core-model"))
     lintChecks(project(":lint-rules"))
     implementation(project(":core-compute"))
     implementation(project(":core-ui"))

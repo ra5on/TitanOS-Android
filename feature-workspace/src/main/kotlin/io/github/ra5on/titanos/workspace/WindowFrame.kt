@@ -168,7 +168,9 @@ internal fun BoxScope.WindowFrame(state: WorkspaceState, win: Win, program: Prog
                 LocalViewModelStoreOwner provides vmOwner,
                 io.github.ra5on.titanos.ui.components.LocalWindowCloseGuard provides state.closeGuard(win.id),
             ) {
-                Box(Modifier.fillMaxWidth().weight(1f).consumeWindowInsets(WindowInsets.safeDrawing)) { content() }
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).consumeWindowInsets(WindowInsets.safeDrawing)) {
+                    androidx.compose.runtime.CompositionLocalProvider(io.github.ra5on.titanos.ui.LocalProgramWidth provides maxWidth.value.toInt()) { content() }
+                }
             }
         }
         if (win.snap != Snap.Max && !win.minimized) ResizeHandles(state, win, onLive = { live = it })

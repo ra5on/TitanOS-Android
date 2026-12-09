@@ -31,7 +31,7 @@ sealed interface FilesRoute {
     data object Offline : FilesRoute
     data class OfflineFolder(val pin: OfflinePin) : FilesRoute
     data class Viewer(val location: Location, val files: List<FileEntry>, val index: Int) : FilesRoute
-    data class Editor(val location: Location, val name: String) : FilesRoute
+    data class Editor(val location: Location, val name: String, val draftId: String? = null) : FilesRoute
     data class Office(val location: Location, val name: String?, val app: WebApp) : FilesRoute
     data object TrashRoots : FilesRoute
     data class Trash(val root: FileRoot) : FilesRoute
@@ -94,7 +94,9 @@ fun FilesTab(model: FilesModel, nav: @Composable () -> Unit) {
                 model.roots,
                 running = model.transfers.running,
                 finished = model.transfers.finished,
-                offlineSummary = offlineSummary(model.offline),
+                offlineSummary = offlineSummary(model.offline, remember(model.files) {
+                    model.files?.let { TextDrafts(context, it.mediaScope).list().size } ?: 0
+                }),
                 onRoot = { r -> model.openFolder(Location(r)) },
                 onTransfers = { model.push(FilesRoute.Transfers) },
                 onOffline = { model.push(FilesRoute.Offline) },
@@ -115,21 +117,59 @@ fun FilesTab(model: FilesModel, nav: @Composable () -> Unit) {
             BackHandler { model.pop() }
             LaunchedEffect(Unit) { model.transfers.prune() }
             val noApp = stringResource(R.string.tr_open_failed)
-            TransfersScreen(
-                model.transfers.items,
-                onBack = { model.pop() },
-                onCancel = model::cancel,
-                onRetry = model::retry,
-                onClear = { model.transfers.clearFinished() },
-                onOpen = { t -> if (!model.openDownloaded(t)) Toast.makeText(context, noApp, Toast.LENGTH_SHORT).show() },
-                onBackup = model.openPhotos?.let { open -> { _: Transfer -> open() } },
-            )
+            val confirmation = remember { androidx.compose.runtime.mutableStateOf<TransferQueue.LegacyTarget?>(null) }
+            val wrongTarget = stringResource(R.string.tr_scope_changed)
+            Box(Modifier.fillMaxSize()) {
+                TransfersScreen(
+                    model.transfers.items,
+                    onBack = { model.pop() },
+                    onCancel = model::cancel,
+                    onRetry = { id ->
+                        val t = model.transfers.get(id)
+                        if (t?.scope != null) model.retry(id)
+                        else if (t != null) {
+                            confirmation.value = TransferQueue.legacyTarget(t)
+                            if (confirmation.value == null) Toast.makeText(context, wrongTarget, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onClear = { model.transfers.clearFinished() },
+                    onOpen = { t -> if (!model.openDownloaded(t)) Toast.makeText(context, noApp, Toast.LENGTH_SHORT).show() },
+                    onBackup = model.openPhotos?.let { open -> { _: Transfer -> open() } },
+                )
+                confirmation.value?.let { target ->
+                    ConfirmDialog(
+                        title = stringResource(R.string.tr_legacy_title),
+                        text = stringResource(R.string.tr_legacy_target, target.label),
+                        actions = listOf(
+                            DialogAction(stringResource(R.string.tr_retry_short)) {
+                                confirmation.value = null
+                                TransferQueue.confirmLegacy(context, target)
+                            },
+                            DialogAction(stringResource(io.github.ra5on.titanos.ui.R.string.ui_cancel)) {
+                                confirmation.value = null
+                            },
+                        ),
+                        onDismiss = { confirmation.value = null },
+                    )
+                }
+            }
         }
         FilesRoute.Offline -> {
             BackHandler { model.pop() }
             val notYet = stringResource(R.string.off_open_failed)
+            val drafts = remember(model.files) { model.files?.let { TextDrafts(context, it.mediaScope).list() }.orEmpty() }
             OfflineScreen(
-                model.offline,
+                drafts = drafts.map { d ->
+                    val path = d.root.name + "/" + d.path
+                    if (drafts.count { it.root.id == d.root.id && it.path == d.path } > 1)
+                        stringResource(R.string.edit_draft_copy, path, d.copyId.take(8))
+                    else path
+                },
+                onDraft = { index ->
+                    val d = drafts[index]
+                    model.push(FilesRoute.Editor(Location(d.root, d.path.substringBeforeLast('/', "")), d.path.substringAfterLast('/'), d.copyId))
+                },
+                store = model.offline,
                 onBack = { model.pop() },
                 onPin = { p ->
                     if (p.dir) model.push(FilesRoute.OfflineFolder(p))
@@ -178,7 +218,7 @@ fun FilesTab(model: FilesModel, nav: @Composable () -> Unit) {
         }
         is FilesRoute.Editor -> {
             val api = model.files
-            if (api == null) model.pop() else EditorScreen(api, route.location, route.name) { scope.launch { model.reload() }; model.pop() }
+            if (api == null) model.pop() else EditorScreen(api, route.location, route.name, route.draftId) { scope.launch { model.reload() }; model.pop() }
         }
         is FilesRoute.Office -> OfficeScreen(model, route.app, route.location, route.name, onClose = { scope.launch { model.reload() }; model.pop() })
         FilesRoute.TrashRoots -> {

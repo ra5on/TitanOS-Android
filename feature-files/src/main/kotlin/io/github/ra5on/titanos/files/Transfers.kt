@@ -54,6 +54,9 @@ data class Transfer(
     val nas: String = "",
     /** Am gekoppelten NAS selbst, nicht am gewählten Cluster-Knoten (Galerie der Foto-Sicherung). */
     val paired: Boolean = false,
+    val scope: String? = null,
+    /** Set before finish. An absent upload ID after that may already have published the file. */
+    val finishing: Boolean = false,
     /** Download: wo die Datei liegt (content:// in Downloads); Android benennt bei gleichem Namen um. */
     val uri: String? = null,
     val runner: TransferSource = TransferSource.Queue,

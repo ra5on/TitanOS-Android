@@ -81,7 +81,8 @@ internal fun KyceProgram(graph: AppGraph, onClose: () -> Unit) {
         }
         return
     }
-    SettingsProgram(graph, "settings", onClose, start = "/settings/kyce")
+    val path = io.github.ra5on.titanos.model.SYSTEM_APPS.first { it.id == KYCE_PROGRAM }.href
+    NasWebLauncher(graph, "Kyce", path, onClose)
 }
 
 @Composable

@@ -1,5 +1,8 @@
 package io.github.ra5on.titanos
 
+import io.github.ra5on.titanos.ui.components.CloseProtection
+import io.github.ra5on.titanos.ui.components.LocalWindowCloseGuard
+import io.github.ra5on.titanos.ui.components.WindowCloseGuard
 import io.github.ra5on.titanos.ui.components.Snackbar
 import android.widget.Toast
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -92,8 +95,8 @@ internal class Shell(tab: Tab = Tab.Home, admin: String? = null, compute: String
 
     companion object {
         val Saver = listSaver<Shell, String?>(
-            save = { listOf(it.tab.name, it.admin, it.compute) },
-            restore = { Shell(Tab.valueOf(it[0] ?: Tab.Home.name), it[1], it[2]) },
+            save = { listOf(it.tab.name, it.admin, it.compute, it.ownedApp) },
+            restore = { Shell(Tab.valueOf(it[0] ?: Tab.Home.name), it[1], it[2]).apply { ownedApp = it.getOrNull(3) } },
         )
     }
 }
@@ -105,9 +108,11 @@ internal fun MainShell(graph: AppGraph) {
     LaunchedEffect(graph.activeId) { graph.checkPublicCertificates() }
     AppearanceSync(graph)
     // Arbeitsplatz wie im Web (feature-workspace, WorkspaceHost.kt): am Monitor und in breiten Fenstern.
-    if (workspaceFirst(graph)) return
     val context = LocalContext.current
     val shell = rememberSaveable(saver = Shell.Saver) { Shell() }
+    val phoneInUse = shell.tab != Tab.Home || shell.draft != null || shell.ownedApp != null ||
+        shell.admin != null || shell.compute != null || graph.openProgram != null || shell.watchPair
+    if (workspaceFirst(graph, phoneInUse)) return
     val api = graph.api ?: return
     val files = graph.files ?: return
     val photos = graph.photos ?: return
@@ -203,6 +208,7 @@ internal fun MainShell(graph: AppGraph) {
             "files" -> shell.tab = Tab.Files
             "photos" -> shell.tab = Tab.Photos
             // Freigaben, Speicher, Benutzer, Plugins, Werkzeuge (Ablage und Werkzeuge) wie im Web.
+            "plugins" -> openLink(context, graph, "/apps", toastLater)
             in ADMIN_PROGRAMS -> shell.admin = id
             // Mail, Kalender, Kontakte (feature-mail, feature-pim) in voller Größe.
             in PROGRAMS -> graph.openProgram = id
@@ -243,6 +249,16 @@ internal fun MainShell(graph: AppGraph) {
     }
     val active = activeKey()
     val onHome = active == DOCK_HOME
+
+    val guard = remember(shell) { WindowCloseGuard() }
+    var leave by remember(shell) { mutableStateOf<(() -> Unit)?>(null) }
+    fun navigate(action: () -> Unit) {
+        when (guard.status()) {
+            CloseProtection.Clean -> action()
+            CloseProtection.Unsaved -> leave = action
+            CloseProtection.Busy -> Unit
+        }
+    }
 
     fun onDock(key: String) {
         if (key == activeKey()) {
@@ -287,7 +303,7 @@ internal fun MainShell(graph: AppGraph) {
         }
     }) else null
     val dock = @Composable {
-        DockBar(dockItems, active, shown.dock.labels, ::onDock, dropSlot = shell.dockSlot, geometry = dockGeometry,
+        DockBar(dockItems, active, shown.dock.labels, { id -> navigate { onDock(id) } }, dropSlot = shell.dockSlot, geometry = dockGeometry,
             opacity = (shell.draft ?: shown).dock.opacity, editing = shell.draft != null, onEdit = editDock,
             onReorder = { key, position ->
                 val slot = dockGeometry.slotAt(position, reach)
@@ -355,7 +371,7 @@ internal fun MainShell(graph: AppGraph) {
         io.github.ra5on.titanos.ui.components.TabItem(BAR_FILES, stringResource(UiR.string.ui_nav_files), io.github.ra5on.titanos.ui.theme.TitanIcons.folder),
         io.github.ra5on.titanos.ui.components.TabItem(BAR_ACCOUNT, stringResource(UiR.string.ui_nav_account), io.github.ra5on.titanos.ui.theme.TitanIcons.user, note = updateNote),
     )
-    val tabBar = @Composable { io.github.ra5on.titanos.ui.components.TabBar(barItems, barKey(), ::onBar, vertical = landscape) }
+    val tabBar = @Composable { io.github.ra5on.titanos.ui.components.TabBar(barItems, barKey(), { id -> navigate { onBar(id) } }, vertical = landscape) }
 
     // Dock immer (ab Werk) auch in Programmen; aus: nur auf der Startseite, und wie in 1.00 auf den
     // ersten Seiten von Dateien, Fotos und Mitteilungen (die zeichnen es dann selbst).
@@ -364,7 +380,7 @@ internal fun MainShell(graph: AppGraph) {
     val shellDock = !computeOpen && !ime && (webBar || shown.dock.always || onHome)
     val tabNav: @Composable () -> Unit = if (webBar || shown.dock.always) ({}) else dock
     val content = @Composable {
-        androidx.compose.runtime.CompositionLocalProvider(io.github.ra5on.titanos.home.LocalOwnAppIcon provides
+        androidx.compose.runtime.CompositionLocalProvider(LocalWindowCloseGuard provides guard, io.github.ra5on.titanos.home.LocalOwnAppIcon provides
             { app, size -> PhoneOwnAppIcon(graph, app, size) }) {
             ShellContent(graph, shell, home, store, files, photos, tabNav, ::openProgram, ::closeAll, toastLater, dockDrop, showMenu = !webBar, onTransfers = ::showTransfers)
         }
@@ -409,6 +425,20 @@ internal fun MainShell(graph: AppGraph) {
                 ),
                 onDismiss = { if (files.saved == t) files.saved = null },
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (bottom) 88.dp else 16.dp),
+            )
+        }
+        leave?.let { action ->
+            ConfirmDialog(
+                title = stringResource(R.string.app_leave_edit),
+                text = stringResource(R.string.app_leave_unsaved),
+                actions = listOf(
+                    DialogAction(stringResource(UiR.string.ui_cancel)) { leave = null },
+                    DialogAction(stringResource(R.string.app_leave_confirm), danger = true) {
+                        leave = null
+                        action()
+                    },
+                ),
+                onDismiss = { leave = null },
             )
         }
         shell.repairPin?.let { pin ->

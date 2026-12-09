@@ -40,9 +40,10 @@ import java.time.Instant
 
 /** Zusammenfassung für die Zeile „Offline verfügbar“ (Entwurf 20). */
 @Composable
-fun offlineSummary(store: OfflineStore): String {
+fun offlineSummary(store: OfflineStore, draftCount: Int = 0): String {
     val dirs = store.pins.count { it.dir }
     val files = store.pins.sumOf { it.files }
+    if (draftCount > 0) return stringResource(R.string.off_draft_count, draftCount)
     return if (store.pins.isEmpty()) stringResource(R.string.off_none_short)
     else stringResource(R.string.off_summary, dirs, files, Format.bytes(store.usedBytes))
 }
@@ -67,6 +68,8 @@ fun OfflineScreen(
     onSyncNow: () -> Unit,
     onWifiOnly: (Boolean) -> Unit,
     bottomBar: @Composable () -> Unit,
+    drafts: List<String> = emptyList(),
+    onDraft: (Int) -> Unit = {},
 ) {
     val c = Titan.colors
     val on = stringResource(UiR.string.ui_on)
@@ -81,7 +84,13 @@ fun OfflineScreen(
             Modifier.padding(top = 14.dp, bottom = 4.dp),
             icon = TitanIcons.sync,
         )
-        if (store.pins.isEmpty()) {
+        if (drafts.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.edit_drafts))
+            Card {
+                drafts.forEachIndexed { index, label -> ListRow(label, onClick = { onDraft(index) }) }
+            }
+        }
+        if (store.pins.isEmpty() && drafts.isEmpty()) {
             EmptyState(stringResource(R.string.files_offline), stringResource(R.string.off_none), Modifier.padding(top = 24.dp))
         }
         val dirs = store.pins.filter { it.dir }

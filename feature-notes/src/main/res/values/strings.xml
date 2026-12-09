@@ -32,4 +32,7 @@
     <string name="notes_md_code">Code</string>
     <string name="notes_md_copy">Kopieren</string>
     <string name="notes_md_table_copy">Tabelle kopieren</string>
+    <string name="notes_local_draft">Lokaler Entwurf. Speichern gleicht die Notiz mit dem NAS ab.</string>
+    <string name="notes_keep_local">Entwurf behalten und schließen</string>
+    <string name="notes_save_separate">Als eigene neue Notiz speichern</string>
 </resources>

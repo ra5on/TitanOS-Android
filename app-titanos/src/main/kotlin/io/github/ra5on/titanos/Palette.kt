@@ -1,5 +1,7 @@
 package io.github.ra5on.titanos
 
+import io.github.ra5on.titanos.compute.personalCatalog
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -140,12 +142,9 @@ internal val PALETTE_PAGES = listOf(
  * Programme der Startseite, die das Web nicht als Seite der Palette führt
  * (Mail, Kalender, Kontakte, Kyce, Terminal …): ihre Adresse im Web.
  */
-internal fun programHref(id: String): String = when (id) {
-    "backup" -> "/settings/backups"
-    "security" -> "/settings/firewall"
-    // Das Web leitet /logs dorthin um; so steht „Protokolle“ nur einmal da.
-    "logs" -> "/tools/logs"
-    else -> "/$id"
+internal fun programHref(id: String): String {
+    val catalogId = if (id == "plugins") "appcenter" else id
+    return io.github.ra5on.titanos.model.SYSTEM_APPS.firstOrNull { it.id == catalogId }?.href ?: "/$id"
 }
 
 /** Seiten nur der App (Menü der Startseite): Fotos, VPN, NAS und Konten, Abgleich, Arbeitsplatz, Über die App. */
@@ -229,7 +228,7 @@ internal suspend fun loadPaletteDynamic(graph: AppGraph, admin: Boolean, web: (S
     val out = ArrayList<PaletteEntry>()
     graph.pairing?.let { pairing ->
         val access = io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
-        for (app in ownApps(access, pairing.node.isEmpty())) {
+        for (app in access.personalCatalog(pairing.node.isEmpty()).available) {
             out += PaletteEntry(app.key, app.label, web("nav.apps"))
         }
     }

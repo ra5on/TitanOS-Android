@@ -47,17 +47,23 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
   // Wie das Programm das offene Dokument selbst nennt, wenn es nach „Speichern unter“ anders heißt (appName im Web).
   let appName = '';
   let ready = false;
+  let retriedRenderer = false;
   let queue = Promise.resolve();
   let seq = 0;
   const asks = new Map();
 
-  const post = (msg, transfer) => { if (frame.contentWindow) frame.contentWindow.postMessage(msg, '*', transfer || []); };
+  const post = (msg, transfer) => { if (frame.contentWindow) frame.contentWindow.postMessage(msg, location.origin, transfer || []); };
   const url = (p, q) => '/api/v1/' + p + '?' + new URLSearchParams(q).toString();
   const base = (p) => p.split('/').pop();
   const dirOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
   const join = (d, n) => (d ? d + '/' + n : n);
   const extOf = (n) => (n.includes('.') ? n.split('.').pop().toLowerCase() : '');
   const same = (a, b) => a.normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase();
+
+  const tickets = new WeakMap();
+  function acknowledge(bytes, ok) {
+    post({ type: 'webapp-saved', ok: !!ok, ticket: tickets.get(bytes) });
+  }
 
   function ask(kind, data) {
     return new Promise((resolve) => { const id = ++seq; asks.set(id, resolve); B.ask(kind, JSON.stringify(data), id).catch(() => { asks.delete(id); resolve(null); }); });
@@ -131,11 +137,11 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
       const r = await B.writeLocal(toB64(m.bytes));
       if (r === 'ok') B.saved(cfg.name);
       else B.error('save', r);
-      post({ type: 'webapp-saved', ok: r === 'ok' });
+      acknowledge(m.bytes, r === 'ok');
       return;
     }
     if (await ask("created", {name}) === "phone") await B.keepOnPhone(name, toB64(m.bytes));
-    post({ type: 'webapp-saved', ok: false });
+    acknowledge(m.bytes, false);
   }
 
   async function openDoc() {
@@ -195,7 +201,7 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
     if (r.ok) {
       doc.mtime = await mtimeOf(r);
       B.saved(doc.path);
-      post({ type: 'webapp-saved', ok: true });
+      acknowledge(bytes, true);
       return;
     }
     const code = await errorCode(r);
@@ -206,14 +212,14 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
       } else if (answer === 'copy') {
         const copy = await ask("saveas", {name: copyName(base(doc.path))});
         const ok = copy && await writeNew(copy, bytes, true);
-        post({ type: 'webapp-saved', ok: false });
+        acknowledge(bytes, ok);
         return ok;
       }
-      post({ type: 'webapp-saved', ok: false });
+      acknowledge(bytes, false);
       return;
     }
     B.error('save', code);
-    post({ type: 'webapp-saved', ok: false });
+    acknowledge(bytes, false);
   }
 
   function copyName(name) {
@@ -225,6 +231,11 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
 
   async function onSave(m) {
     const bytes = m.bytes;
+    if (!cfg.writable) {
+      B.error('save', 'read_only_share');
+      acknowledge(bytes, false);
+      return;
+    }
     const name = String(m.name || (doc ? base(doc.path) : 'Dokument'));
     const t = target(name, !!m.saveAs);
     if (t === 'original') return writeOriginal(bytes);
@@ -232,14 +243,14 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
       const answer = await ask('created', { name });
       if (answer === 'nas') await writeNew(name, bytes, false);
       else if (answer === 'phone') B.keepOnPhone(name, toB64(bytes));
-      post({ type: 'webapp-saved', ok: false });
+      acknowledge(bytes, false);
       return;
     }
     const answer = await ask('saveas', { name });
-    if (!answer) { post({ type: 'webapp-saved', ok: false }); return; }
+    if (!answer) { acknowledge(bytes, false); return; }
     const ok = await writeNew(answer, bytes, true);
     if (ok) appName = base(name);
-    post({ type: 'webapp-saved', ok });
+    acknowledge(bytes, ok);
   }
 
   window.addEventListener('message', (ev) => {
@@ -253,17 +264,30 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
         B.ready();
         if (cfg.local) openLocal();
         else if (doc) openDoc();
-        else if (cfg.startNew) post({ type: 'webapp-command', command: 'new' });
+        else if (cfg.blankWorkbook) {
+          const bytes = fromB64(cfg.blankWorkbook);
+          post({ type: 'webapp-open', name: 'Book.xlsx', bytes }, [bytes]);
+        } else if (cfg.startNew) post({ type: 'webapp-command', command: 'new' });
         break;
       case 'webapp-save':
         if (!(m.bytes instanceof ArrayBuffer)) return;
-        queue = queue.then(() => (cfg.local ? saveLocal(m) : onSave(m))).catch((e) => B.error('save', String(e && e.message || e)));
+        if (typeof m.ticket === 'string' && m.ticket.length <= 128) tickets.set(m.bytes, m.ticket);
+        queue = queue.then(() => (cfg.local ? saveLocal(m) : onSave(m))).catch((e) => { acknowledge(m.bytes, false); B.error('save', String(e && e.message || e)); });
         break;
       case 'webapp-dirty':
         B.dirty(!!m.dirty);
         break;
       case 'webapp-failed':
-        B.error('failed', String(m.text || ''));
+        // T-Word supports a WebGL2 renderer when the WebGPU adapter cannot start its canvas.
+        const graphicsFailure = !ready && /texture_dimension|webgpu|webgl|graphics adapter/i.test(String(m.text || ''));
+        if (graphicsFailure && cfg.wordRendererFallback && !retriedRenderer) {
+          retriedRenderer = true;
+          const compatible = new URL(cfg.src, location.origin);
+          compatible.searchParams.set('webgl', '1');
+          frame.src = compatible.href;
+          break;
+        }
+        B.error(graphicsFailure ? 'graphics' : 'failed', String(m.text || ''));
         break;
       case 'webapp-pick':
         B.pick(String(m.accept || ''), !!m.multiple);

@@ -1,5 +1,7 @@
 package io.github.ra5on.titanos
 
+import io.github.ra5on.titanos.compute.personalCatalog
+
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,7 +27,7 @@ internal fun homeModel(graph: AppGraph, api: io.github.ra5on.titanos.net.TitanAp
     return viewModel(key = "home-" + graph.activeId + "-" + pairing.device + "-" + pairing.node + "-" + pairing.addresses.hashCode()) {
         val compute = io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
         HomeModel(api, { graph.sessions.user?.role ?: "user" }, pairing.nodeName.ifBlank { pairing.hostname }, ownApps = {
-            ownApps(compute, direct = pairing.node.isEmpty())
+            compute.personalCatalog(direct = pairing.node.isEmpty())
         }) { kind ->
             // Widgets „Container“ und „VMs“ mit denselben Listen wie am Arbeitsplatz.
             val data = io.github.ra5on.titanos.workspace.DeskData(compute)

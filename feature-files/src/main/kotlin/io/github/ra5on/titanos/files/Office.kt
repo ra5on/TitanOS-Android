@@ -78,7 +78,7 @@ import java.io.ByteArrayInputStream
 
 /** Welches Office-Programm eine Datei öffnet (wie chosenApp in protocol.ts). */
 object OfficeChoice {
-    fun appsFor(ext: String, apps: List<WebApp>): List<WebApp> = apps.filter { it.ready && ext in it.types }
+    fun appsFor(ext: String, apps: List<WebApp>): List<WebApp> = apps.filter { it.ready && it.trusted == true && ext in it.types }
 
     /** Die Wahl des Kontos, sonst die Vorgabe des Katalogs, sonst das erste passende Programm; null: TitanOS selbst. */
     fun chosen(name: String, apps: List<WebApp>, prefs: Map<String, String>, titanosShows: Boolean): WebApp? {
@@ -146,7 +146,7 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
     var current by remember { mutableStateOf(name) }
     var notice by remember { mutableStateOf<String?>(null) }
     var web by remember { mutableStateOf<WebView?>(null) }
-    val accessRule = remember(location, local, name) { OfficeRule(location.root.id, if (local == null) name?.let(location::full) else null) }
+    val accessRule = remember(location, local, name) { OfficeRule(location.root.id, if (local == null) name?.let(location::full) else null, location.root.writable && local == null) }
     val main = remember { Handler(Looper.getMainLooper()) }
     val texts = OfficeTexts(
         certificate = stringResource(R.string.office_certificate),
@@ -156,6 +156,8 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
         copyWord = stringResource(R.string.office_copy_word),
     )
     val errorText = stringResource(R.string.office_error)
+    val graphicsText = stringResource(R.string.office_graphics_unavailable, app.name)
+    val readOnlyText = stringResource(R.string.office_readonly_error)
     fun answer(id: Int, value: String?) {
         val js = "window.titanAnswer($id, ${if (value == null) "null" else JsonPrimitive(value)})"
         web?.evaluateJavascript(js, null)
@@ -190,8 +192,8 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                     backLabel = stringResource(UiR.string.ui_back),
                     actions = {
                         Text(app.name, style = TitanType.small, color = c.muted)
-                        IconButton(TitanIcons.check, stringResource(R.string.edit_save), { web?.evaluateJavascript("window.titanCommand('save')", null) })
-                        IconButton(TitanIcons.download, stringResource(R.string.office_save_as), { web?.evaluateJavascript("window.titanCommand('save-as')", null) })
+                        if (app.types.isNotEmpty()) IconButton(TitanIcons.check, stringResource(R.string.edit_save), { web?.evaluateJavascript("window.titanCommand('save')", null) })
+                        if (app.types.isNotEmpty()) IconButton(TitanIcons.download, stringResource(R.string.office_save_as), { web?.evaluateJavascript("window.titanCommand('save-as')", null) })
                     },
                 )
             }
@@ -201,7 +203,10 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
             if (h != null && failed == null) {
                 val bridge = remember(h) {
                     OfficeBridge(
-                        config = officeConfig(app, location, name, model.userName.orEmpty(), texts.copyWord, local),
+                        config = officeConfig(app, location, name, model.userName.orEmpty(), texts.copyWord, local,
+                            blankWorkbook = if (local == null && name == null && app.opensBlankWorkbook) {
+                                context.resources.openRawResource(R.raw.blank_workbook).use { Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) }
+                            } else null),
                         readLocal = { local?.let { l -> Base64.encodeToString(context.contentResolver.openInputStream(l.uri)!!.let { FilesApi.readLimited(it, LOCAL_LIMIT) }, Base64.NO_WRAP) }.orEmpty() },
                         writeLocal = { b64 ->
                             val l = local
@@ -213,7 +218,13 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                         put = { target, b64 -> officePut(h, target, b64, accessRule) },
                         onAsk = { a -> main.post { askName = a.name; ask = a } },
                         onDirty = { d -> main.post { dirty = d } },
-                        onError = { kind, code -> main.post { notice = String.format(errorText, kind, code) } },
+                        onError = { kind, code -> main.post {
+                            notice = when {
+                                kind == "graphics" -> graphicsText
+                                code == "read_only_share" -> readOnlyText
+                                else -> String.format(errorText, kind, code)
+                            }
+                        } },
                         onSaved = { path -> main.post { notice = texts.saved; current = path.substringAfterLast('/'); dirty = false; scope.launch { model.reload() } } },
                         onPick = { accept, _ -> main.post { pick.launch(acceptTypes(accept)) } },
                         onKeep = { n, b64 ->
@@ -379,11 +390,12 @@ internal fun otherName(name: String): String {
 private data class OfficeTexts(val certificate: String, val unreachable: String, val saved: String, val keptOnPhone: String, val copyWord: String)
 
 /** Was die Rahmenseite beim Start bekommt (wie appSrc in protocol.ts). */
-internal fun officeConfig(app: WebApp, location: Location, name: String?, author: String, copyWord: String, local: LocalDoc? = null): String {
+internal fun officeConfig(app: WebApp, location: Location, name: String?, author: String, copyWord: String, local: LocalDoc? = null, blankWorkbook: String? = null): String {
     val src = app.url!!.trimEnd('/') + "/?" + listOf("author" to author, "bridge" to app.bridge, "app" to app.id)
         .joinToString("&") { (k, v) -> k + "=" + java.net.URLEncoder.encode(v, "UTF-8").replace("+", "%20") }
     return buildJsonObject {
         put("src", src)
+        put("wordRendererFallback", app.id == "t-word" && app.trusted == true)
         put("root", location.root.id)
         put("dir", location.path)
         put("path", name?.let { location.full(it) })
@@ -392,7 +404,8 @@ internal fun officeConfig(app: WebApp, location: Location, name: String?, author
         put("copyWord", copyWord)
         put("local", local != null)
         put("name", local?.name ?: name)
-        put("writable", local?.writable ?: true)
+        put("writable", local?.writable ?: location.root.writable)
+        blankWorkbook?.let { put("blankWorkbook", it) }
         put("types", buildJsonArray { app.types.forEach { add(JsonPrimitive(it)) } })
     }.toString()
 }
@@ -429,7 +442,7 @@ internal fun validOfficeName(name: String): Boolean =
         name.none { it == '/' || it == '\\' || it.isISOControl() }
 
 /** A message cannot grant access. Only the native save dialog can confirm a second name. */
-internal class OfficeRule(private val root: String, private val original: String?) {
+internal class OfficeRule(private val root: String, private val original: String?, private val writable: Boolean = true) {
     private var selected: String? = null
     private var overwrite = false
     private var exported: String? = null
@@ -445,7 +458,7 @@ internal class OfficeRule(private val root: String, private val original: String
         return true
     }
     @Synchronized fun allows(url: okhttp3.HttpUrl, write: Boolean): Boolean {
-        if (closed || url.username.isNotEmpty() || url.password.isNotEmpty() || url.fragment != null) return false
+        if ((write && !writable) || closed || url.username.isNotEmpty() || url.password.isNotEmpty() || url.fragment != null) return false
         if (url.queryParameterNames.any { it !in setOf("root", "path", "expect") } ||
             url.queryParameterNames.size != url.querySize || url.queryParameter("root") != root) return false
         val path = url.queryParameter("path") ?: return false

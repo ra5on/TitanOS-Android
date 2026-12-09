@@ -52,7 +52,7 @@ private val EXTRA = listOf(
  * er auch in einem schmaleren Fenster (wie im Web).
  */
 @Composable
-internal fun workspaceFirst(graph: AppGraph): Boolean {
+internal fun workspaceFirst(graph: AppGraph, phoneInUse: Boolean): Boolean {
     val pairing = graph.pairing ?: return false
     val context = LocalContext.current
     val settings = remember { WorkspaceSettings.of(context) }
@@ -73,7 +73,7 @@ internal fun workspaceFirst(graph: AppGraph): Boolean {
     }
     // Nur in dieser Sitzung gezeigt hält er sich (gemerkte Fenster vom letzten Mal halten ihn nicht am Handy fest).
     var shown by remember(pairing) { mutableStateOf(false) }
-    if (!showWorkspace(settings.mode, width, external, holding = shown && state.wm.windows.isNotEmpty())) {
+    if ((!shown && phoneInUse && settings.mode == io.github.ra5on.titanos.workspace.WorkspaceMode.Auto) || !showWorkspace(settings.mode, width, external, holding = shown && state.wm.windows.any { !it.minimized })) {
         shown = false
         return false
     }

@@ -149,12 +149,19 @@ internal fun ShellContent(
     // Innere Seiten (Ordner, Übertragungen) haben eigene Zurück-Handler, die zuerst greifen.
     if (shell.tab != Tab.Home) BackHandler { shell.tab = Tab.Home }
     shell.ownedApp?.let { key ->
-        val app = home.state.programs.firstOrNull { it.ownedApp?.key == key }?.ownedApp
+        val current = home.state.programs.firstOrNull { it.ownedApp?.key == key }?.ownedApp
+        // Preserve the running editor on a failed refresh. All NAS operations use its scoped connection.
+        var last by remember(graph.pairing, key) { mutableStateOf(current) }
+        androidx.compose.runtime.SideEffect { if (current != null) last = current }
+        val app = current ?: last?.takeIf { home.state.loading || (home.state.catalog.incomplete && !home.state.catalog.denied) }
         if (app != null) {
             key(shell.epoch(key)) { OwnedAppLauncher(graph, app) { shell.ownedApp = null } }
             return
-        } else {
-            LaunchedEffect(key) { shell.ownedApp = null }
+        } else if (!home.state.loading) {
+            BackHandler { shell.ownedApp = null }
+            io.github.ra5on.titanos.ui.components.TitanButton(stringResource(R.string.own_app_unreachable),
+                { shell.ownedApp = null })
+            return
         }
     }
     // Ablage und Werkzeuge (Speicher, Freigaben, Benutzer, Plugins, Werkzeuge): eigene Seiten über der Leiste (Admin.kt).
@@ -316,6 +323,8 @@ internal fun ShellContent(
             val canDocker = admin && programs.any { it.id == "docker" }
             val canVms = admin && programs.any { it.id == "vms" }
             AppsTab(
+                catalog = home.state.catalog,
+                disabled = home.state.disabled,
                 programs = programs,
                 docker = data.docker?.map { AppsEntry(it.key, it.label, it.running) },
                 vms = data.vms?.map { AppsEntry(it.key, it.label, it.running) },
@@ -324,6 +333,7 @@ internal fun ShellContent(
                 onDocker = { app -> openLink(context, graph, "/docker/apps/" + android.net.Uri.encode(app), toastLater) },
                 onVm = { vm -> openLink(context, graph, "/vms?vm=" + android.net.Uri.encode(vm), toastLater) },
                 load = {
+                    home.load()
                     val dockerOk = !canDocker || data.dockerList()?.isSuccess == true
                     val vmsOk = !canVms || data.vmList()?.isSuccess == true
                     dockerOk to vmsOk

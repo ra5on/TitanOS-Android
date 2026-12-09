@@ -252,7 +252,11 @@ class Wm(private val clock: () -> Long = System::currentTimeMillis) {
     }
 
     /** Wo ein Fenster gezeichnet wird: angedockt oder frei, nie unter dem Dock. */
-    fun shownRect(win: Win): Rect = snapRect(win.snap) ?: clearOfDock(win.rect)
+    fun shownRect(win: Win): Rect {
+        // On the cover display the whole active window is usable; retain its desktop geometry.
+        if (area.w < 600) return requireNotNull(snapRect(Snap.Max))
+        return snapRect(win.snap) ?: clearOfDock(win.rect)
+    }
 
     /** Wohin ein an (x, y) gezogenes Fenster andocken würde (snapAt). */
     fun snapAt(x: Int, y: Int): Snap? {

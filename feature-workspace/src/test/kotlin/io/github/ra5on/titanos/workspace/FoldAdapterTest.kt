@@ -36,8 +36,8 @@ class FoldAdapterTest {
     }
 
     @Test
-    fun openFlatStaysFlat() {
-        assertEquals(Posture.Flat, foldOf(TestWindowLayoutInfo(listOf(feature(FoldingFeature.State.FLAT, FoldingFeature.Orientation.VERTICAL)))).posture)
+    fun aFlatSeparatingHingeStillReservesItsPhysicalGap() {
+        assertEquals(Posture.Book, foldOf(TestWindowLayoutInfo(listOf(feature(FoldingFeature.State.FLAT, FoldingFeature.Orientation.VERTICAL)))).posture)
         assertEquals(Posture.Flat, foldOf(TestWindowLayoutInfo(emptyList())).posture)
     }
 }

@@ -140,7 +140,7 @@ class WmTest {
         assertFalse(showWorkspace(WorkspaceMode.Auto, 1279, externalDisplay = false, holding = false))
         assertTrue(showWorkspace(WorkspaceMode.Auto, 960, externalDisplay = true, holding = false))
         assertTrue(showWorkspace(WorkspaceMode.Auto, 1000, externalDisplay = false, holding = true))
-        assertFalse(showWorkspace(WorkspaceMode.Auto, 412, externalDisplay = false, holding = true))
+        assertTrue(showWorkspace(WorkspaceMode.Auto, 412, externalDisplay = false, holding = true))
         assertTrue(showWorkspace(WorkspaceMode.Always, 412, externalDisplay = false, holding = false))
         assertFalse(showWorkspace(WorkspaceMode.Never, 2560, externalDisplay = true, holding = true))
     }

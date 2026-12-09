@@ -43,6 +43,7 @@ private fun normalize(path: String): String {
         "backups" -> "/settings/backups$rest"
         "logs" -> "/tools/logs$rest"
         "notizen" -> "/notes$rest"
+        "kyce" -> "/agent$rest"
         "apps" -> "/docker/catalog"
         else -> path
     }

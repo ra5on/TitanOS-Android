@@ -69,9 +69,12 @@ data class EditorState(
  * bleibt), die vorige Fassung (`.prev`) ansehen und zurückholen.
  */
 @Composable
-fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () -> Unit) {
+fun EditorScreen(api: FilesApi, location: Location, name: String, draftId: String? = null, onClose: () -> Unit) {
     val path = location.full(name)
-    var s by remember(path) { mutableStateOf(EditorState()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val drafts = remember(api) { TextDrafts(context, api.mediaScope) }
+    var journal by remember(api, location.root.id, path, draftId) { mutableStateOf(drafts.get(location.root.id, path, draftId)) }
+    var s by remember(api, location.root.id, path, draftId) { mutableStateOf(EditorState()) }
     var askClose by remember { mutableStateOf(false) }
     var showPrevious by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -84,7 +87,22 @@ fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () ->
         e is ApiException -> FilesError.Other("${e.status} ${e.code}")
         else -> FilesError.Offline
     }
-    LaunchedEffect(path) {
+    fun change(text: String) {
+        val d = journal?.copy(text = text) ?: TextDraft(location.root, path, s.original, text, s.version)
+        if (text == s.original) {
+            journal?.let(drafts::remove)
+            journal = null
+        } else {
+            journal = drafts.put(d, journal)
+        }
+        s = s.copy(draft = text, saved = false)
+    }
+    LaunchedEffect(api, location.root.id, path, draftId) {
+        val d = journal
+        if (d != null) {
+            s = EditorState(loading = false, original = d.original, draft = d.text, version = d.version)
+            return@LaunchedEffect
+        }
         s = try {
             val doc = api.text(location.root.id, path)
             EditorState(loading = false, original = doc.content, draft = doc.content, version = doc.version)
@@ -94,13 +112,18 @@ fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () ->
             EditorState(loading = false, error = errorOf(e))
         }
     }
-    fun save(force: Boolean) {
+    fun save(copy: Boolean) {
+        val d = journal ?: return
+        if (s.saving || !location.root.writable) return
+        s = s.copy(saving = true, error = null, saved = false)
         scope.launch {
-            s = s.copy(saving = true, error = null, saved = false)
             try {
-                val version = if (force) api.text(location.root.id, path).version else s.version
-                val doc = api.saveText(location.root.id, path, s.draft, version)
-                s = s.copy(saving = false, original = doc.content, draft = doc.content, version = doc.version, saved = true, conflict = false)
+                val verified = syncTextDraft(api, d, copy)
+                drafts.remove(d)
+                journal = null
+                if (copy) onClose()
+                else s = EditorState(loading = false, original = verified.content, draft = verified.content,
+                    version = verified.version, saved = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -121,7 +144,7 @@ fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () ->
             showPrevious = true
         }
     }
-    val close = { if (s.dirty) askClose = true else onClose() }
+    val close = { if (!s.saving) { if (s.dirty) askClose = true else onClose() } }
     io.github.ra5on.titanos.ui.components.ProtectWindow(s.dirty, s.saving)
     BackHandler(onBack = close)
     val c = Titan.colors
@@ -145,7 +168,7 @@ fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () ->
                             when {
                                 s.loading -> UiR.string.ui_loading
                                 s.saving -> R.string.edit_saving
-                                s.dirty -> R.string.edit_unsaved
+                                s.dirty -> R.string.edit_local_draft
                                 s.saved -> R.string.edit_saved
                                 else -> R.string.edit_unchanged
                             },
@@ -161,11 +184,12 @@ fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () ->
                         Modifier.padding(bottom = 10.dp),
                     )
                 }
-                if (!s.loading && s.error?.let { it is FilesError.NotText } != true) {
+                if (!s.loading && s.version.isNotEmpty()) {
                     val shape = RoundedCornerShape(12.dp)
                     BasicTextField(
                         value = s.draft,
-                        onValueChange = { s = s.copy(draft = it, saved = false) },
+                        onValueChange = ::change,
+                        readOnly = !location.root.writable || s.saving,
                         textStyle = TitanType.small.copy(fontFamily = FontFamily.Monospace, color = c.text),
                         cursorBrush = SolidColor(c.accent),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp).clip(shape).background(c.surface).border(1.dp, c.border, shape).padding(12.dp),
@@ -178,9 +202,9 @@ fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () ->
         if (s.conflict) {
             ConfirmDialog(
                 title = stringResource(R.string.edit_conflict_title),
-                text = stringResource(R.string.edit_conflict_text),
+                text = stringResource(R.string.edit_draft_conflict),
                 actions = listOf(
-                    DialogAction(stringResource(R.string.edit_overwrite), danger = true) { s = s.copy(conflict = false); save(true) },
+                    DialogAction(stringResource(R.string.edit_sync_copy)) { s = s.copy(conflict = false); save(true) },
                     DialogAction(stringResource(R.string.edit_keep_draft)) { s = s.copy(conflict = false) },
                 ),
                 onDismiss = { s = s.copy(conflict = false) },
@@ -191,7 +215,8 @@ fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () ->
                 title = stringResource(R.string.edit_discard_title),
                 text = stringResource(R.string.edit_discard_text),
                 actions = listOf(
-                    DialogAction(stringResource(R.string.edit_discard), danger = true) { askClose = false; onClose() },
+                    DialogAction(stringResource(R.string.edit_leave_draft)) { askClose = false; onClose() },
+                    DialogAction(stringResource(R.string.edit_discard), danger = true) { journal?.let(drafts::remove); askClose = false; onClose() },
                     DialogAction(stringResource(R.string.edit_continue)) { askClose = false },
                 ),
                 onDismiss = { askClose = false },
@@ -202,7 +227,7 @@ fun EditorScreen(api: FilesApi, location: Location, name: String, onClose: () ->
                 title = stringResource(R.string.edit_previous),
                 text = if (s.previousMissing) stringResource(R.string.edit_previous_missing) else stringResource(R.string.edit_previous_text),
                 actions = buildList {
-                    if (s.previous != null) add(DialogAction(stringResource(R.string.edit_previous_restore)) { s = s.copy(draft = s.previous!!); showPrevious = false })
+                    if (s.previous != null) add(DialogAction(stringResource(R.string.edit_previous_restore)) { change(s.previous!!); showPrevious = false })
                     add(DialogAction(stringResource(UiR.string.ui_close)) { showPrevious = false })
                 },
                 onDismiss = { showPrevious = false },

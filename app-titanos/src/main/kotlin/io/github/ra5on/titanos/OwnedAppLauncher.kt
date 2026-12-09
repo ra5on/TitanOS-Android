@@ -25,9 +25,6 @@ import io.github.ra5on.titanos.compute.ComputeAccess
 import io.github.ra5on.titanos.docker.RemoteViewPage
 import io.github.ra5on.titanos.files.OfficeHome
 import io.github.ra5on.titanos.home.OwnedApp
-import io.github.ra5on.titanos.home.OwnDockerApps
-import io.github.ra5on.titanos.home.OwnWebApps
-import io.github.ra5on.titanos.home.ownedApps
 import io.github.ra5on.titanos.net.PinnedOrigin
 import io.github.ra5on.titanos.net.appIconBytes
 import io.github.ra5on.titanos.ui.components.NasAppIcon
@@ -41,19 +38,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-internal suspend fun ownApps(access: ComputeAccess, direct: Boolean): List<OwnedApp> {
-    suspend fun <T> read(fallback: T, load: suspend () -> T): T = try {
-        load()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        fallback
-    }
-    val docker = read(OwnDockerApps()) { access.get<OwnDockerApps>("/apps/mine") }
-    val web = if (direct) read(OwnWebApps()) { access.get<OwnWebApps>("/webapps") } else OwnWebApps()
-    return ownedApps(docker, web)
-}
 
 @Composable
 internal fun OwnedAppLauncher(graph: AppGraph, app: OwnedApp, onClose: () -> Unit) {
@@ -74,17 +58,35 @@ internal fun OwnedAppLauncher(graph: AppGraph, app: OwnedApp, onClose: () -> Uni
         }
         return
     }
+    NasWebLauncher(graph, app.label, path, onClose) { browser, page ->
+        val files = graph.files
+        if (files != null) OfficeHome(files, app.name, onBrowser = browser, onClose = onClose, fallback = page)
+        else page()
+    }
+}
+
+/** Open only the selected paired origin in the browser's own session. */
+@Composable
+internal fun NasWebLauncher(
+    graph: AppGraph,
+    label: String,
+    path: String,
+    onClose: () -> Unit,
+    content: @Composable (() -> Unit, @Composable () -> Unit) -> Unit = { _, page -> page() },
+) {
+    val pairing = graph.pairing ?: return
+    BackHandler(onBack = onClose)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var loading by remember(app) { mutableStateOf(false) }
-    var problem by remember(app) { mutableStateOf(false) }
+    var loading by remember(pairing, path) { mutableStateOf(false) }
+    var problem by remember(pairing, path) { mutableStateOf(false) }
     fun browser() {
         if (loading) return
         loading = true
         problem = false
         scope.launch {
             try {
-                val origin = withContext(Dispatchers.IO) { PinnedOrigin.resolve(graph.shared, pairing) }
+                val origin = if (pairing.node.isNotEmpty()) null else withContext(Dispatchers.IO) { PinnedOrigin.resolve(graph.shared, pairing) }
                 val href = origin?.base?.resolve(path)?.takeIf { origin.owns(it) }
                 if (href == null) problem = true
                 else context.startActivity(Intent(Intent.ACTION_VIEW, href.toString().toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
@@ -99,17 +101,13 @@ internal fun OwnedAppLauncher(graph: AppGraph, app: OwnedApp, onClose: () -> Uni
     }
     val page: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            TopBar(app.label, onBack = onClose, backLabel = stringResource(R.string.feature_back))
+            TopBar(label, onBack = onClose, backLabel = stringResource(R.string.feature_back))
             Text(stringResource(R.string.own_app_web_note), color = Titan.colors.muted, modifier = Modifier.padding(16.dp))
             if (problem) Text(stringResource(R.string.own_app_unreachable), color = Titan.colors.dangerInk, modifier = Modifier.padding(horizontal = 16.dp))
             TitanButton(stringResource(R.string.own_app_browser), ::browser, Modifier.padding(16.dp), kind = ButtonKind.Primary, enabled = !loading)
         }
     }
-    // 1.09: Office-Programme (T-Word, T-Exel, T-PDF …) laufen in der App, mit
-    // der Sitzung der App wie beim Öffnen aus „Dateien“ (OfficeScreen).
-    val files = graph.files
-    if (files != null) OfficeHome(files, app.name, onBrowser = ::browser, onClose = onClose, fallback = page)
-    else page()
+    content(::browser, page)
 }
 
 @Composable

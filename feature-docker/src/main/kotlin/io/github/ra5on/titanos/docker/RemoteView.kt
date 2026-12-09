@@ -95,6 +95,8 @@ class RemoteSession(private val access: ComputeAccess, val app: String) : Socket
     var height by mutableIntStateOf(0)
     var frame by mutableIntStateOf(0)
     var bye by mutableStateOf("")
+    var failure by mutableStateOf("")
+        private set
     var stats by mutableStateOf("")
     var clipboard by mutableStateOf("")
     var muted by mutableStateOf(false)
@@ -111,8 +113,18 @@ class RemoteSession(private val access: ComputeAccess, val app: String) : Socket
     private var lastSize: Triple<Int, Int, Float>? = null
 
     fun open() {
+        close()
+        bitmap = null
+        clipboard = ""
+        audio = false
+        stats = ""
+        frame = 0
         phase = "connecting"
         bye = ""
+        failure = ""
+        width = 0
+        height = 0
+        mode = "tiles"
         socket = access.socket("/viewer/${seg(app)}/stream", this)
     }
 
@@ -171,6 +183,7 @@ class RemoteSession(private val access: ComputeAccess, val app: String) : Socket
             "mode" -> mode = s("mode").ifEmpty { mode }
             "stats" -> stats = "${i("fps")} fps · ${i("kbps")} kbit/s · ${i("latencyMs")} ms"
             "clipboard" -> clipboard = s("text")
+            "error" -> { failure = s("code"); phase = "ended" }
             "bye" -> { bye = s("reason").ifEmpty { "error" }; phase = "ended" }
         }
     }
@@ -187,10 +200,20 @@ class RemoteSession(private val access: ComputeAccess, val app: String) : Socket
 
     override fun onClosed(opened: Boolean, code: Int, reason: String) {
         if (phase != "ended") {
-            bye = if (!opened) "refused" else reason.ifEmpty { "lost" }
+            bye = when {
+                !opened && socket?.refusedStatus == 403 -> "forbidden"
+                !opened && socket?.refusedStatus == 401 -> "logout"
+                !opened -> "refused"
+                code == 1006 -> "lost"
+                else -> reason.ifEmpty { "lost" }
+            }
             phase = "ended"
         }
-        releaseVideo()
+        close()
+        bitmap = null
+        clipboard = ""
+        audio = false
+        frame++
     }
 
     private fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
@@ -362,7 +385,7 @@ fun RemoteViewPage(access: ComputeAccess, app: String, onClose: () -> Unit) {
     val ui = LocalComputeUi.current
     val context = LocalContext.current
     val density = LocalDensity.current
-    val session = remember(app) { RemoteSession(access, app) }
+    val session = remember(access, app) { RemoteSession(access, app) }
     DisposableEffect(session) {
         session.open()
         onDispose { session.close() }
@@ -383,7 +406,10 @@ fun RemoteViewPage(access: ComputeAccess, app: String, onClose: () -> Unit) {
             SmallButton(t("viewer.clipboard"), TitanIcons.file, { showClip = !showClip })
             if (session.phase == "ended") SmallButton(t("viewer.reconnect"), TitanIcons.restart, { session.open() }, primary = true)
         }
-        if (session.phase == "ended") Problem(t("viewer.bye.${session.bye}").let { if (it.startsWith("viewer.bye.")) t("viewer.bye.error") else it })
+        if (session.phase == "ended") {
+            val reason = if (session.failure.isEmpty()) "viewer.bye.${session.bye}" else "viewer.err.${session.failure}"
+            Problem(t(reason).takeUnless { it == reason } ?: t("viewer.bye.error"))
+        }
         Field(t("viewer.keyboardField"), typing, { v ->
             // Getipptes geht sofort als Text hinüber; das Feld bleibt leer.
             if (v.isNotEmpty()) session.text(v)

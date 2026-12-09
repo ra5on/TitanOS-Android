@@ -9,6 +9,12 @@ import org.junit.Test
 class LinksTest {
     private fun program(path: String) = linkTarget(path) as LinkTarget.Program
 
+    @Test fun everyNasSystemProgramHasAnAndroidLink() {
+        for (program in io.github.ra5on.titanos.model.SYSTEM_APPS) {
+            assertTrue(program.href, linkTarget(program.href) is LinkTarget.Program)
+        }
+    }
+
     @Test
     fun everyLinkOfTheSettingsHasATarget() {
         // Alle festen Ziele, die feature-settings und feature-account öffnen (grep `env.open("/`).

@@ -48,6 +48,37 @@ class FilesApiTest {
 
     private fun json(body: String, code: Int = 200) = MockResponse(code = code, headers = okhttp3.Headers.headersOf("Content-Type", "application/json"), body = body)
 
+    @Test fun offlineEditRetriesAgainstOriginalRevisionAndVerifiesReadback() = runTest {
+        val draft = TextDraft(io.github.ra5on.titanos.model.FileRoot("share/Docs", "Docs", writable = true),
+            "folder/n.txt", "old", "new", "v1")
+        var saved = false
+        answer = { req ->
+            if (req.method == "PUT") {
+                assertEquals("v1", Json.parseToJsonElement(req.body!!.utf8()).jsonObject["version"]!!.jsonPrimitive.content)
+                saved = true
+            }
+            if (saved) json("""{"content":"new","version":"v2"}""") else json("""{"content":"old","version":"v1"}""")
+        }
+        assertEquals("new", syncTextDraft(api(), draft, copy = false).content)
+        // The NAS accepted the first save but its reply could have been lost.
+        assertEquals("v2", syncTextDraft(api(), draft, copy = false).version)
+        assertEquals(listOf("GET", "PUT", "GET", "GET"), seen.map { it.method })
+    }
+
+    @Test fun conflictCopyIsCreateOnlyAndCanBeVerifiedAfterAnInterruptedReply() = runTest {
+        val draft = TextDraft(io.github.ra5on.titanos.model.FileRoot("share/Docs", "Docs", writable = true),
+            "folder/n.txt", "old", "local", "v1")
+        answer = { req ->
+            assertEquals(draft.copyPath, req.url.queryParameter("path"))
+            if (req.method == "PUT") {
+                assertEquals("none", req.url.queryParameter("expect"))
+                json("""{"error":{"code":"file_exists"}}""", 409)
+            } else json("""{"content":"local","version":"v2"}""")
+        }
+        assertEquals("local", syncTextDraft(api(), draft, copy = true).content)
+        assertEquals(listOf("PUT", "GET"), seen.map { it.method })
+    }
+
     @Test
     fun copyIsAJobWithConflictMode() = runTest {
         answer = { json("""{"id":"j1","state":"running","files":3,"done":1,"bytes":300,"copied":100,"to":"share/Media","dir":"Neu"}""", 202) }
@@ -151,9 +182,9 @@ class FilesApiTest {
         answer = {
             when (it.url.encodedPath) {
                 "/api/v1/webapps" -> json(
-                    """{"apps":[{"id":"t-word","name":"T-Word","installed":true,"state":"ready","bridge":"host","types":["docx","odt"],"default":true,"url":"/webapps/t-word/1.7.0/"},
+                    """{"apps":[{"id":"t-word","name":"T-Word","installed":true,"trusted":true,"state":"ready","bridge":"host","types":["docx","odt"],"default":true,"url":"/webapps/t-word/1.7.0/"},
                     {"id":"wordcraft","name":"WordCraft","installed":true,"state":"ready","types":["docx"],"url":"/webapps/wordcraft/1.0.0/","successor":"t-word"},
-                    {"id":"t-pdf","name":"T-PDF","installed":true,"state":"ready","types":["pdf"],"default":true,"url":"/webapps/t-pdf/1.7.0/"},
+                    {"id":"t-pdf","name":"T-PDF","trusted":true,"installed":true,"state":"ready","types":["pdf"],"default":true,"url":"/webapps/t-pdf/1.7.0/"},
                     {"id":"t-exel","name":"T-Exel","installed":false,"state":"missing","types":["xlsx"]}],"volume":"tank"}""",
                 )
                 else -> json("""{"fileapps":{"odt":"editor"},"files":{}}""")

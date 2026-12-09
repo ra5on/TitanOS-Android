@@ -33,6 +33,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core-model"))
     lintChecks(project(":lint-rules"))
     implementation(project(":core-ui"))
     implementation(project(":core-net"))

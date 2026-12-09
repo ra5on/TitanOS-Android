@@ -18,6 +18,12 @@ class FoldTest {
     }
 
     @Test
+    fun fullyOpenSeparatingDisplayHasTwoPanes() {
+        val hinge = IntRect(600, 0, 620, 1000)
+        assertEquals(Fold(Posture.Book, hinge), foldOf(listOf(FoldFeature(false, false, hinge, separating = true))))
+    }
+
+    @Test
     fun flatOrNoneStaysFlat() {
         assertEquals(Fold.None, foldOf(emptyList()))
         assertEquals(Fold.None, foldOf(listOf(FoldFeature(false, false, IntRect(900, 0, 900, 2000)))))

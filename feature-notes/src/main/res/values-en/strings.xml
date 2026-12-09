@@ -32,4 +32,7 @@
     <string name="notes_md_code">Code</string>
     <string name="notes_md_copy">Copy</string>
     <string name="notes_md_table_copy">Copy table</string>
+    <string name="notes_local_draft">Local draft. Save to sync the note with the NAS.</string>
+    <string name="notes_keep_local">Keep draft and close</string>
+    <string name="notes_save_separate">Save as a separate personal note</string>
 </resources>

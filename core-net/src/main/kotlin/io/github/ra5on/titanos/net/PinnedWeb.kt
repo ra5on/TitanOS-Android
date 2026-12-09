@@ -201,7 +201,9 @@ class PinnedWebProxy(
             "accept-encoding", "if-none-match", "if-modified-since", "if-match", "if-unmodified-since", "if-range",
             "content-length", "authorization",
         )
-        private val DROP_RESPONSE = setOf("set-cookie", "content-encoding", "content-length", "transfer-encoding", "connection", "keep-alive")
+        // WebView adds Content-Type from WebResourceResponse.mimeType and encoding. A second
+        // value makes WebAssembly.compileStreaming reject an otherwise valid application/wasm.
+        private val DROP_RESPONSE = setOf("set-cookie", "content-type", "content-encoding", "content-length", "transfer-encoding", "connection", "keep-alive")
 
         fun blocked(): ProxiedResponse = error(403, "Forbidden")
 
