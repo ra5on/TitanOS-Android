@@ -78,7 +78,7 @@ import java.io.ByteArrayInputStream
 
 /** Welches Office-Programm eine Datei öffnet (wie chosenApp in protocol.ts). */
 object OfficeChoice {
-    fun appsFor(ext: String, apps: List<WebApp>): List<WebApp> = apps.filter { it.ready && ext in it.types }
+    fun appsFor(ext: String, apps: List<WebApp>): List<WebApp> = apps.filter { it.ready && it.trusted == true && ext in it.types }
 
     /** Die Wahl des Kontos, sonst die Vorgabe des Katalogs, sonst das erste passende Programm; null: TitanOS selbst. */
     fun chosen(name: String, apps: List<WebApp>, prefs: Map<String, String>, titanosShows: Boolean): WebApp? {
@@ -190,8 +190,8 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                     backLabel = stringResource(UiR.string.ui_back),
                     actions = {
                         Text(app.name, style = TitanType.small, color = c.muted)
-                        IconButton(TitanIcons.check, stringResource(R.string.edit_save), { web?.evaluateJavascript("window.titanCommand('save')", null) })
-                        IconButton(TitanIcons.download, stringResource(R.string.office_save_as), { web?.evaluateJavascript("window.titanCommand('save-as')", null) })
+                        if (app.types.isNotEmpty()) IconButton(TitanIcons.check, stringResource(R.string.edit_save), { web?.evaluateJavascript("window.titanCommand('save')", null) })
+                        if (app.types.isNotEmpty()) IconButton(TitanIcons.download, stringResource(R.string.office_save_as), { web?.evaluateJavascript("window.titanCommand('save-as')", null) })
                     },
                 )
             }
@@ -387,6 +387,7 @@ internal fun officeConfig(app: WebApp, location: Location, name: String?, author
         .joinToString("&") { (k, v) -> k + "=" + java.net.URLEncoder.encode(v, "UTF-8").replace("+", "%20") }
     return buildJsonObject {
         put("src", src)
+        put("wordRendererFallback", app.id == "t-word" && app.trusted == true)
         put("root", location.root.id)
         put("dir", location.path)
         put("path", name?.let { location.full(it) })

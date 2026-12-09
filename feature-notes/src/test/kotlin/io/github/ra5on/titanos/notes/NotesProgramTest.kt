@@ -27,12 +27,22 @@ import org.robolectric.annotation.Config
 class NotesProgramTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun localDraftReopensOnlyForTheOriginalNasAccount() {
+        val note = Note("a", text = "NAS", rev = 7)
+        val mine = NoteDraft("f", note, "offline")
+        NoteDraftStore(ui.activity, "profile-a-user-a-node-a").write(mine)
+        assertEquals(mine, NoteDraftStore(ui.activity, "profile-a-user-a-node-a").read())
+        assertNull(NoteDraftStore(ui.activity, "profile-a-user-b-node-a").read())
+        assertNull(NoteDraftStore(ui.activity, "profile-a-user-a-node-b").read())
+    }
+
     @Test fun opensServerNoteAndSavesTheTappedCheckbox() {
         MockWebServer().use { server ->
             server.start()
             for (json in listOf(
                 """{"folders":[],"notes":[{"id":"abc","title":"Einkauf","rev":2}]}""",
                 """{"id":"abc","title":"Einkauf","text":"- [ ] Brot","rev":2}""",
+                """{"id":"abc","title":"Einkauf","text":"- [x] Brot","rev":3}""",
                 """{"id":"abc","title":"Einkauf","text":"- [x] Brot","rev":3}""",
             )) server.enqueue(MockResponse.Builder().body(json).build())
             val nas = NasConnection(listOf(Endpoint(server.url("/"), OkHttpClient())), null)

@@ -81,6 +81,20 @@ internal class NotesApi(private val nas: NasConnection) {
         require(!note.locked && !note.readOnly && note.text != null && note.rev > 0)
         nas.execute { Request.Builder().url(url(it, note.id)).put(jsonBody(Edit(text, note.rev))).build() }.decode<Note>()
     }
+    /** After a lost response the same revision may already contain the draft. */
+    suspend fun sync(note: Note, text: String): Note {
+        try {
+            save(note, text)
+        } catch (e: io.github.ra5on.titanos.net.ApiException) {
+            if (e.code != "notes_conflict") throw e
+            return this.note(note.id).takeIf { !it.locked && it.text == text } ?: throw e
+        }
+        return verify(note.id, text)
+    }
+
+    suspend fun verify(id: String, text: String): Note =
+        note(id).takeIf { !it.locked && it.text == text } ?: throw java.io.IOException("Stored note differs")
+
 }
 
 private val task = Regex("""^(\s*[-+*]\s+\[)([ xX])(]\s+)(.*)$""")

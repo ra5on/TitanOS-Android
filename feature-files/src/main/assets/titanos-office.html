@@ -47,6 +47,7 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
   // Wie das Programm das offene Dokument selbst nennt, wenn es nach „Speichern unter“ anders heißt (appName im Web).
   let appName = '';
   let ready = false;
+  let retriedRenderer = false;
   let queue = Promise.resolve();
   let seq = 0;
   const asks = new Map();
@@ -277,6 +278,14 @@ iframe { border: 0; width: 100%; height: 100%; display: block; }
         B.dirty(!!m.dirty);
         break;
       case 'webapp-failed':
+        // T-Word supports a WebGL2 renderer when the WebGPU adapter cannot start its canvas.
+        if (!ready && !retriedRenderer && cfg.wordRendererFallback) {
+          retriedRenderer = true;
+          const compatible = new URL(cfg.src, location.origin);
+          compatible.searchParams.set('webgl', '1');
+          frame.src = compatible.href;
+          break;
+        }
         B.error('failed', String(m.text || ''));
         break;
       case 'webapp-pick':

@@ -153,7 +153,7 @@ internal fun ShellContent(
         // Preserve the running editor on a failed refresh. All NAS operations use its scoped connection.
         var last by remember(graph.pairing, key) { mutableStateOf(current) }
         androidx.compose.runtime.SideEffect { if (current != null) last = current }
-        val app = current ?: last
+        val app = current ?: last?.takeIf { home.state.loading || (home.state.catalog.incomplete && !home.state.catalog.denied) }
         if (app != null) {
             key(shell.epoch(key)) { OwnedAppLauncher(graph, app) { shell.ownedApp = null } }
             return

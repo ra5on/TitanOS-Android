@@ -6,6 +6,13 @@ import org.junit.Test
 
 /** 1.09: T-Exel vom Startbildschirm zeigt Ordner und nur passende Dokumente. */
 class OfficeHomeTest {
+    @Test fun onlyConfirmedOfficePackagesCanHandleDocuments() {
+        val word = WebApp("t-word", version = "1.8.0", installed = true, state = "ready", trusted = true,
+            url = "/webapps/t-word/1.8.0/", types = listOf("docx"))
+        assertEquals(listOf(word), OfficeChoice.appsFor("docx", listOf(word, word.copy(trusted = false),
+            word.copy(trusted = null), word.copy(url = "/webapps/t-pdf/1.8.0/"))))
+    }
+
     @Test fun foldersFirstThenMatchingDocuments() {
         val got = officeEntries(
             listOf(

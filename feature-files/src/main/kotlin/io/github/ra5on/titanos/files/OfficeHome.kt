@@ -66,9 +66,14 @@ fun OfficeHome(model: FilesModel, appId: String, onBrowser: () -> Unit, onClose:
         if (model.webapps.none { it.id == appId }) model.loadWebapps()
         loaded = true
     }
-    val app = model.webapps.firstOrNull { it.id == appId && it.ready && it.types.isNotEmpty() }
+    val app = model.webapps.firstOrNull { it.id == appId && it.ready && it.trusted == true }
     if (app == null) {
         if (loaded) fallback() else Loading(appId, onClose)
+        return
+    }
+    if (app.types.isEmpty()) {
+        // Standalone tools (e.g. T-Light) can run without requesting access to a NAS document.
+        OfficeScreen(model, app, Location(io.github.ra5on.titanos.model.FileRoot("", "")), null, onClose)
         return
     }
     val roots = model.roots.roots

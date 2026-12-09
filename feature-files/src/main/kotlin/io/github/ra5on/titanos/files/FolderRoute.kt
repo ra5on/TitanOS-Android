@@ -53,7 +53,8 @@ internal fun FolderRoute(model: FilesModel, location: Location, nav: @Composable
     val entries = model.sorted(location, state.entries.orEmpty())
     val width = currentWidth()
     val fsNow = FilesSettings.get(context)
-    val twoPanes = width.twoPanes && fsNow.previewPane
+    val folded = io.github.ra5on.titanos.ui.currentFold().posture != io.github.ra5on.titanos.ui.Posture.Flat
+    val twoPanes = (width.twoPanes || folded) && fsNow.previewPane
     val sidebar = width.sidebar && fsNow.sidebar
     var cursor by remember(location) { mutableStateOf<String?>(null) }
     LaunchedEffect(location) { model.previewing = null }
@@ -227,9 +228,7 @@ internal fun FolderRoute(model: FilesModel, location: Location, nav: @Composable
     }
     val previewFiles = entries.filter { !it.dir }
     val previewIndex = previewFiles.indexOfFirst { it.name == model.previewing }
-    Column(Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { onKey(folderKey(it)) }) {
-    Row(Modifier.weight(1f)) {
-    if (sidebar) {
+    val places: @Composable () -> Unit = {
         FilesSidebar(
             model.roots.roots.orEmpty(), model.prefs.favorites, location.root.id,
             onRoot = { r -> model.openFolder(Location(r)) },
@@ -241,6 +240,10 @@ internal fun FolderRoute(model: FilesModel, location: Location, nav: @Composable
             onSearch = callbacks.search,
         )
     }
+    Column(Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { onKey(folderKey(it)) }) {
+    io.github.ra5on.titanos.ui.FoldPanes(modifier = Modifier.weight(1f), first = {
+    Row(Modifier.fillMaxSize()) {
+    if (sidebar && !folded) places()
     Box(Modifier.weight(1f)) {
     FolderScreen(ui, model.files, callbacks, bottomBar = { if (!twoPanes) nav() }) {
         when (val o = overlay) {
@@ -388,8 +391,9 @@ internal fun FolderRoute(model: FilesModel, location: Location, nav: @Composable
         }
     }
     }
-    if (twoPanes && previewIndex >= 0) {
-        Box(Modifier.weight(if (sidebar) 1.2f else 1f)) {
+    }
+    }, second = {
+        if (twoPanes && previewIndex >= 0) {
             key(location) {
                 ViewerScreen(
                     model.files, location, previewFiles, previewIndex,
@@ -399,8 +403,12 @@ internal fun FolderRoute(model: FilesModel, location: Location, nav: @Composable
                     embedded = true,
                 )
             }
+        } else places()
+    }) { first, second ->
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) { first() }
+            if (twoPanes && previewIndex >= 0) Box(Modifier.weight(if (sidebar) 1.2f else 1f)) { second() }
         }
-    }
     }
     if (twoPanes) nav()
     }

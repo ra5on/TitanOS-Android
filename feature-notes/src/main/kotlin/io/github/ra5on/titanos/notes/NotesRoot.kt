@@ -126,15 +126,17 @@ fun NotesRoot(connection: NasConnection, onClose: () -> Unit) {
         draft = null
     }
 
-    fun save(text: String) {
+    fun save(text: String, separate: Boolean = false) {
         val before = note
         runRequest {
-            val after = if (before == null) api.create(folder, text) else try {
-                api.save(before, text)
-            } catch (e: ApiException) {
-                if (e.code != "notes_conflict") throw e
-                api.note(before.id).takeIf { !it.locked && it.text == text } ?: throw e
-            }
+            val after = if (before == null || separate) {
+                val created = api.create(if (separate) "" else folder, text)
+                // Keep the new NAS id if the verification request loses its connection.
+                journal.write(NoteDraft(created.folder, created, text))
+                openId = created.id
+                note = created
+                api.verify(created.id, text)
+            } else if (before.text == text) api.verify(before.id, text) else api.sync(before, text)
             openId = after.id
             note = after
             finishEdit()
@@ -192,8 +194,11 @@ fun NotesRoot(connection: NasConnection, onClose: () -> Unit) {
                     OutlinedTextField(text, ::change, Modifier.fillMaxWidth(), minLines = 6,
                         enabled = !busy, label = { Text(stringResource(R.string.notes_content)) })
                     Text(stringResource(R.string.notes_local_draft), color = Titan.colors.muted)
+                    if (problem == R.string.notes_conflict) {
+                        TitanButton(stringResource(R.string.notes_save_separate), { save(text, separate = true) }, enabled = !busy)
+                    }
                     TitanButton(stringResource(R.string.notes_save), { save(text) }, kind = ButtonKind.Primary,
-                        enabled = !busy && (current != null || text.isNotBlank()) && text != current?.text)
+                        enabled = !busy && (current != null || text.isNotBlank()))
                 }
                 openId != null && current != null -> {
                     if (current.sharedBy.isNotEmpty()) Text(stringResource(R.string.notes_shared, current.sharedBy), color = Titan.colors.muted)

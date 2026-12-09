@@ -37,10 +37,13 @@ enum class Width {
     val sidebar: Boolean get() = this == Wide || this == Desktop
 }
 
+/** Width of a resizable TitanOS window inside the Android activity. */
+val LocalProgramWidth = androidx.compose.runtime.staticCompositionLocalOf<Int?> { null }
+
 /** Die Breitenstufe des Fensters, in dem diese Seite gerade steht. */
 @Composable
 @ReadOnlyComposable
-fun currentWidth(): Width = widthOf(LocalConfiguration.current.screenWidthDp)
+fun currentWidth(): Width = widthOf(LocalProgramWidth.current ?: LocalConfiguration.current.screenWidthDp)
 
 fun widthOf(dp: Int): Width = when {
     dp <= 760 -> Width.Phone

@@ -69,7 +69,10 @@ class TransferAccessLostTest {
 
     @Test
     fun missingReceiptAfterFinishDoesNotStartAnotherUpload() = runBlocking {
-        server.enqueue(MockResponse(code = 404, body = """{"error":{"code":"not_found"}}"""))
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) =
+                MockResponse(code = 404, body = """{"error":{"code":"not_found"}}""")
+        }
         val store = TransferStore(null)
         FilesRuntime.store = store
         val t = store.add(Transfer(0, "report.pdf", Direction.Upload, "Docs", "share/Docs", "",

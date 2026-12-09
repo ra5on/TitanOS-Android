@@ -51,6 +51,22 @@ class NotesTest {
         }
     }
 
+    @Test fun conflictKeepsBothTextsAndLostReceiptCanBeVerified() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val api = NotesApi(NasConnection(listOf(Endpoint(server.url("/"), OkHttpClient())), null))
+            val original = Note("fixture", rev = 2, text = "vorher")
+            val conflict = MockResponse.Builder().code(409).body("""{"error":{"code":"notes_conflict"}}""").build()
+            server.enqueue(conflict)
+            server.enqueue(MockResponse.Builder().body("""{"id":"fixture","rev":3,"text":"anderer Text"}""").build())
+            assertEquals("notes_conflict", (runCatching { api.sync(original, "hier") }.exceptionOrNull() as ApiException).code)
+            server.enqueue(conflict)
+            server.enqueue(MockResponse.Builder().body("""{"id":"fixture","rev":4,"text":"hier"}""").build())
+            assertEquals("hier", api.sync(original, "hier").text)
+            assertEquals(listOf("PUT", "GET", "PUT", "GET"), List(4) { server.takeRequest().method })
+        }
+    }
+
     @Test fun refusesToWriteReadOnlyOrLockedNote() = runBlocking {
         val api = NotesApi(NasConnection(emptyList(), null))
         assertTrue(runCatching { api.save(Note("x", locked = true, rev = 1, text = "encrypted"), "change") }.exceptionOrNull() is IllegalArgumentException)

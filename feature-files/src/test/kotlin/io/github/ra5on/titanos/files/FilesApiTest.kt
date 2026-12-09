@@ -182,9 +182,9 @@ class FilesApiTest {
         answer = {
             when (it.url.encodedPath) {
                 "/api/v1/webapps" -> json(
-                    """{"apps":[{"id":"t-word","name":"T-Word","installed":true,"state":"ready","bridge":"host","types":["docx","odt"],"default":true,"url":"/webapps/t-word/1.7.0/"},
+                    """{"apps":[{"id":"t-word","name":"T-Word","installed":true,"trusted":true,"state":"ready","bridge":"host","types":["docx","odt"],"default":true,"url":"/webapps/t-word/1.7.0/"},
                     {"id":"wordcraft","name":"WordCraft","installed":true,"state":"ready","types":["docx"],"url":"/webapps/wordcraft/1.0.0/","successor":"t-word"},
-                    {"id":"t-pdf","name":"T-PDF","installed":true,"state":"ready","types":["pdf"],"default":true,"url":"/webapps/t-pdf/1.7.0/"},
+                    {"id":"t-pdf","name":"T-PDF","trusted":true,"installed":true,"state":"ready","types":["pdf"],"default":true,"url":"/webapps/t-pdf/1.7.0/"},
                     {"id":"t-exel","name":"T-Exel","installed":false,"state":"missing","types":["xlsx"]}],"volume":"tank"}""",
                 )
                 else -> json("""{"fileapps":{"odt":"editor"},"files":{}}""")
