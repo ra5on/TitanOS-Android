@@ -128,4 +128,13 @@
     <string name="photos_app_title">TitanOS Photos</string>
     <string name="photos_app_label">T-Photos</string>
     <string name="apps_load_failed">The app list could not be loaded completely.</string>
+    <string name="apps_unavailable">Currently unavailable</string>
+    <string name="apps_not_installed">Not installed on this NAS</string>
+    <string name="apps_preparing">Installation in progress</string>
+    <string name="apps_no_viewer">This app has no remote viewer</string>
+    <string name="apps_catalog_denied">This account cannot read part of the app catalog.</string>
+    <string name="apps_node_web">Web apps are available on the directly paired NAS only.</string>
+    <string name="app_leave_edit">Leave the editor?</string>
+    <string name="app_leave_unsaved">Changes have not yet been saved to the NAS.</string>
+    <string name="app_leave_confirm">Leave editor</string>
 </resources>

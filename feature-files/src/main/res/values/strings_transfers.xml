@@ -63,4 +63,6 @@
     <string name="files_swipe_trash">Papierkorb</string>
     <string name="files_swipe_delete">Löschen</string>
     <string name="tr_just_now">gerade eben</string>
+    <string name="tr_scope_changed">Das Konto oder der Cluster-Knoten hat gewechselt. Wähle das ursprüngliche Ziel und versuche es erneut.</string>
+    <string name="tr_finish_unknown">Die Bestätigung des NAS fehlt. Prüfe den Zielordner, bevor du diese Datei erneut hochlädst.</string>
 </resources>

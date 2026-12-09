@@ -25,6 +25,7 @@ import java.io.OutputStream
  * routes/files, lib/uploads.svelte.ts; backend/internal/api/files.go).
  */
 class TitanApi(private val nas: NasConnection) {
+    val transferScope: String get() = nas.mediaScope
 
     private fun url(base: HttpUrl, path: String, query: List<Pair<String, String>> = emptyList()): HttpUrl =
         base.newBuilder().encodedPath("/api/v1/$path").apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()

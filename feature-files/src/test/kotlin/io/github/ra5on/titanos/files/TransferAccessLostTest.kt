@@ -68,6 +68,20 @@ class TransferAccessLostTest {
     }
 
     @Test
+    fun missingReceiptAfterFinishDoesNotStartAnotherUpload() = runBlocking {
+        server.enqueue(MockResponse(code = 404, body = """{"error":{"code":"not_found"}}"""))
+        val store = TransferStore(null)
+        FilesRuntime.store = store
+        val t = store.add(Transfer(0, "report.pdf", Direction.Upload, "Docs", "share/Docs", "",
+            total = 5, source = "content://test.denied/report.pdf", uploadId = "completed", finishing = true))
+        val worker = TestListenableWorkerBuilder<TransferWorker>(app).setInputData(workDataOf(TransferWorker.KEY_ID to t.id)).build()
+        assertTrue(worker.doWork() is ListenableWorker.Result.Failure)
+        assertEquals(app.getString(R.string.tr_finish_unknown), store.get(t.id)?.reason)
+        assertEquals(1, server.requestCount)
+        assertEquals("GET", server.takeRequest().method)
+    }
+
+    @Test
     fun lostReadAccessFailsTheJobInsteadOfRunningForever() = runBlocking {
         val store = TransferStore(null)
         FilesRuntime.store = store

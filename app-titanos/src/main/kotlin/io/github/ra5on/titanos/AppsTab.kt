@@ -75,6 +75,7 @@ internal fun AppsTab(
     onVm: (String) -> Unit,
     load: suspend () -> Pair<Boolean, Boolean>,
     bottomBar: @Composable () -> Unit = {},
+    catalog: io.github.ra5on.titanos.model.PersonalCatalog = io.github.ra5on.titanos.model.PersonalCatalog(),
 ) {
     val c = Titan.colors
     var query by rememberSaveable { mutableStateOf("") }
@@ -154,10 +155,23 @@ internal fun AppsTab(
                 }
             }
         }
-        if (failed) {
+        val unavailable = catalog.entries.filter { it.unavailable != null && it.label.contains(query, ignoreCase = true) }
+        if (filter == AppsFilter.All && unavailable.isNotEmpty()) {
+            SettingGroup(stringResource(R.string.apps_unavailable)) {
+                for (app in unavailable) SettingRow(title = app.label, desc = stringResource(when (app.unavailable) {
+                    io.github.ra5on.titanos.model.AppAvailability.NotInstalled -> R.string.apps_not_installed
+                    io.github.ra5on.titanos.model.AppAvailability.Preparing -> R.string.apps_preparing
+                    io.github.ra5on.titanos.model.AppAvailability.NoViewer -> R.string.apps_no_viewer
+                    else -> R.string.own_app_unreachable
+                }))
+            }
+        }
+        if (catalog.denied) Text(stringResource(R.string.apps_catalog_denied), color = c.text)
+        if (catalog.remoteNode) Text(stringResource(R.string.apps_node_web), color = c.text)
+        if (failed || catalog.incomplete) {
             Text(stringResource(R.string.apps_load_failed), color = c.text)
             io.github.ra5on.titanos.ui.components.TitanButton(stringResource(io.github.ra5on.titanos.ui.R.string.ui_retry), { attempt++ })
-        } else if (shownPrograms.isEmpty() && shownDocker.isEmpty() && shownVms.isEmpty() && showOwn.isEmpty()) {
+        } else if (shownPrograms.isEmpty() && shownDocker.isEmpty() && shownVms.isEmpty() && showOwn.isEmpty() && (unavailable.isEmpty() || filter != AppsFilter.All)) {
             val loading = result == null && (canDocker && filter == AppsFilter.Docker || canVms && filter == AppsFilter.Vms)
             Text(
                 stringResource(if (loading) R.string.apps_loading else R.string.apps_none),

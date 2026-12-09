@@ -44,18 +44,21 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
-/** Notizen des gekoppelten Kontos; keine lokale Kopie und kein API-Token. */
+/** Notizen und private Textentwürfe des gekoppelten Kontos. */
 @Composable
 fun NotesRoot(connection: NasConnection, onClose: () -> Unit) {
     val api = remember(connection) { NotesApi(connection) }
     val scope = rememberCoroutineScope()
-    val resolver = LocalContext.current.contentResolver
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    val journal = remember(connection.mediaScope) { NoteDraftStore(context, connection.mediaScope) }
+    val restored = remember(journal) { journal.read() }
     var library by remember(api) { mutableStateOf<Library?>(null) }
-    var folder by remember(api) { mutableStateOf("") }
-    var openId by remember(api) { mutableStateOf<String?>(null) }
-    var note by remember(api) { mutableStateOf<Note?>(null) }
+    var folder by remember(api) { mutableStateOf(restored?.folder.orEmpty()) }
+    var openId by remember(api) { mutableStateOf(restored?.original?.id) }
+    var note by remember(api) { mutableStateOf(restored?.original) }
     var query by remember(api) { mutableStateOf("") }
-    var draft by remember(api) { mutableStateOf<String?>(null) }
+    var draft by remember(api) { mutableStateOf(restored?.text) }
     var confirm by remember(api) { mutableStateOf(false) }
     var busy by remember(api) { mutableStateOf(true) }
     var problem by remember(api) { mutableStateOf<Int?>(null) }
@@ -113,20 +116,35 @@ fun NotesRoot(connection: NasConnection, onClose: () -> Unit) {
         reload()
     }
 
+    fun change(text: String) {
+        journal.write(NoteDraft(folder, note, text))
+        draft = text
+    }
+
+    fun finishEdit() {
+        journal.clear()
+        draft = null
+    }
+
     fun save(text: String) {
         val before = note
         runRequest {
-            val after = if (before == null) api.create(folder, text) else api.save(before, text)
+            val after = if (before == null) api.create(folder, text) else try {
+                api.save(before, text)
+            } catch (e: ApiException) {
+                if (e.code != "notes_conflict") throw e
+                api.note(before.id).takeIf { !it.locked && it.text == text } ?: throw e
+            }
             openId = after.id
             note = after
-            draft = null
+            finishEdit()
         }
     }
 
     fun back() {
         if (busy) return
         if (draft != null) {
-            if (draft == note?.text || (note == null && draft.isNullOrEmpty())) draft = null
+            if (draft == note?.text || (note == null && draft.isNullOrEmpty())) finishEdit()
             else confirm = true
         } else if (openId != null) {
             openId = null
@@ -137,7 +155,7 @@ fun NotesRoot(connection: NasConnection, onClose: () -> Unit) {
         else onClose()
     }
 
-    LaunchedEffect(api) { reload() }
+    LaunchedEffect(api) { if (restored == null) reload() else busy = false }
     LaunchedEffect(api, query) {
         fullSearch = null
         searchError = false
@@ -149,6 +167,7 @@ fun NotesRoot(connection: NasConnection, onClose: () -> Unit) {
             catch (_: Exception) { searchError = true }
         }
     }
+    io.github.ra5on.titanos.ui.components.ProtectWindow(draft != null && draft != note?.text, busy && draft != null)
     BackHandler(onBack = ::back)
 
     val current = note
@@ -170,8 +189,9 @@ fun NotesRoot(connection: NasConnection, onClose: () -> Unit) {
             val text = draft
             when {
                 text != null -> {
-                    OutlinedTextField(text, { draft = it }, Modifier.fillMaxWidth(), minLines = 6,
+                    OutlinedTextField(text, ::change, Modifier.fillMaxWidth(), minLines = 6,
                         enabled = !busy, label = { Text(stringResource(R.string.notes_content)) })
+                    Text(stringResource(R.string.notes_local_draft), color = Titan.colors.muted)
                     TitanButton(stringResource(R.string.notes_save), { save(text) }, kind = ButtonKind.Primary,
                         enabled = !busy && (current != null || text.isNotBlank()) && text != current?.text)
                 }
@@ -182,7 +202,7 @@ fun NotesRoot(connection: NasConnection, onClose: () -> Unit) {
                     } else {
                         val content = current.text
                         if (!current.readOnly && content != null && !hasRichBlocks(content)) {
-                            TitanButton(stringResource(R.string.notes_edit), { draft = content }, enabled = !busy)
+                            TitanButton(stringResource(R.string.notes_edit), { change(content) }, enabled = !busy)
                         }
                         if (content != null) NoteContent(content, !current.readOnly && !busy) { index, checked ->
                             save(checkText(content, index, checked))
@@ -203,7 +223,7 @@ fun NotesRoot(connection: NasConnection, onClose: () -> Unit) {
                     OutlinedTextField(query, { query = it.take(66) }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text(stringResource(R.string.notes_search)) })
                     if (currentFolder?.readOnly != true && query.isBlank()) {
-                        TitanButton(stringResource(R.string.notes_new), { draft = ""; problem = null },
+                        TitanButton(stringResource(R.string.notes_new), { change(""); problem = null },
                             kind = ButtonKind.Primary, enabled = !busy)
                     }
                     val data = library!!
@@ -235,8 +255,13 @@ fun NotesRoot(connection: NasConnection, onClose: () -> Unit) {
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text(stringResource(R.string.notes_discard)) },
-        confirmButton = { TextButton({ draft = null; confirm = false }) { Text(stringResource(R.string.notes_discard_yes)) } },
-        dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.notes_keep)) } },
+        confirmButton = { TextButton({ finishEdit(); confirm = false }) { Text(stringResource(R.string.notes_discard_yes)) } },
+        dismissButton = {
+            Column {
+                TextButton({ confirm = false; onClose() }) { Text(stringResource(R.string.notes_keep_local)) }
+                TextButton({ confirm = false }) { Text(stringResource(R.string.notes_keep)) }
+            }
+        },
     )
 }
 

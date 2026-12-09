@@ -76,7 +76,8 @@ object TransferQueue {
     ): Long {
         val store = FilesRuntime.store ?: error("FilesRuntime.store not set")
         val t = store.add(
-            Transfer(0, name, Direction.Upload, place, root, dir, total = maxOf(size, 0), source = source.toString(), conflict = conflict, ownCopy = ownCopy, nas = nas),
+            Transfer(0, name, Direction.Upload, place, root, dir, total = maxOf(size, 0), source = source.toString(), conflict = conflict, ownCopy = ownCopy, nas = nas,
+                scope = requireNotNull(FilesRuntime.apiFor(nas)).transferScope),
         )
         schedule(context, t.id, userInitiated)
         return t.id
@@ -84,7 +85,9 @@ object TransferQueue {
 
     fun enqueueDownload(context: Context, root: String, dir: String, place: String, name: String, size: Long, paired: Boolean = false): Long {
         val store = FilesRuntime.store ?: error("FilesRuntime.store not set")
-        val t = store.add(Transfer(0, name, Direction.Download, place, root, dir, total = size, nas = FilesRuntime.activeNas(), paired = paired))
+        val nas = FilesRuntime.activeNas()
+        val api = if (paired) FilesRuntime.pairedApiFor(nas) else FilesRuntime.apiFor(nas)
+        val t = store.add(Transfer(0, name, Direction.Download, place, root, dir, total = size, nas = nas, paired = paired, scope = requireNotNull(api).transferScope))
         schedule(context, t.id, userInitiated = true)
         return t.id
     }
@@ -106,7 +109,7 @@ object TransferQueue {
         val upload = t.uploadId
         // Am NAS der Übertragung aufräumen, nicht beim gerade gewählten.
         @Suppress("NAME_SHADOWING") val api = if (t.nas == FilesRuntime.activeNas()) api else FilesRuntime.apiFor(t.nas)
-        if (upload != null && api != null) {
+        if (upload != null && api != null && t.scope == api.transferScope) {
             // Am NAS aufräumen; scheitert es, räumt das NAS liegengebliebene Uploads selbst ab.
             Thread { runCatching { kotlinx.coroutines.runBlocking { api.uploadAbort(upload) } } }.start()
         }
@@ -155,6 +158,10 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
             fail(store, id, "not paired", offline = false)
             return Result.failure()
         }
+        if (t.scope != null && t.scope != api.transferScope) {
+            fail(store, id, applicationContext.getString(R.string.tr_scope_changed), offline = false)
+            return Result.failure()
+        }
         store.update(id) { it.copy(state = TransferState.Running, waiting = WaitReason.None) }
         promote(store)
         return try {
@@ -174,6 +181,9 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 store.update(id) { it.copy(state = TransferState.Waiting, waiting = WaitReason.Network) }
             }
             throw e
+        } catch (_: UnconfirmedUpload) {
+            fail(store, id, applicationContext.getString(R.string.tr_finish_unknown), offline = false)
+            Result.failure()
         } catch (e: ApiException) {
             if (retryable(e) && runAttemptCount < MAX_ATTEMPTS) {
                 store.update(id) { it.copy(state = TransferState.Waiting, waiting = WaitReason.Nas) }
@@ -245,7 +255,9 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
             try {
                 api.uploadStatus(known)
             } catch (e: ApiException) {
-                if (e.status == 404) null else throw e
+                if (e.status != 404) throw e
+                if (t.finishing) throw UnconfirmedUpload()
+                null
             }
         }
         if (status == null) {
@@ -253,11 +265,15 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val started = status
             store.update(t.id) { it.copy(uploadId = started.id, name = started.name.ifEmpty { it.name }) }
         }
-        val done = Uploader(api).upload(status, open) { d, all ->
+        val sent = Uploader(api).send(status, open) { d, all ->
             store.update(t.id) { it.copy(done = d, total = if (all > 0) all else it.total) }
         }
+        store.update(t.id) { it.copy(finishing = true) }
+        val done = api.uploadFinish(sent.id)
         store.update(t.id) { it.copy(name = done.name.ifEmpty { it.name }) }
     }
+
+    private class UnconfirmedUpload : IOException()
 
     private suspend fun download(store: TransferStore, api: TitanApi, t: Transfer) {
         val resolver = applicationContext.contentResolver

@@ -128,8 +128,14 @@ fun FilesTab(model: FilesModel, nav: @Composable () -> Unit) {
         FilesRoute.Offline -> {
             BackHandler { model.pop() }
             val notYet = stringResource(R.string.off_open_failed)
+            val drafts = remember(model.files) { model.files?.let { TextDrafts(context, it.mediaScope).list() }.orEmpty() }
             OfflineScreen(
-                model.offline,
+                drafts = drafts.map { it.root.name + "/" + it.path },
+                onDraft = { index ->
+                    val d = drafts[index]
+                    model.push(FilesRoute.Editor(Location(d.root, d.path.substringBeforeLast('/', "")), d.path.substringAfterLast('/')))
+                },
+                store = model.offline,
                 onBack = { model.pop() },
                 onPin = { p ->
                     if (p.dir) model.push(FilesRoute.OfflineFolder(p))

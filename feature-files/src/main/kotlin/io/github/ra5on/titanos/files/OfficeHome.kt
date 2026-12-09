@@ -59,8 +59,9 @@ private fun officePrefs(c: Context) = c.getSharedPreferences("office-home", Cont
 @Composable
 fun OfficeHome(model: FilesModel, appId: String, onBrowser: () -> Unit, onClose: () -> Unit, fallback: @Composable () -> Unit) {
     val context = LocalContext.current
-    var loaded by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    val preferenceKey = model.files?.mediaScope?.let { "$it/$appId" }
+    var loaded by remember(model, appId) { mutableStateOf(false) }
+    LaunchedEffect(model, appId) {
         if (model.roots.roots == null) model.loadRoots()
         if (model.webapps.none { it.id == appId }) model.loadWebapps()
         loaded = true
@@ -71,9 +72,9 @@ fun OfficeHome(model: FilesModel, appId: String, onBrowser: () -> Unit, onClose:
         return
     }
     val roots = model.roots.roots
-    var location by remember(roots) {
+    var location by remember(roots, preferenceKey) {
         mutableStateOf(
-            officePrefs(context).getString(appId, null)?.let { saved ->
+            preferenceKey?.let { officePrefs(context).getString(it, null) }?.let { saved ->
                 val rootId = saved.substringBefore('|')
                 roots?.firstOrNull { it.id == rootId }?.let { Location(it, saved.substringAfter('|', "")) }
             },
@@ -88,7 +89,7 @@ fun OfficeHome(model: FilesModel, appId: String, onBrowser: () -> Unit, onClose:
     }
     fun go(to: Location?) {
         location = to
-        officePrefs(context).edit { if (to == null) remove(appId) else putString(appId, "${to.root.id}|${to.path}") }
+        preferenceKey?.let { key -> officePrefs(context).edit { if (to == null) remove(key) else putString(key, "${to.root.id}|${to.path}") } }
     }
     BackHandler {
         val l = location
@@ -132,7 +133,7 @@ fun OfficeHome(model: FilesModel, appId: String, onBrowser: () -> Unit, onClose:
             }
         },
         // Neu anlegen nur, wo das Programm es kann (T-Word, T-Exel; nicht T-PDF) und das Konto schreiben darf.
-        bottomBar = if (l != null && l.root.writable && app.startNew == true) {
+        bottomBar = if (l != null && l.root.writable && (app.startNew == true || app.opensBlankWorkbook)) {
             {
                 Box(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     TitanButton(stringResource(R.string.office_home_new), { editing = l to null }, Modifier.fillMaxWidth(), ButtonKind.Primary, icon = TitanIcons.plus)

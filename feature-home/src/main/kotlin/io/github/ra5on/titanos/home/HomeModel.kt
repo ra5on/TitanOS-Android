@@ -5,6 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.ra5on.titanos.model.PersonalCatalog
+import io.github.ra5on.titanos.model.SystemApp
+import io.github.ra5on.titanos.model.SYSTEM_APPS
+import io.github.ra5on.titanos.model.allowedSystemApps
 import io.github.ra5on.titanos.model.Volume
 import io.github.ra5on.titanos.net.ApiException
 import io.github.ra5on.titanos.net.certificateChange
@@ -20,58 +24,15 @@ import kotlinx.coroutines.launch
 /** Ein Programm im Raster (Entwurf 10); welche erscheinen, entscheidet [visiblePrograms] wie appAllowed() im Web. */
 data class Program(val id: String, val glyph: String, val gradient: String, val ownedApp: OwnedApp? = null)
 
-val ALL_PROGRAMS = listOf(
-    Program("shares", "shares", "yellow"),
-    Program("storage", "storage", "dark"),
-    Program("docker", "docker", "blue"),
-    Program("vms", "vm", "violet"),
-    Program("lxc", "lxc", "teal"),
-    Program("mail", "mail", "blue"),
-    Program("calendar", "calendar", "violet"),
-    Program("contacts", "contacts", "green"),
-    Program("notes", "notes", "yellow"),
-    // Kyce (TitanOS 1.92) mit der Kennung des alten KI-Agenten wie im Web (apps.ts), nur mit `services.kyce`.
-    Program("agent", "agent", "ember"),
-    Program("backup", "backup", "green"),
-    Program("nvr", "nvr", "red"),
-    Program("terminal", "terminal", "dark"),
-    Program("users", "users", "blue"),
-    // Ablage und Werkzeuge wie apps.ts: Plugins (dort im App-Center), Monitor, Protokolle, Aufgabenplaner.
-    Program("plugins", "store", "pink"),
-    Program("monitor", "monitor", "dark"),
-    Program("logs", "logs", "grey"),
-    Program("planner", "planner", "teal"),
-    // Wie apps.ts: Sicherheit (Firewall der Systemsteuerung) und Mein Konto.
-    Program("security", "shield", "green"),
-    Program("account", "account", "grey"),
-    Program("settings", "settings", "grey"),
-)
-
-/**
- * Wie web/src/lib/desktop/apps.ts appAllowed(): Admin-Programme nur für
- * Besitzer/Administrator, Mail/Kalender/Kontakte nur mit `services[id] == true`,
- * Kyce (`agent`) nur mit `services.kyce == true`,
- * Docker/VMs ausgeblendet, wenn der Dienst aus ist.
- */
-fun visiblePrograms(role: String, services: Map<String, Boolean>): List<Program> {
-    val admin = role == "owner" || role == "admin"
-    val adminOnly = setOf("shares", "storage", "docker", "vms", "lxc", "backup", "terminal", "users", "security")
-    val optIn = setOf("mail", "calendar", "contacts", "agent", "notes")
-    val service = mapOf("docker" to "docker", "vms" to "vms", "lxc" to "lxc")
-    // Der Schalter, der ein Programm einschaltet, wenn er anders heißt als das Programm.
-    val switch = mapOf("agent" to "kyce")
-    return ALL_PROGRAMS.filter { p ->
-        when {
-            (p.id in adminOnly || p.id in ADMIN_TOOL_PROGRAMS) && !admin -> false
-            p.id in optIn -> services[switch[p.id] ?: p.id] == true
-            service[p.id]?.let { services[it] == false } == true -> false
-            else -> true
-        }
-    }
+private fun List<SystemApp>.phonePrograms(): List<Program> = filterNot { it.id == "files" }.map {
+    // Existing phone layouts use the "plugins" alias for the App Center.
+    Program(if (it.id == "appcenter") "plugins" else it.id, it.glyph, it.gradient)
 }
 
-/** Programme von „Ablage und Werkzeuge“ nur für Besitzer/Administratoren (roles: ADMIN in apps.ts). */
-val ADMIN_TOOL_PROGRAMS = setOf("plugins", "monitor", "logs", "planner")
+val ALL_PROGRAMS = SYSTEM_APPS.phonePrograms()
+
+fun visiblePrograms(role: String, services: Map<String, Boolean>): List<Program> =
+    allowedSystemApps(role, services).phonePrograms()
 
 @androidx.compose.runtime.Composable
 fun HomePolling(home: HomeModel, visible: Boolean, onResume: () -> Unit) {
@@ -107,6 +68,7 @@ data class HomeState(
     val notificationsLatest: Long = 0,
     val version: String = "",
     val programs: List<Program> = emptyList(),
+    val catalog: PersonalCatalog = PersonalCatalog(),
     /** Für die Widgets „Container“ und „VMs“ (nur geladen, wenn eines davon auf dem Startbildschirm steht); null: noch nicht. */
     val docker: List<WidgetItem>? = null,
     val vms: List<WidgetItem>? = null,
@@ -126,7 +88,7 @@ class HomeModel(
     private val api: TitanApi,
     private val role: () -> String,
     hostname: String,
-    private val ownApps: (suspend () -> List<OwnedApp>)? = null,
+    private val ownApps: (suspend () -> PersonalCatalog)? = null,
     /** Listen für die Widgets „docker“ und „vms“ (über die App, sie kennt die Rechenprogramme); null: keine. */
     private val lists: (suspend (String) -> List<WidgetItem>?)? = null,
 ) : ViewModel() {
@@ -159,7 +121,7 @@ class HomeModel(
         try {
             val system = async { api.system() }
             val services = async { runCatching { api.services() }.getOrDefault(emptyMap()) }
-            val own = async { runCatching { ownApps?.invoke() }.getOrNull().orEmpty() }
+            val own = async { try { ownApps?.invoke() ?: PersonalCatalog() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { PersonalCatalog(incomplete = true) } }
             val storage = async { runCatching { api.storage().volumes }.getOrNull() }
             val kinds = widgetKinds
             val docker = async { if ("docker" in kinds) runCatching { lists?.invoke("docker") }.getOrNull() else null }
@@ -175,8 +137,9 @@ class HomeModel(
                 changedPin = null,
                 notificationsLatest = s.notificationsLatest,
                 volumes = storage.await(),
+                catalog = own.await(),
                 programs = visiblePrograms(role(), services.await()) +
-                    own.await().map { Program(it.key, if (it.docker) "docker" else "store", if (it.docker) "blue" else "teal", it) },
+                    own.await().available.map { Program(it.key, if (it.docker) "docker" else "store", if (it.docker) "blue" else "teal", it) },
                 loading = false,
                 problem = null,
             )
@@ -189,6 +152,7 @@ class HomeModel(
                 uptimeSeconds = null,
                 changedPin = cert?.seenSpki,
                 programs = state.programs.filter { it.ownedApp == null },
+                catalog = PersonalCatalog(incomplete = true),
                 problem = when {
                     cert != null -> HomeProblem.Certificate
                     e is SessionLockedException -> HomeProblem.Locked

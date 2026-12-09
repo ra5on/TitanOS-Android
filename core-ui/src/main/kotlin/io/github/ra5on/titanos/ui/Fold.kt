@@ -48,11 +48,11 @@ data class Fold(val posture: Posture, val hinge: IntRect = IntRect.Zero) {
 }
 
 /** Ein Falz, wie androidx.window ihn meldet, ohne Android-Typen (für Tests). */
-data class FoldFeature(val halfOpened: Boolean, val horizontal: Boolean, val bounds: IntRect)
+data class FoldFeature(val halfOpened: Boolean, val horizontal: Boolean, val bounds: IntRect, val separating: Boolean = false)
 
 /** Die Haltung zu den gemeldeten Falzen: nur ein halb aufgeklappter zählt. */
 fun foldOf(features: List<FoldFeature>): Fold {
-    val f = features.firstOrNull { it.halfOpened } ?: return Fold.None
+    val f = features.firstOrNull { it.halfOpened || it.separating } ?: return Fold.None
     return Fold(if (f.horizontal) Posture.Tabletop else Posture.Book, f.bounds)
 }
 
@@ -61,6 +61,7 @@ fun foldOf(info: WindowLayoutInfo): Fold = foldOf(
     info.displayFeatures.filterIsInstance<FoldingFeature>().map {
         FoldFeature(
             halfOpened = it.state == FoldingFeature.State.HALF_OPENED,
+            separating = it.isSeparating,
             horizontal = it.orientation == FoldingFeature.Orientation.HORIZONTAL,
             bounds = it.bounds.let { b -> IntRect(b.left, b.top, b.right, b.bottom) },
         )
@@ -119,8 +120,8 @@ fun FoldPanes(
     Box(modifier.onGloballyPositioned { area = it.boundsInWindow() }) {
         val box = area
         val hinge = fold.hinge
-        val crossesY = box != null && hinge.top >= box.top && hinge.bottom <= box.bottom && hinge.top > box.top
-        val crossesX = box != null && hinge.left >= box.left && hinge.right <= box.right && hinge.left > box.left
+        val crossesY = box != null && hinge.top >= box.top && hinge.bottom <= box.bottom && hinge.top > box.top && hinge.bottom < box.bottom && hinge.left < box.right && hinge.right > box.left
+        val crossesX = box != null && hinge.left >= box.left && hinge.right <= box.right && hinge.left > box.left && hinge.right < box.right && hinge.top < box.bottom && hinge.bottom > box.top
         when {
             fold.posture == Posture.Tabletop && tabletop && crossesY -> Column(Modifier.fillMaxSize()) {
                 with(density) {

@@ -111,6 +111,12 @@ class RemoteSession(private val access: ComputeAccess, val app: String) : Socket
     private var lastSize: Triple<Int, Int, Float>? = null
 
     fun open() {
+        close()
+        bitmap = null
+        clipboard = ""
+        audio = false
+        stats = ""
+        frame = 0
         phase = "connecting"
         bye = ""
         socket = access.socket("/viewer/${seg(app)}/stream", this)
@@ -362,7 +368,7 @@ fun RemoteViewPage(access: ComputeAccess, app: String, onClose: () -> Unit) {
     val ui = LocalComputeUi.current
     val context = LocalContext.current
     val density = LocalDensity.current
-    val session = remember(app) { RemoteSession(access, app) }
+    val session = remember(access, app) { RemoteSession(access, app) }
     DisposableEffect(session) {
         session.open()
         onDispose { session.close() }

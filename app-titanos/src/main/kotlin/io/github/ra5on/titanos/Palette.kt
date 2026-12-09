@@ -1,5 +1,7 @@
 package io.github.ra5on.titanos
 
+import io.github.ra5on.titanos.compute.personalCatalog
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -229,7 +231,7 @@ internal suspend fun loadPaletteDynamic(graph: AppGraph, admin: Boolean, web: (S
     val out = ArrayList<PaletteEntry>()
     graph.pairing?.let { pairing ->
         val access = io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
-        for (app in ownApps(access, pairing.node.isEmpty())) {
+        for (app in access.personalCatalog(pairing.node.isEmpty()).available) {
             out += PaletteEntry(app.key, app.label, web("nav.apps"))
         }
     }

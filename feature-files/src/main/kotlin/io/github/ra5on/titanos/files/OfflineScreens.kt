@@ -67,6 +67,8 @@ fun OfflineScreen(
     onSyncNow: () -> Unit,
     onWifiOnly: (Boolean) -> Unit,
     bottomBar: @Composable () -> Unit,
+    drafts: List<String> = emptyList(),
+    onDraft: (Int) -> Unit = {},
 ) {
     val c = Titan.colors
     val on = stringResource(UiR.string.ui_on)
@@ -81,7 +83,13 @@ fun OfflineScreen(
             Modifier.padding(top = 14.dp, bottom = 4.dp),
             icon = TitanIcons.sync,
         )
-        if (store.pins.isEmpty()) {
+        if (drafts.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.edit_drafts))
+            Card {
+                drafts.forEachIndexed { index, label -> ListRow(label, onClick = { onDraft(index) }) }
+            }
+        }
+        if (store.pins.isEmpty() && drafts.isEmpty()) {
             EmptyState(stringResource(R.string.files_offline), stringResource(R.string.off_none), Modifier.padding(top = 24.dp))
         }
         val dirs = store.pins.filter { it.dir }

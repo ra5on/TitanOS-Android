@@ -457,4 +457,9 @@
     <string name="office_home_loading">Wird geladen …</string>
     <string name="office_home_failed">Der Ordner ließ sich nicht laden. Ist das NAS erreichbar?</string>
     <string name="office_home_empty">Hier liegen keine Ordner und keine passenden Dokumente (%1$s).</string>
+    <string name="edit_local_draft">Entwurf auf diesem Gerät</string>
+    <string name="edit_sync_copy">Beide Fassungen behalten</string>
+    <string name="edit_draft_conflict">Die Datei wurde auf dem NAS geändert. Du kannst deinen lokalen Entwurf als separate Datei speichern.</string>
+    <string name="edit_leave_draft">Mit lokalem Entwurf schließen</string>
+    <string name="edit_drafts">Lokale Textentwürfe</string>
 </resources>

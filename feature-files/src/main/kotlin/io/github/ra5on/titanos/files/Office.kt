@@ -146,7 +146,7 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
     var current by remember { mutableStateOf(name) }
     var notice by remember { mutableStateOf<String?>(null) }
     var web by remember { mutableStateOf<WebView?>(null) }
-    val accessRule = remember(location, local, name) { OfficeRule(location.root.id, if (local == null) name?.let(location::full) else null) }
+    val accessRule = remember(location, local, name) { OfficeRule(location.root.id, if (local == null) name?.let(location::full) else null, location.root.writable && local == null) }
     val main = remember { Handler(Looper.getMainLooper()) }
     val texts = OfficeTexts(
         certificate = stringResource(R.string.office_certificate),
@@ -201,7 +201,10 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
             if (h != null && failed == null) {
                 val bridge = remember(h) {
                     OfficeBridge(
-                        config = officeConfig(app, location, name, model.userName.orEmpty(), texts.copyWord, local),
+                        config = officeConfig(app, location, name, model.userName.orEmpty(), texts.copyWord, local,
+                            blankWorkbook = if (local == null && name == null && app.opensBlankWorkbook) {
+                                context.resources.openRawResource(R.raw.blank_workbook).use { Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) }
+                            } else null),
                         readLocal = { local?.let { l -> Base64.encodeToString(context.contentResolver.openInputStream(l.uri)!!.let { FilesApi.readLimited(it, LOCAL_LIMIT) }, Base64.NO_WRAP) }.orEmpty() },
                         writeLocal = { b64 ->
                             val l = local
@@ -379,7 +382,7 @@ internal fun otherName(name: String): String {
 private data class OfficeTexts(val certificate: String, val unreachable: String, val saved: String, val keptOnPhone: String, val copyWord: String)
 
 /** Was die Rahmenseite beim Start bekommt (wie appSrc in protocol.ts). */
-internal fun officeConfig(app: WebApp, location: Location, name: String?, author: String, copyWord: String, local: LocalDoc? = null): String {
+internal fun officeConfig(app: WebApp, location: Location, name: String?, author: String, copyWord: String, local: LocalDoc? = null, blankWorkbook: String? = null): String {
     val src = app.url!!.trimEnd('/') + "/?" + listOf("author" to author, "bridge" to app.bridge, "app" to app.id)
         .joinToString("&") { (k, v) -> k + "=" + java.net.URLEncoder.encode(v, "UTF-8").replace("+", "%20") }
     return buildJsonObject {
@@ -392,7 +395,8 @@ internal fun officeConfig(app: WebApp, location: Location, name: String?, author
         put("copyWord", copyWord)
         put("local", local != null)
         put("name", local?.name ?: name)
-        put("writable", local?.writable ?: true)
+        put("writable", local?.writable ?: location.root.writable)
+        blankWorkbook?.let { put("blankWorkbook", it) }
         put("types", buildJsonArray { app.types.forEach { add(JsonPrimitive(it)) } })
     }.toString()
 }
@@ -429,7 +433,7 @@ internal fun validOfficeName(name: String): Boolean =
         name.none { it == '/' || it == '\\' || it.isISOControl() }
 
 /** A message cannot grant access. Only the native save dialog can confirm a second name. */
-internal class OfficeRule(private val root: String, private val original: String?) {
+internal class OfficeRule(private val root: String, private val original: String?, private val writable: Boolean = true) {
     private var selected: String? = null
     private var overwrite = false
     private var exported: String? = null
@@ -445,7 +449,7 @@ internal class OfficeRule(private val root: String, private val original: String
         return true
     }
     @Synchronized fun allows(url: okhttp3.HttpUrl, write: Boolean): Boolean {
-        if (closed || url.username.isNotEmpty() || url.password.isNotEmpty() || url.fragment != null) return false
+        if ((write && !writable) || closed || url.username.isNotEmpty() || url.password.isNotEmpty() || url.fragment != null) return false
         if (url.queryParameterNames.any { it !in setOf("root", "path", "expect") } ||
             url.queryParameterNames.size != url.querySize || url.queryParameter("root") != root) return false
         val path = url.queryParameter("path") ?: return false

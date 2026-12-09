@@ -36,7 +36,7 @@ enum class WorkspaceMode(val id: String) {
 fun showWorkspace(mode: WorkspaceMode, widthDp: Int, externalDisplay: Boolean, holding: Boolean): Boolean = when (mode) {
     WorkspaceMode.Always -> true
     WorkspaceMode.Never -> false
-    WorkspaceMode.Auto -> widthDp >= 1280 || (externalDisplay && widthDp >= 900) || (holding && widthDp >= 600)
+    WorkspaceMode.Auto -> widthDp >= 1280 || (externalDisplay && widthDp >= 900) || holding
 }
 
 /** Was nur dieses Gerät betrifft: Automatisch/Immer/Nie und ob Android eine eigene Einrichtung hat. */

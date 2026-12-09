@@ -457,4 +457,9 @@
     <string name="office_home_loading">Loading …</string>
     <string name="office_home_failed">The folder could not be loaded. Is the NAS reachable?</string>
     <string name="office_home_empty">No folders and no matching documents here (%1$s).</string>
+    <string name="edit_local_draft">Draft on this device</string>
+    <string name="edit_sync_copy">Keep both versions</string>
+    <string name="edit_draft_conflict">The file changed on the NAS. You can save the local draft as a separate file.</string>
+    <string name="edit_leave_draft">Close and keep local draft</string>
+    <string name="edit_drafts">Local text drafts</string>
 </resources>

@@ -63,4 +63,6 @@
     <string name="files_swipe_trash">Trash</string>
     <string name="files_swipe_delete">Delete</string>
     <string name="tr_just_now">just now</string>
+    <string name="tr_scope_changed">The account or cluster node has changed. Select the original target and retry.</string>
+    <string name="tr_finish_unknown">The NAS did not confirm completion. Check the destination before uploading this file again.</string>
 </resources>

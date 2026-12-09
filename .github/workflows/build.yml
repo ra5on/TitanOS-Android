@@ -19,7 +19,8 @@ jobs:
       - name: Check Android routes against TitanOS main
         run: |
           git clone --quiet --depth=1 --filter=blob:none --sparse https://github.com/ra5on/TitanOS.git "$RUNNER_TEMP/titan-contract"
-          git -C "$RUNNER_TEMP/titan-contract" sparse-checkout set backend/internal/api
+          git -C "$RUNNER_TEMP/titan-contract" sparse-checkout set backend/internal/api web/src/lib/desktop
+          python3 tools/system-catalog.py --check "$RUNNER_TEMP/titan-contract"
           python3 tools/check-server.py "$RUNNER_TEMP/titan-contract"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

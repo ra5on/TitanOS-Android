@@ -289,6 +289,9 @@ data class WebApp(
     /** Nur fertige Programme mit einer Adresse unter /webapps/ (wie protocol.ts ownAppUrl). */
     val ready: Boolean get() = installed && state == "ready" && url != null && OWN_URL.matches(url) && successor == null
 
+    val opensBlankWorkbook: Boolean get() = ready && trusted == true && bridge == "host" &&
+        id == "t-exel" && "xlsx" in types && startNew != true
+
     companion object {
         val OWN_URL = Regex("^/webapps/[a-z0-9][a-z0-9-]*/[A-Za-z0-9._-]+/?$")
     }
