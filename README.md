@@ -2,7 +2,7 @@
 
 Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS-Betriebssystem, das vom USB-Stick bootet und im RAM läuft. Alles, was TitanOS im Browser kann, geht auch in der App, im selben Stil wie die Weboberfläche und mit dem, was nur eine App kann: Foto-Sicherung im Hintergrund, Kontakte und Kalender in den Apps des Handys, Mitteilungen ohne Google, eigenes VPN, Widgets.
 
-**Version 1.12** für Android und Wear OS. Die Basisfunktionen setzen TitanOS 1.19 voraus. Den eingebauten KI-Agenten gibt es seit 1.11 nicht mehr; ihn ersetzt Kyce, eine eigene App, die TitanOS 1.92 braucht.
+**Version 1.15** für Android und Wear OS. Die Basisfunktionen setzen TitanOS 1.19 voraus. Einen eingebauten KI-Agenten hat die App seit 1.11 nicht mehr (siehe [Kyce und Nod](#kyce-und-nod)).
 
 <p>
 <img src="docs/screenshots/01-willkommen-dunkel.png" width="200" alt="Willkommen">
@@ -20,10 +20,6 @@ Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS
 | **Uhr** (`io.github.ra5on.titanos.watch`) | `TitanOS-Watch-X.YY.apk` | Zustand, Schalten, Kameras und Meldungen auf einer Wear-OS-Uhr |
 
 Beide Apps sind mit demselben Schlüssel signiert.
-
-**Kyce statt KI-Agent:** Bis 1.10 brachte die TitanOS-App den KI-Agenten des NAS mit (Programm, Panel in Mail, Kalender und Kontakte, Teilen → „Agent fragen“, Widget, Kachel, Assistent, Notizen-App, Android Auto, Agent auf der Uhr). TitanOS 1.92 hat diesen Agenten nicht mehr; an seine Stelle tritt **Kyce**, ein Assistent je Konto mit eigener Android-App (`io.github.ra5on.kyce`). Die TitanOS-App öffnet Kyce nur noch: Ist auf dem NAS Kyce für dein Konto eingeschaltet, steht **Kyce** auf der Startseite und am Arbeitsplatz, und Mail, Kalender und Kontakte zeigen oben den Knopf **Mit Kyce öffnen**. Ist die Kyce-App nicht installiert, führt der Weg zu **Einstellungen › Kyce**.
-
-**Nod** gibt es seit 1.11 ebenfalls nicht mehr; TitanOS 1.92 hat ihn entfernt.
 
 **Die alte Agent-App (`io.github.ra5on.titanos.agent`) wird nicht mehr weiterentwickelt** und ab TitanOS 1.92 nicht mehr bedient. Wer sie noch hat, kann sie deinstallieren (**Konto › Über die App** öffnet ihre App-Info).
 
@@ -68,6 +64,8 @@ Unter **Mein Konto › Geräte** siehst du jede gekoppelte App und Uhr. Mit „B
 - **Alle Programme der Weboberfläche nativ:** Dateien mit Betrachtern und Office (T-Word, T-Exel, T-PDF, T-Deck …, eingebettet; ab 1.09 öffnen ihre Kacheln auf dem Startbildschirm in der App mit Ordnern und passenden Dokumenten, statt im Browser), Mail mit dem letzten Stand auf dem Handy (ab 1.09: Postfächer, Listen und zuletzt gelesene Nachrichten sofort, auch ohne Netz; weg mit der Kopplung), Fotos mit Zeitleiste, Mail, Kalender, Kontakte, Speicher, Freigaben, Benutzer, Plugins, Werkzeuge, Docker, VMs mit eigenem Bildschirm, LXC, NVR, Terminal, Systemsteuerung und Mein Konto. Links zwischen den Programmen führen wie im Web ins andere Programm. **Schnell finden** (Suchfeld der Startseite, Strg/⌘ + K) findet wie im Web jede Seite, jedes Programm und jede einzelne Einstellung.
 - **Aussehen wie das Web (ab 1.04):** Transparenz mit dem Hintergrundbild des Webs, ab Werk „Liquid“ (klarer, mit Unschärfe, Lichtbrechung am Rand und Lichtkante, ab Android 13), wahlweise „Glas“ wie im Web oder feste Flächen; die Deckkraft folgt dem Konto oder wird je Gerät eingestellt. Gruppierte Listen mit farbigen Symbolen, Radius 20. Unten die schwebende Leiste **Start · Apps · Dateien · Konto** wie im Web, quer als Leiste links. **Apps** listet Programme, Docker-Apps und VMs mit Zustand, mit Suche und Filtern; **Konto** enthält das Konto, die gekoppelten NAS, die Einstellungen dieser App und Mein Konto/Systemsteuerung. Die Startseite scrollt nie senkrecht: was nicht passt, kommt auf die nächste Seite, quer stehen mehr Spalten.
 - **Startbildschirm und Dock nach eigenem Wunsch:** Lange drücken auf eine freie Stelle oder ein Symbol, dann ziehen: Jedes Symbol bleibt genau in der Zelle, in der du es ablegst, Lücken bleiben (auch auf der nächsten Seite: kurz am Rand halten). Beim Ziehen zeigt ein Rahmen, wo es landet; steht dort schon etwas, rücken die Nachbarn sichtbar weiter, kurz darüber halten ergibt stattdessen einen Ordner (Ring). × nimmt ein Programm vom Startbildschirm (es bleibt unter „Hinzufügen“), Widgets (Zustand, Speicher, Foto-Sicherung, Container, VMs) halb oder ganz breit. Jeder Schritt geht auch ohne Ziehen („Bewegen …“ mit Seite, Zeile und Spalte, TalkBack-Aktionen). Unten das Dock mit bis zu 30 Plätzen (ab Werk Start, Dateien, Fotos, Mitteilungen, Docker): Es scrollt fließend zur Seite und rastet auf ganze Plätze ein, der nächste Platz schaut am Rand heraus; wahlweise Seiten wie bis 1.07. Plätze auf einmal (4–7), Symbolgröße, Namen nur beim gewählten Platz und ein links angeheftetes „Start“ stellst du unter „Dock mit vielen Plätzen“ ein. Im Bearbeiten zieht man Symbole auch hinein, am Rand scrollt das Dock mit. Es ist ab Werk auch in den Programmen sichtbar: „Start“ führt sofort zurück, ein zweites Tippen auf das gewählte Programm an seinen Anfang. Gespeichert je Konto am NAS (`androiddesktop`, ab TitanOS 1.19; ein älteres NAS behält es auf dem Gerät); wahlweise zeigt die App die Einrichtung des Webs am Handy. Statt der Leiste wie im Web lässt sich das eigene Dock wählen. **Konto › Startbildschirm und Leiste.**
+- **Weiterarbeiten:** Auf der Startseite und in Dateien führt „Weiterarbeiten“ zu zuletzt geöffneten Dokumenten, lokalen Textentwürfen und wartenden Übertragungen des gewählten NAS-Kontos. Beim Öffnen prüft die App die aktuellen Rechte; ein lokaler Textentwurf öffnet sich auch ohne Verbindung.
+- **Programme am richtigen NAS:** Apps, Suche und Arbeitsplatz zeigen den Programmkatalog und die Freigaben des gewählten NAS und unterscheiden laufende Programme, ausstehende Installationen, fehlende Rechte und Ziele ohne Fernansicht. Braucht ein Cluster-Knoten eine eigene Kopplung, führen sie zur NAS-Auswahl. Weitere Dateiendungen öffnet ein passendes vertrauenswürdiges Programm aus dem Katalog des NAS.
 - **Wischen wie in Mail-Apps:** In Mitteilungen nach links löschen, nach rechts gelesen/ungelesen; in Dateien nach links in den Papierkorb, nach rechts teilen; bei Docker, VMs und Systemcontainern nach rechts starten, nach links stoppen bzw. herunterfahren (mit Rückfrage). Kurz ziehen zeigt den Knopf, weit durchziehen führt aus, danach „Rückgängig“. Jede Aktion steht auch im Menü der Zeile und für TalkBack bereit; Herunterziehen lädt neu. Die Fotoansicht (am Handy, „Auf dem NAS“ und in Dateien) zeigt das Original in voller Auflösung: zwei Finger oder Doppeltippen zoomen bis in die einzelnen Pixel, auch bei 50 Megapixeln und Panoramen. Sie blättert mit Wischen, schließt nach unten und zeigt unten die Nachbarbilder.
 - **Rückmeldung bei Übertragungen:** Fortschritt und Abbrechen in der Zeile der Datei, ein Ring oben in Dateien, eine laufende Android-Mitteilung (läuft auch weiter, wenn du die App verlässt) und danach je Datei eine mit „Öffnen“, „Teilen“ und „Im Ordner zeigen“. In der App sagt eine kurze Meldung „In Downloads gespeichert“. **Übertragungen** (Ring, Konto, Mitteilung) zeigt Downloads, Uploads und die Läufe der Foto-Sicherung mit ihrem Zielordner, sieben Tage lang.
 - **TitanOS Fotos (ab 1.08):** eigenes Symbol „T-Fotos“, eigene App in der Übersicht, auch ohne Kopplung als Galerie nutzbar. Zeitleiste aller Aufnahmen am Handy (zwei Finger: 2–7 Spalten), lange drücken und ziehen wählt aus (teilen, Favorit, aufs NAS, Papierkorb), „Heute vor … Jahren“, Suche nach Name, Album, Jahr und Monat; Alben mit Favoriten, Videos, Papierkorb und „Auf dem NAS“. Eigener Videoplayer (doppelt tippen springt 10 s, wischen für Helligkeit und Lautstärke, Geschwindigkeit, Tonspur, Untertitel, Bild im Bild, weiter an der letzten Stelle), bewegte GIF/WebP/AVIF, AVIF und RAW (DNG), Bewegtbilder („LIVE“), Infos mit Kamera und Belichtung, Diashow, „Ohne Ort teilen“.
@@ -109,15 +107,12 @@ Unter **Apps › Virtuelle Maschinen** öffnet eine laufende VM ihren Bildschirm
 
 [Querformat mit Trackpad](docs/screenshots/vm-landscape.png). Die Bilder zeigen einen simulierten Gast im Android-Emulator.
 
-## Kyce
+## Kyce und Nod
 
-Kyce ist ab TitanOS 1.92 der Assistent je Konto und löst den eingebauten KI-Agenten ab. Er läuft am NAS in einer eigenen Instanz je Konto und hat eine eigene Android-App. Die TitanOS-App bringt dafür keine eigene Oberfläche mehr mit:
+Bis 1.10 brachte die App den KI-Agenten des NAS mit; TitanOS 1.92 hat ihn entfernt, die App seit 1.11 ebenso. Was davon noch auf dem Gerät lag (zwischengespeicherte Chats, Geräteeinstellungen, Mitteilungskanäle, Kurzbefehl und Web-Speicher von Nod), räumt sie beim ersten Start weg. Widgets „Agent fragen“, die Kachel, der Kurzbefehl und das Teilen an den Agenten sind entfallen; ein schon platziertes Widget zeigt Android danach als nicht mehr verfügbar.
 
-- **Startseite und Arbeitsplatz:** das Programm **Kyce**, wenn am NAS `services.kyce` an ist. Es startet die Kyce-App; ohne sie öffnet es **Einstellungen › Kyce**.
-- **Mail, Kalender, Kontakte:** der Knopf **Mit Kyce öffnen** oben, nur mit eingeschaltetem Kyce und installierter Kyce-App.
-- **VPN:** „Nur TitanOS und Kyce“ lässt auch die Kyce-App durch den Tunnel, wenn sie installiert ist.
-
-Was die App vom alten Agenten noch auf dem Gerät hatte (zwischengespeicherte Chats, Geräteeinstellungen, Mitteilungskanäle), räumt sie beim ersten Start von 1.11 weg. Dasselbe gilt für Nod (Kurzbefehl, Web-Speicher seiner Seiten). Widgets „Agent fragen“, die Kachel, der Kurzbefehl und das Teilen an den Agenten sind entfallen; ein schon platziertes Widget zeigt Android danach als nicht mehr verfügbar.
+- **Kyce** ist eine eigene Android-App (`io.github.ra5on.kyce`). Die TitanOS-App öffnet sie nur: Meldet das NAS Kyce für das Konto (`services.kyce`), stehen **Kyce** auf der Startseite und am Arbeitsplatz und **Mit Kyce öffnen** oben in Mail, Kalender und Kontakte; ohne installierte Kyce-App führt der Weg zu **Einstellungen › Kyce**. „Nur TitanOS und Kyce“ im VPN lässt die Kyce-App durch den Tunnel. In der Weboberfläche von TitanOS ist Kyce seit 1.98 ausgeblendet.
+- **Nod**, seit TitanOS 1.98 wieder der Agent je Konto, hat in dieser App kein eigenes Programm. Einzelheiten stehen in [`docs/NOD.md`](https://github.com/ra5on/TitanOS/blob/main/docs/NOD.md) im Repo TitanOS.
 
 ## Uhr (Wear OS)
 
@@ -157,6 +152,7 @@ TitanOS und die Apps sind ein privates, nicht kommerzielles Projekt, kostenlos u
 - **Offline-Kopien** öffnen andere Apps nur zum Lesen; Änderungen gehen nicht zurück aufs NAS.
 - **Ein VPN gleichzeitig:** Mit mehreren NAS gehört der Tunnel dem NAS, auf dem der Zugang angelegt wurde.
 - **UnifiedPush** (z. B. ntfy) kommt später.
+- **Office auf schwachen Grafikadaptern:** Auf einem Adapter mit höchstens 4096 Pixeln Texturgröße speichern T-Exel und T-PDF Änderungen; mehrere andere Office-Programme scheitern dort am Grafiklimit, die App zeigt dann den Grafikfehler und bietet die Programmseite im Browser an. DOCX-Bearbeitung braucht auf solchen Geräten eine T-Word-Korrektur, die das NAS erst mit einem späteren Office-Paket ausliefert. [Programm- und Geräteabnahme](docs/abnahme-1.15.md) · [Programm- und Formatmatrix](docs/programm-matrix.md)
 - **Freie Plätze auf dem Startbildschirm** gelten bei vier Spalten. Passen bei sehr großer Schrift weniger Spalten, stehen die Symbole der Reihe nach (die Plätze bleiben gespeichert); auf einem kleineren Bildschirm rückt, was unten keinen Platz hat, in die ersten Lücken oder auf die nächste Seite.
 - **Vorschaubilder vom NAS** rendert das NAS höchstens 1280 Pixel groß (Stufen 160, 320, 640, 1280); geöffnete Bilder lädt die App als Original (bis 64 MB, in den Einstellungen von Dateien unter „Bilder in voller Größe“ je Netz einstellbar).
 - **Wischen** gibt es in Dateien nur in der Listenansicht (nicht im Raster) und bei Docker nur in der Liste (nicht in den Karten). Welche Videoformate laufen, hängt von den Decodern des Handys ab; was es nicht kann, meldet der Player (am NAS wird nichts umgewandelt). Bearbeiten (Drehen, Zuschneiden) und eine Karte der Aufnahmeorte hat die Foto-App nicht.
@@ -218,6 +214,12 @@ Die Debug-APKs liegen danach unter `app-titanos/build/outputs/apk/github/debug/`
 | `:app-titanos` | die App „TitanOS“ (`io.github.ra5on.titanos`); Links zwischen den Programmen in `Links.kt` |
 | `:app-watch` | die Uhr-App (`io.github.ra5on.titanos.watch`, Wear OS) |
 | `:lint-rules` | Lint-Regel gegen abgeschnittenen Text |
+
+## Unterstützung
+
+Dieses Projekt ist und bleibt frei verfügbar (Fair Source, jede Version wird nach zwei Jahren Apache-2.0). Wenn es dir hilft und du mir freiwillig einen Kaffee ausgeben möchtest:
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/B7G22C734L)
 
 ## Lizenz
 
