@@ -4,6 +4,8 @@ import io.github.ra5on.titanos.ui.components.ProtectWindow
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -78,6 +80,13 @@ import java.io.ByteArrayInputStream
 
 /** Welches Office-Programm eine Datei öffnet (wie chosenApp in protocol.ts). */
 object OfficeChoice {
+    /** Unknown file kinds may still have a trusted handler in the current NAS catalog. */
+    fun useCatalog(name: String, settings: FilesSettings): Boolean = when (Kinds.of(name)) {
+        FileKind.Office, FileKind.Other -> settings.officeDefault
+        FileKind.Pdf -> settings.pdfInOffice
+        else -> false
+    }
+
     fun appsFor(ext: String, apps: List<WebApp>): List<WebApp> = apps.filter { it.ready && it.trusted == true && ext in it.types }
 
     /** Die Wahl des Kontos, sonst die Vorgabe des Katalogs, sonst das erste passende Programm; null: TitanOS selbst. */
@@ -94,6 +103,12 @@ object OfficeChoice {
     /** Für „In … öffnen“: auch wenn die App die Datei selbst zeigt (PDF, Text). */
     fun any(name: String, apps: List<WebApp>, prefs: Map<String, String>): WebApp? =
         chosen(name, apps, prefs, titanosShows = false)
+}
+
+/** External browsers receive only the program URL. Files and the NAS session stay in this app. */
+internal fun browserProgram(origin: PinnedOrigin, app: WebApp): okhttp3.HttpUrl? {
+    if (!app.ready || app.trusted != true || origin.base.scheme != "https") return null
+    return app.url?.let(origin.base::resolve)?.takeIf(origin::owns)
 }
 
 /**
@@ -140,6 +155,7 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
     var host by remember { mutableStateOf<OfficeHost?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
     var dirty by remember { mutableStateOf(false) }
+    var graphicsFailed by remember(app, access) { mutableStateOf(false) }
     var askClose by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf<OfficeAsk?>(null) }
     var askName by remember { mutableStateOf("") }
@@ -201,6 +217,19 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
             notice?.let { Text(it, style = TitanType.small, color = c.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
             val h = host
             if (h != null && failed == null) {
+                if (graphicsFailed) {
+                    browserProgram(h.pinned, app)?.let { url ->
+                        TitanButton(stringResource(R.string.office_home_browser), {
+                            if (model.resumeAccess?.api?.mediaScope != access.api.mediaScope) {
+                                notice = texts.unreachable
+                            } else try {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString())).addCategory(Intent.CATEGORY_BROWSABLE))
+                            } catch (_: ActivityNotFoundException) {
+                                notice = texts.unreachable
+                            }
+                        }, Modifier.padding(horizontal = 16.dp))
+                    }
+                }
                 val bridge = remember(h) {
                     OfficeBridge(
                         config = officeConfig(app, location, name, model.userName.orEmpty(), texts.copyWord, local,
@@ -219,13 +248,28 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                         onAsk = { a -> main.post { askName = a.name; ask = a } },
                         onDirty = { d -> main.post { dirty = d } },
                         onError = { kind, code -> main.post {
+                            graphicsFailed = kind == "graphics"
                             notice = when {
                                 kind == "graphics" -> graphicsText
                                 code == "read_only_share" -> readOnlyText
                                 else -> String.format(errorText, kind, code)
                             }
                         } },
-                        onSaved = { path -> main.post { notice = texts.saved; current = path.substringAfterLast('/'); dirty = false; scope.launch { model.reload() } } },
+                        onOpened = { main.post {
+                            graphicsFailed = false
+                            if (local == null && name != null && model.resumeAccess?.api?.mediaScope == access.api.mediaScope) {
+                                Recents.add(context, access.api.mediaScope, location.root.id, location.full(name))
+                            }
+                        } },
+                        onSaved = { path -> main.post {
+                            notice = texts.saved
+                            current = path.substringAfterLast('/')
+                            dirty = false
+                            if (local == null && model.resumeAccess?.api?.mediaScope == access.api.mediaScope) {
+                                Recents.add(context, access.api.mediaScope, location.root.id, path)
+                            }
+                            scope.launch { model.reload() }
+                        } },
                         onPick = { accept, _ -> main.post { pick.launch(acceptTypes(accept)) } },
                         onKeep = { n, b64 ->
                             val ok = accessRule.consumeExport(n) && runCatching { keepOnPhone(context, n, Base64.decode(b64, Base64.DEFAULT)) }.isSuccess
@@ -479,6 +523,7 @@ private class OfficeBridge(
     private val onAsk: (OfficeAsk) -> Unit,
     private val onDirty: (Boolean) -> Unit,
     private val onError: (String, String) -> Unit,
+    private val onOpened: () -> Unit,
     private val onSaved: (String) -> Unit,
     private val onPick: (String, Boolean) -> Unit,
     private val onKeep: (String, String) -> Unit,
@@ -502,6 +547,7 @@ private class OfficeBridge(
                 }
                 "dirty" -> onDirty(args.getBoolean(0))
                 "error" -> onError(args.getString(0).take(80), args.getString(1).take(256))
+                "opened" -> onOpened()
                 "saved" -> onSaved(args.getString(0).take(4096))
                 "pick" -> onPick(args.getString(0).take(512), args.getBoolean(1))
                 "keepOnPhone" -> onKeep(args.getString(0), args.getString(1))

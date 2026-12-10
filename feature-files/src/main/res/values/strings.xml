@@ -134,4 +134,11 @@
     <string name="video_failed">Das Video ließ sich nicht abspielen (%1$s).</string>
     <string name="off_draft_count">Lokale Textentwürfe (%1$d)</string>
     <string name="edit_draft_copy">%1$s · Entwurf %2$s</string>
+    <string name="continue_work">Weiterarbeiten</string>
+    <string name="continue_recent">Zuletzt geöffnete Dokumente</string>
+    <string name="continue_note">Notizentwurf</string>
+    <string name="continue_drafts">Offene Textentwürfe</string>
+    <string name="continue_transfers">Wartende Übertragungen (%1$d)</string>
+    <string name="continue_unavailable">Der Eintrag ist für dieses Konto oder auf diesem NAS nicht mehr verfügbar.</string>
+    <string name="continue_offline">Die Freigabe konnte nicht geprüft werden. Prüfe die Verbindung zum NAS.</string>
 </resources>

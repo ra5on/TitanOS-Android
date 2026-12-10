@@ -137,8 +137,22 @@ class NasDocumentsProvider : DocumentsProvider() {
 
     override fun queryRecentDocuments(rootId: String, projection: Array<out String>?): Cursor {
         val c = MatrixCursor(projection ?: DOC_COLUMNS)
-        val w = writable(rootId)
-        Recents.list(ctx).filter { it.root == rootId }.forEach { r -> row(c, r.root, r.path, FileEntry(r.path.substringAfterLast('/'), false, r.size, r.modified), w) }
+        val access = FilesRuntime.access() ?: return c
+        val scope = access.api.mediaScope
+        val rows = runBlocking {
+            val root = runCatching { TitanApi(access.connection).roots() }
+                .getOrNull()?.firstOrNull { it.id == rootId } ?: return@runBlocking emptyList()
+            Recents.list(ctx, scope).filter { it.root == rootId }.mapNotNull { item ->
+                val properties = runCatching { access.api.properties(rootId, item.path) }.getOrNull()
+                if (properties?.access?.read != true) null else item to properties
+            }.map { (item, properties) ->
+                Triple(item.path, FileEntry(item.path.substringAfterLast('/'), false, properties.size, properties.modified),
+                    root.writable && properties.access.write)
+            }
+        }
+        if (FilesRuntime.access()?.api?.mediaScope == scope) {
+            rows.forEach { (path, entry, write) -> row(c, rootId, path, entry, write) }
+        }
         return c
     }
 
@@ -151,7 +165,7 @@ class NasDocumentsProvider : DocumentsProvider() {
         val reader = api()
         val entry = if (isNew) null else runBlocking { runCatching { reader.list(root, path.substringBeforeLast('/', "")) }.getOrNull() }?.firstOrNull { it.name == path.substringAfterLast('/') }
         val file = local(reader, root, path, entry, needContent = !isNew && (!write || mode.contains('r') || mode.contains('a')))
-        Recents.add(ctx, root, path, entry?.size ?: file.length(), entry?.modified.orEmpty())
+        Recents.add(ctx, reader.mediaScope, root, path, entry?.size ?: file.length(), entry?.modified.orEmpty())
         if (!write) return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         val m = ParcelFileDescriptor.parseMode(mode)
         return ParcelFileDescriptor.open(file, m, io) { e ->
@@ -317,23 +331,5 @@ class NasDocumentsProvider : DocumentsProvider() {
 
         /** Inhalts-Adresse einer Datei am NAS, etwa für Ziehen in eine andere App. */
         fun uriOf(context: Context, root: String, path: String) = DocumentsContract.buildDocumentUri(authority(context), docId(root, path))
-    }
-}
-
-/** Zuletzt über den Anbieter oder in der App geöffnet (nur auf dem Handy, höchstens 50). */
-object Recents {
-    data class Item(val root: String, val path: String, val size: Long, val modified: String)
-
-    private fun prefs(c: Context) = c.getSharedPreferences("files-recents", Context.MODE_PRIVATE)
-
-    fun list(c: Context): List<Item> = prefs(c).getString("items", "").orEmpty().lines().filter { it.isNotBlank() }.mapNotNull { l ->
-        val p = l.split('\t')
-        if (p.size < 4) null else Item(p[0], p[1], p[2].toLongOrNull() ?: 0, p[3])
-    }
-
-    @Synchronized
-    fun add(c: Context, root: String, path: String, size: Long, modified: String) {
-        val next = (listOf(Item(root, path, size, modified)) + list(c).filterNot { it.root == root && it.path == path }).take(50)
-        prefs(c).edit().putString("items", next.joinToString("\n") { "${it.root}\t${it.path.replace('\t', ' ')}\t${it.size}\t${it.modified}" }).apply()
     }
 }

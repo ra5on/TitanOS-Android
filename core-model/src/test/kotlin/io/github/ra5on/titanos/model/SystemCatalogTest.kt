@@ -13,6 +13,19 @@ class SystemCatalogTest {
         assertFalse(allowedSystemApps("user", emptyMap()).any { it.admin })
     }
 
+    @Test fun personalStreamFollowsTheServerCatalogThroughAccountAndStatusChanges() {
+        val nod = OwnDockerApp("nod-lab", title = "Nod", stream = "nod", url = "https://nod.example.invalid", running = true)
+        val listed = personalPrograms(OwnDockerApps(listOf(nod)), OwnWebApps()).single()
+        assertTrue(listed.docker)
+        assertEquals("nod-lab", listed.name)
+        assertNull(listed.path)
+        assertNull(listed.unavailable)
+        val starting = nod.copy(running = false, state = "updating")
+        assertEquals(AppAvailability.Preparing,
+            personalPrograms(OwnDockerApps(listOf(starting)), OwnWebApps()).single().unavailable)
+        assertTrue(personalPrograms(OwnDockerApps(), OwnWebApps()).isEmpty())
+    }
+
     @Test fun realCatalogStatesSeparateInstalledProgramsAndExplainTheRest() {
         val web = OwnWebApps(listOf(
             OwnWebApp("sheet", url = "/webapps/sheet/2/", version = "2", installed = true, state = "ready"),

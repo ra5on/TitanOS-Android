@@ -257,7 +257,7 @@ private fun NasChoices(graph: AppGraph, onDismiss: () -> Unit) {
         val chosen = p.id == active?.id
         MenuRow(
             title = nasName(p),
-            sub = stringResource(R.string.nas_account, p.pairing.user, p.pairing.hostname.ifBlank { p.pairing.addresses.firstOrNull()?.server.orEmpty() }),
+            sub = accountLine(p, graph.profiles),
             chosen = chosen,
             icon = { AppIcon("storage", "dark", 36.dp) },
             onClick = { onDismiss(); if (!chosen) graph.switchTo(p.id) },

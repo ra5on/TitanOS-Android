@@ -72,10 +72,22 @@ suspend fun clusterNodes(nas: NasConnection?): List<ClusterNode> = withContext(D
     }.getOrDefault(emptyList())
 }
 
-/** „konto auf nas“ für die Zeile eines NAS. */
+/** Display a paired address when two NAS report the same host and account. */
+internal fun accountHost(profile: NasProfile, profiles: List<NasProfile>): String {
+    val pairing = profile.pairing
+    val addresses = pairing.addresses.mapNotNull { it.address?.server }
+    val host = pairing.hostname.ifBlank { addresses.firstOrNull().orEmpty() }
+    val peers = profiles.filter {
+        it.id != profile.id && it.pairing.user == pairing.user && it.pairing.hostname.equals(pairing.hostname, ignoreCase = true)
+    }
+    if (peers.isEmpty()) return host
+    val otherAddresses = peers.flatMap { it.pairing.addresses }.mapNotNull { it.address?.server }.toSet()
+    return addresses.firstOrNull { it !in otherAddresses } ?: host
+}
+
 @Composable
-private fun accountLine(p: NasProfile): String =
-    stringResource(R.string.nas_account, p.pairing.user, p.pairing.hostname.ifBlank { p.pairing.addresses.firstOrNull()?.server.orEmpty() })
+internal fun accountLine(p: NasProfile, profiles: List<NasProfile>): String =
+    stringResource(R.string.nas_account, p.pairing.user, accountHost(p, profiles))
 
 /**
  * Seite „NAS und Konten“: je NAS Name, Konto, Mitteilungen an/aus,
@@ -134,7 +146,7 @@ internal fun NasListPage(graph: AppGraph, onBack: () -> Unit, onAdd: () -> Unit,
                 Card {
                     ListRow(
                         if (chosen) stringResource(R.string.nas_chosen) else stringResource(R.string.nas_choose),
-                        sub = accountLine(p),
+                        sub = accountLine(p, graph.profiles),
                         icon = { RowIcon(if (chosen) TitanIcons.check else TitanIcons.nodes, tint = if (chosen) Titan.colors.accent else Titan.colors.muted) },
                         onClick = if (chosen) null else ({ graph.switchTo(p.id); tick++ }),
                     )

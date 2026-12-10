@@ -134,4 +134,11 @@
     <string name="video_failed">The video could not be played (%1$s).</string>
     <string name="off_draft_count">Local text drafts (%1$d)</string>
     <string name="edit_draft_copy">%1$s · draft %2$s</string>
+    <string name="continue_work">Continue working</string>
+    <string name="continue_recent">Recent documents</string>
+    <string name="continue_note">Note draft</string>
+    <string name="continue_drafts">Open text drafts</string>
+    <string name="continue_transfers">Waiting transfers (%1$d)</string>
+    <string name="continue_unavailable">This item is no longer available for this account or NAS.</string>
+    <string name="continue_offline">Could not check access. Check the connection to the NAS.</string>
 </resources>

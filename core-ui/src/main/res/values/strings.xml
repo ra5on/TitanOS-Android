@@ -52,4 +52,6 @@
     <string name="ui_kyce_settings_web">Die Regeln von Kyce stellst du in der Kyce-App oder im Browser unter Einstellungen › Kyce ein.</string>
     <string name="ui_expanded_state">Ausgeklappt</string>
     <string name="ui_collapsed_state">Eingeklappt</string>
+    <string name="ui_webapps_pair_action">Gekoppeltes NAS wählen oder hinzufügen</string>
+    <string name="ui_webapps_pair_reason">Für Web-Apps auf diesem Cluster-Knoten brauchst du eine direkte Kopplung. Wähle das NAS aus oder kopple es mit seinem eigenen Kopplungscode.</string>
 </resources>

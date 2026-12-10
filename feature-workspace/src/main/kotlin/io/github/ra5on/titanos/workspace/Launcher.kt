@@ -25,6 +25,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import io.github.ra5on.titanos.ui.R as UiR
+import io.github.ra5on.titanos.ui.components.SettingRow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,6 +100,15 @@ internal fun BoxScope.Launcher(state: WorkspaceState) {
                         modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) c.accent else c.chip)
                             .semantics { selected = on }.clickable(role = Role.Tab) { filter = id; state.query = "" }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            if (!state.directNas && (filter == "all" || q.isNotEmpty())) {
+                state.onNasList?.let { choose ->
+                    SettingRow(
+                        title = stringResource(UiR.string.ui_webapps_pair_action),
+                        desc = stringResource(UiR.string.ui_webapps_pair_reason),
+                        onClick = { state.launcher = false; choose() },
                     )
                 }
             }
