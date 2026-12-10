@@ -130,6 +130,10 @@
     <string name="apps_load_failed">The app list could not be loaded completely.</string>
     <string name="apps_unavailable">Currently unavailable</string>
     <string name="apps_not_installed">Not installed on this NAS</string>
+    <string name="apps_starting">Starting</string>
+    <string name="apps_updating">Updating</string>
+    <string name="apps_locked">Locked</string>
+    <string name="apps_start_failed">Failed to start</string>
     <string name="apps_preparing">Installation in progress</string>
     <string name="apps_no_viewer">This app has no remote viewer</string>
     <string name="apps_catalog_denied">This account cannot read part of the app catalog.</string>

@@ -31,7 +31,7 @@ data class OwnWebApp(
     val successor: String? = null,
 )
 
-enum class AppAvailability { NotInstalled, Preparing, Stopped, NoViewer, Unavailable }
+enum class AppAvailability { NotInstalled, Preparing, Starting, Updating, Stopped, Locked, Failed, NoViewer, Unavailable }
 
 data class PersonalCatalog(
     val entries: List<OwnedApp> = emptyList(),
@@ -46,7 +46,11 @@ fun personalPrograms(docker: OwnDockerApps, web: OwnWebApps): List<OwnedApp> = b
     for (a in docker.apps) {
         if (!APP_ID.matches(a.app)) continue
         val reason = when {
-            a.state in setOf("starting", "updating", "installing") -> AppAvailability.Preparing
+            a.state == "starting" -> AppAvailability.Starting
+            a.state == "updating" -> AppAvailability.Updating
+            a.state == "installing" -> AppAvailability.Preparing
+            a.state == "locked" -> AppAvailability.Locked
+            a.state == "failed" -> AppAvailability.Failed
             a.running == false -> AppAvailability.Stopped
             a.webui.isBlank() && a.url.isBlank() && a.stream.isBlank() -> AppAvailability.NoViewer
             else -> null
