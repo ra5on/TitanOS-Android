@@ -299,7 +299,9 @@ internal fun CommandPalette(graph: AppGraph, onClose: () -> Unit) {
         href to when (href) {
             "app:photos" -> stringResource(io.github.ra5on.titanos.ui.R.string.ui_nav_photos)
             "app:vpn" -> stringResource(io.github.ra5on.titanos.vpn.R.string.vpn_title)
-            "app:naslist" -> stringResource(R.string.nas_title)
+            "app:naslist" -> if (!graph.pairing?.node.isNullOrEmpty()) {
+                stringResource(io.github.ra5on.titanos.ui.R.string.ui_webapps_pair_action)
+            } else stringResource(R.string.nas_title)
             "app:pimsync" -> stringResource(io.github.ra5on.titanos.pim.R.string.sync_title)
             "app:workspace" -> stringResource(io.github.ra5on.titanos.workspace.R.string.ws_title)
             "app:homedock" -> stringResource(io.github.ra5on.titanos.home.R.string.hs_title)

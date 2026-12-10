@@ -177,7 +177,7 @@ internal fun AppsTab(
         }
         if (catalog.denied) Text(stringResource(R.string.apps_catalog_denied), color = c.text)
         if (catalog.remoteNode) {
-            SettingRow(title = stringResource(R.string.apps_node_choose), desc = stringResource(R.string.apps_node_web), onClick = onChooseNas)
+            SettingRow(title = stringResource(io.github.ra5on.titanos.ui.R.string.ui_webapps_pair_action), desc = stringResource(io.github.ra5on.titanos.ui.R.string.ui_webapps_pair_reason), onClick = onChooseNas)
         }
         if (failed || catalog.incomplete) {
             Text(stringResource(R.string.apps_load_failed), color = c.text)

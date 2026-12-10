@@ -275,6 +275,24 @@ class HomeScreenshotTest {
     }
 
     @Test
+    fun clusterAppsOfferTheNormalNasSelector() {
+        var selected = false
+        compose.setContent {
+            TitanTheme(dark = false) {
+                AppsTab(
+                    programs = emptyList(), docker = emptyList(), vms = emptyList(),
+                    canDocker = false, canVms = false, onProgram = {}, onDocker = {}, onVm = {},
+                    load = { true to true },
+                    catalog = io.github.ra5on.titanos.model.PersonalCatalog(remoteNode = true),
+                    onChooseNas = { selected = true },
+                )
+            }
+        }
+        compose.onNodeWithText("Gekoppeltes NAS wählen oder hinzufügen").performClick()
+        compose.runOnIdle { org.junit.Assert.assertTrue(selected) }
+    }
+
+    @Test
     fun dockSaysUnreadInWords() {
         compose.setContent { TitanTheme(dark = true) { Dock() } }
         compose.onNode(androidx.compose.ui.test.hasStateDescription("3 ungelesen")).assertExists()
