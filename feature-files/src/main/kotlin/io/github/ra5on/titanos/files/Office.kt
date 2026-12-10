@@ -225,7 +225,20 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                                 else -> String.format(errorText, kind, code)
                             }
                         } },
-                        onSaved = { path -> main.post { notice = texts.saved; current = path.substringAfterLast('/'); dirty = false; scope.launch { model.reload() } } },
+                        onOpened = {
+                            if (local == null && name != null && model.resumeAccess?.api?.mediaScope == access.api.mediaScope) {
+                                Recents.add(context, access.api.mediaScope, location.root.id, location.full(name))
+                            }
+                        },
+                        onSaved = { path -> main.post {
+                            notice = texts.saved
+                            current = path.substringAfterLast('/')
+                            dirty = false
+                            if (local == null && model.resumeAccess?.api?.mediaScope == access.api.mediaScope) {
+                                Recents.add(context, access.api.mediaScope, location.root.id, path)
+                            }
+                            scope.launch { model.reload() }
+                        } },
                         onPick = { accept, _ -> main.post { pick.launch(acceptTypes(accept)) } },
                         onKeep = { n, b64 ->
                             val ok = accessRule.consumeExport(n) && runCatching { keepOnPhone(context, n, Base64.decode(b64, Base64.DEFAULT)) }.isSuccess
@@ -479,6 +492,7 @@ private class OfficeBridge(
     private val onAsk: (OfficeAsk) -> Unit,
     private val onDirty: (Boolean) -> Unit,
     private val onError: (String, String) -> Unit,
+    private val onOpened: () -> Unit,
     private val onSaved: (String) -> Unit,
     private val onPick: (String, Boolean) -> Unit,
     private val onKeep: (String, String) -> Unit,
@@ -502,6 +516,7 @@ private class OfficeBridge(
                 }
                 "dirty" -> onDirty(args.getBoolean(0))
                 "error" -> onError(args.getString(0).take(80), args.getString(1).take(256))
+                "opened" -> onOpened()
                 "saved" -> onSaved(args.getString(0).take(4096))
                 "pick" -> onPick(args.getString(0).take(512), args.getBoolean(1))
                 "keepOnPhone" -> onKeep(args.getString(0), args.getString(1))

@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 sealed interface FilesRoute {
     data object Roots : FilesRoute
     data class Folder(val location: Location) : FilesRoute
+    data class WaitingTransfers(val scope: String, val ids: Set<Long>) : FilesRoute
     data object Transfers : FilesRoute
     data object Offline : FilesRoute
     data class OfflineFolder(val pin: OfflinePin) : FilesRoute
@@ -92,6 +93,7 @@ fun FilesTab(model: FilesModel, nav: @Composable () -> Unit) {
             LaunchedEffect(Unit) { model.loadRoots() }
             FilesHomeScreen(
                 model.roots,
+                continueWork = { ContinueWork(model, onOpen = model::push) },
                 running = model.transfers.running,
                 finished = model.transfers.finished,
                 offlineSummary = offlineSummary(model.offline, remember(model.files) {
@@ -112,6 +114,13 @@ fun FilesTab(model: FilesModel, nav: @Composable () -> Unit) {
                 summary = model.transfers.summary(),
                 ringDoneAt = model.ringDoneAt,
             )
+        }
+        is FilesRoute.WaitingTransfers -> {
+            BackHandler { model.pop() }
+            val items = if (model.resumeAccess?.api?.mediaScope == route.scope) model.pausedTransfers(route.scope).filter { it.id in route.ids } else emptyList()
+            TransfersScreen(items, onBack = model::pop, onCancel = { id ->
+                if (model.resumeAccess?.api?.mediaScope == route.scope && id in route.ids && model.pausedTransfers(route.scope).any { it.id == id }) model.cancel(id)
+            })
         }
         FilesRoute.Transfers -> {
             BackHandler { model.pop() }

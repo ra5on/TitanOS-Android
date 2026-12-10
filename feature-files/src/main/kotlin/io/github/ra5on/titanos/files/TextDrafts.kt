@@ -27,7 +27,7 @@ internal data class TextDraft(
 }
 
 internal class TextDrafts(context: Context, scope: String) {
-    private val prefs = context.getSharedPreferences("text-drafts-" + hash(scope), Context.MODE_PRIVATE)
+    internal val prefs = context.getSharedPreferences("text-drafts-" + hash(scope), Context.MODE_PRIVATE)
 
     fun list(): List<TextDraft> = prefs.all.values.filterIsInstance<String>().map { Json.decodeFromString<TextDraft>(it) }
     fun get(root: String, path: String, id: String? = null): TextDraft? {

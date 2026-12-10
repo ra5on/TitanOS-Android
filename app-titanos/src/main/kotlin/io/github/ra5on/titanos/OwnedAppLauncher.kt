@@ -54,7 +54,12 @@ internal fun OwnedAppLauncher(graph: AppGraph, app: OwnedApp, onClose: () -> Uni
     if (path == null || pairing.node.isNotEmpty()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             TopBar(app.label, onBack = onClose, backLabel = stringResource(R.string.feature_back))
-            Text(stringResource(R.string.own_app_unreachable), color = Titan.colors.dangerInk, modifier = Modifier.padding(16.dp))
+            if (pairing.node.isNotEmpty()) {
+                Text(stringResource(R.string.apps_node_web), color = Titan.colors.text, modifier = Modifier.padding(16.dp))
+                TitanButton(stringResource(R.string.apps_node_choose), { graph.openNasList = true }, Modifier.padding(horizontal = 16.dp))
+            } else {
+                Text(stringResource(R.string.own_app_unreachable), color = Titan.colors.dangerInk, modifier = Modifier.padding(16.dp))
+            }
         }
         return
     }

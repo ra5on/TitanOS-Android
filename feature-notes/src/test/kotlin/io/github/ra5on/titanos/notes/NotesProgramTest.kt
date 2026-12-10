@@ -27,6 +27,25 @@ import org.robolectric.annotation.Config
 class NotesProgramTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun resumeRechecksNoteOrFolderAndKeepsTheDraftWhenRightsChange() = kotlinx.coroutines.runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val connection = NasConnection(listOf(Endpoint(server.url("/"), OkHttpClient())), null, "lab")
+            val store = NoteDraftStore(ui.activity, connection.mediaScope)
+            val note = NoteDraft("f", Note("a", text = "old", rev = 1), "mine")
+            store.write(note)
+            server.enqueue(MockResponse(body = """{"id":"a","readOnly":true}"""))
+            assertFalse(ResumeNote.available(ui.activity, connection))
+            assertEquals(note, store.read())
+            server.enqueue(MockResponse(body = """{"id":"a","rev":2,"text":"edited"}"""))
+            assertTrue(ResumeNote.available(ui.activity, connection))
+            store.write(NoteDraft("private", null, "new"))
+            server.enqueue(MockResponse(body = """{"folders":[]}"""))
+            assertFalse(ResumeNote.available(ui.activity, connection))
+            assertEquals("new", store.read()?.text)
+        }
+    }
+
     @Test fun localDraftReopensOnlyForTheOriginalNasAccount() {
         val note = Note("a", text = "NAS", rev = 7)
         val mine = NoteDraft("f", note, "offline")

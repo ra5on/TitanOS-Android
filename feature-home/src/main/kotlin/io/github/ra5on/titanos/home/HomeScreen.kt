@@ -173,6 +173,7 @@ fun HomeScreen(
     canEdit: Boolean = true,
     /** Menüknopf oben links (das Seitenmenü); mit der Leiste wie im Web liegt das im Reiter „Konto“ (1.04). */
     showMenu: Boolean = true,
+    continueWork: (@Composable () -> Unit)? = null,
 ) {
     val c = Titan.colors
     val programs = remember(state.programs) { homePrograms(state.programs) }
@@ -258,7 +259,10 @@ fun HomeScreen(
                         HomeTopBar(title, node, state.problem != HomeProblem.Offline, onMenu, onNas ?: onMenu, onSearch, onNotifications, menuBadge, showMenu, bellBadge)
                     }
                 }
-                if (!editing) banner?.invoke()
+                if (!editing) {
+                    banner?.invoke()
+                    continueWork?.invoke()
+                }
                 state.problem?.let {
                     Problem(
                         stringResource(

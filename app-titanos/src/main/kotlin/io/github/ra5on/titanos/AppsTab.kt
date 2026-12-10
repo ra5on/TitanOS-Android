@@ -77,6 +77,7 @@ internal fun AppsTab(
     bottomBar: @Composable () -> Unit = {},
     disabled: List<Program> = emptyList(),
     catalog: io.github.ra5on.titanos.model.PersonalCatalog = io.github.ra5on.titanos.model.PersonalCatalog(),
+    onChooseNas: () -> Unit = {},
 ) {
     val c = Titan.colors
     var query by rememberSaveable { mutableStateOf("") }
@@ -175,7 +176,9 @@ internal fun AppsTab(
             }
         }
         if (catalog.denied) Text(stringResource(R.string.apps_catalog_denied), color = c.text)
-        if (catalog.remoteNode) Text(stringResource(R.string.apps_node_web), color = c.text)
+        if (catalog.remoteNode) {
+            SettingRow(title = stringResource(R.string.apps_node_choose), desc = stringResource(R.string.apps_node_web), onClick = onChooseNas)
+        }
         if (failed || catalog.incomplete) {
             Text(stringResource(R.string.apps_load_failed), color = c.text)
             io.github.ra5on.titanos.ui.components.TitanButton(stringResource(io.github.ra5on.titanos.ui.R.string.ui_retry), { attempt++ })

@@ -133,7 +133,8 @@
     <string name="apps_preparing">Installation in progress</string>
     <string name="apps_no_viewer">This app has no remote viewer</string>
     <string name="apps_catalog_denied">This account cannot read part of the app catalog.</string>
-    <string name="apps_node_web">Web apps are available on the directly paired NAS only.</string>
+    <string name="apps_node_choose">Choose or pair a NAS</string>
+    <string name="apps_node_web">Web apps on this cluster node require a direct pairing. Choose the NAS or pair it with its own pairing code.</string>
     <string name="app_leave_edit">Leave the editor?</string>
     <string name="app_leave_unsaved">Changes have not yet been saved to the NAS.</string>
     <string name="app_leave_confirm">Leave editor</string>

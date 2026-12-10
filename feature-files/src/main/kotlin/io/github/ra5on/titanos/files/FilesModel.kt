@@ -156,6 +156,7 @@ class FilesModel(
     // Bei jedem Zugriff neu: das Modell kann vor dem Anschluss der Laufzeit entstehen (AppGraph im Start der App).
     val access: FilesAccess? get() = FilesRuntime.access()
     val files: FilesApi? get() = access?.api
+    internal val resumeAccess: FilesAccess? get() = access?.takeIf { it.api.mediaScope == api.transferScope }
     private val prefsApi: PrefsApi? get() = access?.let { PrefsApi(it.connection) }
 
     /** Werkzeuge für Besitzer und Administratoren (USB, Partitionen, Docker) und „Vergleichen“. */

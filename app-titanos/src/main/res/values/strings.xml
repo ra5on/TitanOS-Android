@@ -134,7 +134,8 @@
     <string name="apps_preparing">Installation läuft</string>
     <string name="apps_no_viewer">Keine Fernansicht für diese App</string>
     <string name="apps_catalog_denied">Das Konto darf einen Teil des App-Katalogs nicht lesen.</string>
-    <string name="apps_node_web">Web-Apps sind nur auf dem direkt gekoppelten NAS verfügbar.</string>
+    <string name="apps_node_choose">Gekoppeltes NAS wählen oder hinzufügen</string>
+    <string name="apps_node_web">Für Web-Apps auf diesem Cluster-Knoten brauchst du eine direkte Kopplung. Wähle das NAS aus oder kopple es mit seinem eigenen Kopplungscode.</string>
     <string name="app_leave_edit">Editor verlassen?</string>
     <string name="app_leave_unsaved">Änderungen wurden noch nicht auf dem NAS gespeichert.</string>
     <string name="app_leave_confirm">Editor verlassen</string>

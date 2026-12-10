@@ -286,6 +286,21 @@ internal fun ShellContent(
                 bellBadge = remember(NotifyRuntime.changes.collectAsStateWithLifecycle().value, graph.activeId) {
                     Inbox.unread(NotifyRuntime.inbox(context).snapshot()) > 0
                 },
+                continueWork = {
+                    val connection = graph.connection()
+                    io.github.ra5on.titanos.files.ContinueWork(
+                        files,
+                        onOpen = { route -> files.push(route); shell.tab = Tab.Files },
+                        noteDraft = connection != null && io.github.ra5on.titanos.notes.ResumeNote.exists(context, connection.mediaScope),
+                        onNote = {
+                            if (connection != null && io.github.ra5on.titanos.notes.ResumeNote.available(context, connection) &&
+                                graph.connection()?.mediaScope == connection.mediaScope) {
+                                openProgram("notes")
+                                true
+                            } else false
+                        },
+                    )
+                },
                 banner = io.github.ra5on.titanos.update.UpdateHint.version?.takeIf { io.github.ra5on.titanos.update.UpdateHint.banner(context) }?.let { v ->
                     {
                         UpdateBanner(
@@ -323,6 +338,7 @@ internal fun ShellContent(
             val canDocker = admin && programs.any { it.id == "docker" }
             val canVms = admin && programs.any { it.id == "vms" }
             AppsTab(
+                onChooseNas = { graph.openNasList = true },
                 catalog = home.state.catalog,
                 disabled = home.state.disabled,
                 programs = programs,

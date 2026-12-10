@@ -103,6 +103,7 @@ fun FilesHomeScreen(
     onUsb: (() -> Unit)? = null,
     summary: TransferSummary = TransferSummary(0, 0, 0, 0, 0, null),
     ringDoneAt: Long = 0,
+    continueWork: @Composable () -> Unit = {},
 ) {
     val c = Titan.colors
     Page(
@@ -121,6 +122,7 @@ fun FilesHomeScreen(
         },
         bottomBar = bottomBar,
     ) {
+        continueWork()
         val roots = state.roots
         if (roots != null && favorites.isNotEmpty()) {
             SectionHeader(stringResource(R.string.files_favorites), top = 14.dp)

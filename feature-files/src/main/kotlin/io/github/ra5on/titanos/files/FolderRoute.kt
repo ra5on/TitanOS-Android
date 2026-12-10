@@ -77,6 +77,7 @@ internal fun FolderRoute(model: FilesModel, location: Location, nav: @Composable
             kind == FileKind.Pdf && fs.pdfInOffice -> model.officeFor(e.name)
             else -> null
         }
+        if (office == null) model.rememberDocument(location, e)
         if (office != null) {
             model.push(FilesRoute.Office(location, e.name, office))
         } else if (fs.textOpensEditor && Kinds.editable(e.name) && location.root.writable) {
