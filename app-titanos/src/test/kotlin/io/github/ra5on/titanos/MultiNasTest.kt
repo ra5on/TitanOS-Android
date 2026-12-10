@@ -39,6 +39,16 @@ class MultiNasTest {
     private val home = Pairing("zeus", "devHome", listOf(PinnedAddress("192.168.1.5:8443", "pinHome")), "nas")
     private val parents = Pairing("zeus", "devParents", listOf(PinnedAddress("10.8.0.2:8443", "pinParents")), "eltern")
 
+    @Test
+    fun identicalNasAndAccountNamesCanBeDistinguishedInTheSelector() {
+        val first = NasProfile("first", home)
+        val second = NasProfile("second", parents.copy(hostname = home.hostname))
+        val both = listOf(first, second)
+        assertEquals("192.168.1.5:8443", accountHost(first, both))
+        assertEquals("10.8.0.2:8443", accountHost(second, both))
+        assertEquals(home.hostname, accountHost(first, listOf(first)))
+    }
+
     @Before
     fun setUp() {
         androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
