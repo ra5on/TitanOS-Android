@@ -14,15 +14,22 @@ class SystemCatalogTest {
     }
 
     @Test fun personalStreamFollowsTheServerCatalogThroughAccountAndStatusChanges() {
-        val nod = OwnDockerApp("nod-lab", title = "Nod", stream = "nod", url = "https://nod.example.invalid", running = true)
+        val nod = OwnDockerApp("nod-0123456789", title = "Nod", stream = "nod", url = "https://nod.example.invalid", running = true)
         val listed = personalPrograms(OwnDockerApps(listOf(nod)), OwnWebApps()).single()
         assertTrue(listed.docker)
-        assertEquals("nod-lab", listed.name)
+        assertEquals("nod-0123456789", listed.name)
         assertNull(listed.path)
         assertNull(listed.unavailable)
-        val starting = nod.copy(running = false, state = "updating")
-        assertEquals(AppAvailability.Preparing,
-            personalPrograms(OwnDockerApps(listOf(starting)), OwnWebApps()).single().unavailable)
+        val states = mapOf(
+            "starting" to AppAvailability.Starting, "updating" to AppAvailability.Updating,
+            "installing" to AppAvailability.Preparing, "locked" to AppAvailability.Locked,
+            "failed" to AppAvailability.Failed, "stopped" to AppAvailability.Stopped,
+        )
+        for ((state, reason) in states) {
+            val catalog = PersonalCatalog(personalPrograms(OwnDockerApps(listOf(nod.copy(running = false, state = state))), OwnWebApps()))
+            assertEquals(state, reason, catalog.entries.single().unavailable)
+            assertTrue(state, catalog.available.isEmpty())
+        }
         assertTrue(personalPrograms(OwnDockerApps(), OwnWebApps()).isEmpty())
     }
 

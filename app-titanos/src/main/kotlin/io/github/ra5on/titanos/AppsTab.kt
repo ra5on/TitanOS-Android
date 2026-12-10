@@ -84,7 +84,7 @@ internal fun AppsTab(
     var filter by rememberSaveable { mutableStateOf(AppsFilter.All) }
     var attempt by remember { mutableStateOf(0) }
     var result by remember(canDocker, canVms, attempt) { mutableStateOf<Pair<Boolean, Boolean>?>(null) }
-    val hasDocker = canDocker || programs.any { it.ownedApp?.docker == true }
+    val hasDocker = canDocker || catalog.entries.any { it.docker } || programs.any { it.ownedApp?.docker == true }
     LaunchedEffect(canDocker, canVms, attempt) { result = load() }
     LaunchedEffect(hasDocker, canVms) {
         if (filter == AppsFilter.Docker && !hasDocker || filter == AppsFilter.Vms && !canVms) filter = AppsFilter.All
@@ -101,7 +101,9 @@ internal fun AppsTab(
     val showOwn = if (filter == AppsFilter.All || filter == AppsFilter.Docker)
         appsMatch(own.filter { filter != AppsFilter.Docker || it.ownedApp?.docker == true }, { labels[it.id].orEmpty() }, query)
     else emptyList()
-    val shownDocker = if (canDocker && (filter == AppsFilter.All || filter == AppsFilter.Docker)) appsMatch(docker.orEmpty().filter { d -> own.none { it.id == d.key } }, { it.label }, query) else emptyList()
+    val personalKeys = catalog.entries.mapTo(mutableSetOf()) { it.key }
+    personalKeys += own.map { it.id }
+    val shownDocker = if (canDocker && (filter == AppsFilter.All || filter == AppsFilter.Docker)) appsMatch(docker.orEmpty().filter { it.key !in personalKeys }, { it.label }, query) else emptyList()
     val shownVms = if (canVms && (filter == AppsFilter.All || filter == AppsFilter.Vms)) appsMatch(vms.orEmpty(), { it.label }, query) else emptyList()
     Page(
         topBar = { Box(Modifier.statusBarsPadding()) },
@@ -157,18 +159,24 @@ internal fun AppsTab(
                 }
             }
         }
-        val unavailable = catalog.entries.filter { it.unavailable != null && it.label.contains(query, ignoreCase = true) }
+        val unavailable = appsMatch(catalog.entries.filter {
+            it.unavailable != null && (filter == AppsFilter.All || filter == AppsFilter.Docker && it.docker)
+        }, { it.label }, query)
         val disabledLabels = disabled.map { programLabel(it) }.filter { it.contains(query, ignoreCase = true) }
         if (filter in setOf(AppsFilter.All, AppsFilter.TitanOS) && disabledLabels.isNotEmpty()) {
             SettingGroup(stringResource(R.string.apps_disabled_group)) {
                 for (title in disabledLabels) SettingRow(title = title, desc = stringResource(R.string.apps_disabled_service))
             }
         }
-        if (filter == AppsFilter.All && unavailable.isNotEmpty()) {
+        if (unavailable.isNotEmpty()) {
             SettingGroup(stringResource(R.string.apps_unavailable)) {
                 for (app in unavailable) SettingRow(title = app.label, desc = stringResource(when (app.unavailable) {
                     io.github.ra5on.titanos.model.AppAvailability.NotInstalled -> R.string.apps_not_installed
                     io.github.ra5on.titanos.model.AppAvailability.Preparing -> R.string.apps_preparing
+                    io.github.ra5on.titanos.model.AppAvailability.Starting -> R.string.apps_starting
+                    io.github.ra5on.titanos.model.AppAvailability.Updating -> R.string.apps_updating
+                    io.github.ra5on.titanos.model.AppAvailability.Locked -> R.string.apps_locked
+                    io.github.ra5on.titanos.model.AppAvailability.Failed -> R.string.apps_start_failed
                     io.github.ra5on.titanos.model.AppAvailability.Stopped -> R.string.apps_stopped
                     io.github.ra5on.titanos.model.AppAvailability.NoViewer -> R.string.apps_no_viewer
                     else -> R.string.own_app_unreachable
@@ -182,7 +190,7 @@ internal fun AppsTab(
         if (failed || catalog.incomplete) {
             Text(stringResource(R.string.apps_load_failed), color = c.text)
             io.github.ra5on.titanos.ui.components.TitanButton(stringResource(io.github.ra5on.titanos.ui.R.string.ui_retry), { attempt++ })
-        } else if (shownPrograms.isEmpty() && shownDocker.isEmpty() && shownVms.isEmpty() && showOwn.isEmpty() && (unavailable.isEmpty() || filter != AppsFilter.All)) {
+        } else if (shownPrograms.isEmpty() && shownDocker.isEmpty() && shownVms.isEmpty() && showOwn.isEmpty() && unavailable.isEmpty()) {
             val loading = result == null && (canDocker && filter == AppsFilter.Docker || canVms && filter == AppsFilter.Vms)
             Text(
                 stringResource(if (loading) R.string.apps_loading else R.string.apps_none),
