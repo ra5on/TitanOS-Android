@@ -1,10 +1,10 @@
+<a href="https://ko-fi.com/B7G22C734L"><img align="right" src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Auf Ko-fi unterstützen"></a>
+
 # TitanOS für Android
 
 Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS-Betriebssystem, das vom USB-Stick bootet und im RAM läuft. Alles, was TitanOS im Browser kann, geht auch in der App, im selben Stil wie die Weboberfläche und mit dem, was nur eine App kann: Foto-Sicherung im Hintergrund, Kontakte und Kalender in den Apps des Handys, Mitteilungen ohne Google, eigenes VPN, Widgets.
 
 **Version 1.15** für Android und Wear OS. Die Basisfunktionen setzen TitanOS 1.19 voraus. Einen eingebauten KI-Agenten hat die App seit 1.11 nicht mehr (siehe [Kyce und Nod](#kyce-und-nod)).
-
-[![Auf Ko-fi unterstützen](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/B7G22C734L)
 
 <p>
 <img src="docs/screenshots/01-willkommen-dunkel.png" width="200" alt="Willkommen">
