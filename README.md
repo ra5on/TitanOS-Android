@@ -4,6 +4,8 @@ Die nativen Android-Apps zu [TitanOS](https://github.com/ra5on/TitanOS), dem NAS
 
 **Version 1.15** für Android und Wear OS. Die Basisfunktionen setzen TitanOS 1.19 voraus. Einen eingebauten KI-Agenten hat die App seit 1.11 nicht mehr (siehe [Kyce und Nod](#kyce-und-nod)).
 
+[![Auf Ko-fi unterstützen](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/B7G22C734L)
+
 <p>
 <img src="docs/screenshots/01-willkommen-dunkel.png" width="200" alt="Willkommen">
 <img src="docs/screenshots/10-start-dunkel.png" width="200" alt="Start, dunkel">
