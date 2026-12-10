@@ -456,8 +456,15 @@ private fun SearchRoute(model: FilesModel, route: FilesRoute.Search) {
             } else {
                 val dir = Location(root, f.path.substringBeforeLast('/', ""))
                 val entry = FileEntry(f.name, false, f.size, f.modified)
-                val office = if (Kinds.of(f.name) == FileKind.Office) model.officeFor(f.name) else null
-                if (office != null) model.push(FilesRoute.Office(dir, f.name, office)) else model.push(FilesRoute.Viewer(dir, listOf(entry), 0))
+                val settings = FilesSettings.get(model.appContext)
+                val office = if (OfficeChoice.useCatalog(f.name, settings)) model.officeFor(f.name) else null
+                if (office != null) {
+                    model.push(FilesRoute.Office(dir, f.name, office))
+                } else {
+                    model.rememberDocument(dir, entry)
+                    if (settings.textOpensEditor && Kinds.editable(f.name) && root.writable) model.push(FilesRoute.Editor(dir, f.name))
+                    else model.push(FilesRoute.Viewer(dir, listOf(entry), 0))
+                }
             }
         },
         onBack = { model.pop() },

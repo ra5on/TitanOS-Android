@@ -13,6 +13,19 @@ class OfficeHomeTest {
             word.copy(trusted = null), word.copy(url = "/webapps/t-pdf/1.8.0/"))))
     }
 
+    @Test fun newFileTypesUseTheTrustedCatalogAndRespectViewerPreferences() {
+        val settings = FilesSettings()
+        val editor = WebApp("lab-design", version = "1.0", installed = true, state = "ready", trusted = true,
+            url = "/webapps/lab-design/1.0/", types = listOf("labproject"))
+        assertEquals(true, OfficeChoice.useCatalog("x.labproject", settings))
+        assertEquals(editor, OfficeChoice.any("x.labproject", listOf(editor), emptyMap()))
+        assertEquals(null, OfficeChoice.any("x.labproject", listOf(editor.copy(installed = false)), emptyMap()))
+        assertEquals(false, OfficeChoice.useCatalog("x.labproject", settings.copy(officeDefault = false)))
+        assertEquals(false, OfficeChoice.useCatalog("x.pdf", settings))
+        assertEquals(true, OfficeChoice.useCatalog("x.pdf", settings.copy(pdfInOffice = true)))
+        assertEquals(false, OfficeChoice.useCatalog("x.wav", settings))
+    }
+
     @Test fun foldersFirstThenMatchingDocuments() {
         val got = officeEntries(
             listOf(

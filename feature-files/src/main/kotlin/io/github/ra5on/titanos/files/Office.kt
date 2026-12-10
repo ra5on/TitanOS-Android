@@ -78,6 +78,13 @@ import java.io.ByteArrayInputStream
 
 /** Welches Office-Programm eine Datei öffnet (wie chosenApp in protocol.ts). */
 object OfficeChoice {
+    /** Unknown file kinds may still have a trusted handler in the current NAS catalog. */
+    fun useCatalog(name: String, settings: FilesSettings): Boolean = when (Kinds.of(name)) {
+        FileKind.Office, FileKind.Other -> settings.officeDefault
+        FileKind.Pdf -> settings.pdfInOffice
+        else -> false
+    }
+
     fun appsFor(ext: String, apps: List<WebApp>): List<WebApp> = apps.filter { it.ready && it.trusted == true && ext in it.types }
 
     /** Die Wahl des Kontos, sonst die Vorgabe des Katalogs, sonst das erste passende Programm; null: TitanOS selbst. */

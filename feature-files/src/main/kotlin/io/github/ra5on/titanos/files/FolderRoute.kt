@@ -71,12 +71,7 @@ internal fun FolderRoute(model: FilesModel, location: Location, nav: @Composable
             return
         }
         val fs = FilesSettings.get(context)
-        val kind = Kinds.of(e.name)
-        val office = when {
-            kind == FileKind.Office && fs.officeDefault -> model.officeFor(e.name)
-            kind == FileKind.Pdf && fs.pdfInOffice -> model.officeFor(e.name)
-            else -> null
-        }
+        val office = if (OfficeChoice.useCatalog(e.name, fs)) model.officeFor(e.name) else null
         if (office == null) model.rememberDocument(location, e)
         if (office != null) {
             model.push(FilesRoute.Office(location, e.name, office))

@@ -53,8 +53,11 @@ class FilesWindowActivity : ComponentActivity() {
                         val entries = model.sorted(loc, model.folder?.entries.orEmpty()).filter { !it.dir }
                         val i = entries.indexOfFirst { it.name == name }
                         val e = entries.getOrNull(i) ?: FileEntry(name)
-                        model.loadOffice()
-                        val office = if (Kinds.of(name) == FileKind.Office) OfficeChoice.any(name, model.files?.webapps().orEmpty(), emptyMap()) else null
+                        val office = if (OfficeChoice.useCatalog(name, FilesSettings.get(model.appContext))) {
+                            model.loadWebapps()
+                            model.officeFor(name)
+                        } else null
+                        if (office == null && i >= 0) model.rememberDocument(loc, e)
                         if (office != null) model.push(FilesRoute.Office(loc, name, office))
                         else model.push(FilesRoute.Viewer(loc, if (i >= 0) entries else listOf(e), i.coerceAtLeast(0)))
                     }

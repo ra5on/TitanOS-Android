@@ -100,8 +100,7 @@ internal suspend fun resumeFile(context: Context, connection: NasConnection, ite
     if (draft != null) return FilesRoute.Editor(location, name, draft.copyId)
     val entry = api.list(root.id, dir).firstOrNull { !it.dir && it.name == name } ?: return null
     val prefs = FilesSettings.get(context)
-    val kind = Kinds.of(name)
-    if ((kind == FileKind.Office && prefs.officeDefault) || (kind == FileKind.Pdf && prefs.pdfInOffice)) {
+    if (OfficeChoice.useCatalog(name, prefs)) {
         OfficeChoice.any(name, api.webapps(), api.fileApps())?.let { return FilesRoute.Office(location, name, it) }
     }
     if (prefs.textOpensEditor && Kinds.editable(name) && root.writable) return FilesRoute.Editor(location, name)
