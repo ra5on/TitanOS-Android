@@ -162,9 +162,16 @@ internal fun palettePages(
     programs: List<Pair<String, String>> = emptyList(),
     appPages: List<Pair<String, String>> = emptyList(),
 ): List<PaletteEntry> {
-    val pages = PALETTE_PAGES.filter { !it.admin || admin }.map { PaletteEntry(it.href, web(it.key), web("palette.pages")) }
+    val enabled = programs.mapTo(HashSet()) { it.first }
+    val systemPages = io.github.ra5on.titanos.model.SYSTEM_APPS.associateBy { it.href }
+    val pages = PALETTE_PAGES.filter { page ->
+        val program = systemPages[page.href]
+        (admin || !page.admin && program?.admin != true) &&
+            (program == null || !program.optIn && program.service == null || program.id in enabled)
+    }.map { PaletteEntry(it.href, web(it.key), web("palette.pages")) }
     val known = pages.mapTo(HashSet()) { it.href }
     val extra = programs.map { (id, label) -> PaletteEntry(programHref(id), label, web("palette.pages"), id) }
+        .filter { admin || systemPages[it.href]?.admin != true }
         .filter { known.add(it.href) }
     val areas = index.pages(admin).map { a -> PaletteEntry("/settings/${a.id}", settings.t(a.label), web("nav.settings"), "${a.id} ${a.keywords}") }
         .filter { known.add(it.href) }
@@ -222,13 +229,17 @@ internal fun paletteEntries(all: List<PaletteEntry>, query: String, recent: List
 internal suspend fun loadPaletteDynamic(graph: AppGraph, admin: Boolean, web: (String) -> String): Pair<List<PaletteEntry>, Boolean> = coroutineScope {
     val api = graph.connection()?.let { SettingsApi(it) }
     val roots = async { runCatching { graph.api!!.roots() } }
-    val docker = async { if (admin && api != null) runCatching { api.obj("docker") } else null }
-    val vms = async { if (admin && api != null) runCatching { api.obj("vms") } else null }
-    val lxc = async { if (admin && api != null) runCatching { api.obj("lxc") } else null }
+    val enabled = graph.paletteProgramIds.toSet()
+    val docker = async { if (admin && "docker" in enabled && api != null) runCatching { api.obj("docker") } else null }
+    val vms = async { if (admin && "vms" in enabled && api != null) runCatching { api.obj("vms") } else null }
+    val lxc = async { if (admin && "lxc" in enabled && api != null) runCatching { api.obj("lxc") } else null }
     val out = ArrayList<PaletteEntry>()
+    var catalogIncomplete = false
     graph.pairing?.let { pairing ->
         val access = io.github.ra5on.titanos.compute.ComputeAccess.forPairing(graph.shared, pairing, graph.sessions)
-        for (app in access.personalCatalog(pairing.node.isEmpty()).available) {
+        val catalog = access.personalCatalog(pairing.node.isEmpty())
+        catalogIncomplete = catalog.incomplete
+        for (app in catalog.available) {
             out += PaletteEntry(app.key, app.label, web("nav.apps"))
         }
     }
@@ -244,7 +255,7 @@ internal suspend fun loadPaletteDynamic(graph: AppGraph, admin: Boolean, web: (S
     }
     vms.await()?.getOrNull()?.let { v -> for (vm in v.list("vms")) out += PaletteEntry("/vms?vm=" + enc(vm.str("name")), vm.str("displayName").ifEmpty { vm.str("name") }, web("nav.vms")) }
     lxc.await()?.getOrNull()?.let { l -> for (c in l.list("containers")) out += PaletteEntry("/lxc?ct=" + enc(c.str("name")), c.str("displayName").ifEmpty { c.str("name") }, web("nav.lxc")) }
-    val partial = roots.await().isFailure || listOf(docker, vms, lxc).any { it.await()?.isFailure == true }
+    val partial = catalogIncomplete || roots.await().isFailure || listOf(docker, vms, lxc).any { it.await()?.isFailure == true }
     out to partial
 }
 
@@ -313,11 +324,12 @@ internal fun CommandPalette(graph: AppGraph, onClose: () -> Unit) {
     val static = remember(admin, programs, appPages) {
         palettePages(admin, web, index, settingsTr, programs, appPages).map { if (it.href.startsWith("app:")) it.copy(section = appSection) else it }
     }
-    var dynamic by remember { mutableStateOf<List<PaletteEntry>>(emptyList()) }
+    val profile = graph.connection()?.mediaScope
+    var dynamic by remember(profile, programs) { mutableStateOf<List<PaletteEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var partial by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt) {
+    LaunchedEffect(attempt, profile, programs) {
         loading = true
         val (list, failed) = loadPaletteDynamic(graph, admin, web)
         dynamic = list

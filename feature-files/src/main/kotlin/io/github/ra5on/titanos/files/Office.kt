@@ -4,6 +4,8 @@ import io.github.ra5on.titanos.ui.components.ProtectWindow
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -103,6 +105,12 @@ object OfficeChoice {
         chosen(name, apps, prefs, titanosShows = false)
 }
 
+/** External browsers receive only the program URL. Files and the NAS session stay in this app. */
+internal fun browserProgram(origin: PinnedOrigin, app: WebApp): okhttp3.HttpUrl? {
+    if (!app.ready || app.trusted != true || origin.base.scheme != "https") return null
+    return app.url?.let(origin.base::resolve)?.takeIf(origin::owns)
+}
+
 /**
  * Wo die WebView das NAS erreicht: der über die gepinnte Verbindung gewählte
  * Ursprung und ein Client mit Pin und Sitzung der App. Alles, was die WebView
@@ -147,6 +155,7 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
     var host by remember { mutableStateOf<OfficeHost?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
     var dirty by remember { mutableStateOf(false) }
+    var graphicsFailed by remember(app, access) { mutableStateOf(false) }
     var askClose by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf<OfficeAsk?>(null) }
     var askName by remember { mutableStateOf("") }
@@ -208,6 +217,19 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
             notice?.let { Text(it, style = TitanType.small, color = c.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
             val h = host
             if (h != null && failed == null) {
+                if (graphicsFailed) {
+                    browserProgram(h.pinned, app)?.let { url ->
+                        TitanButton(stringResource(R.string.office_home_browser), {
+                            if (model.resumeAccess?.api?.mediaScope != access.api.mediaScope) {
+                                notice = texts.unreachable
+                            } else try {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString())).addCategory(Intent.CATEGORY_BROWSABLE))
+                            } catch (_: ActivityNotFoundException) {
+                                notice = texts.unreachable
+                            }
+                        }, Modifier.padding(horizontal = 16.dp))
+                    }
+                }
                 val bridge = remember(h) {
                     OfficeBridge(
                         config = officeConfig(app, location, name, model.userName.orEmpty(), texts.copyWord, local,
@@ -226,17 +248,19 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                         onAsk = { a -> main.post { askName = a.name; ask = a } },
                         onDirty = { d -> main.post { dirty = d } },
                         onError = { kind, code -> main.post {
+                            graphicsFailed = kind == "graphics"
                             notice = when {
                                 kind == "graphics" -> graphicsText
                                 code == "read_only_share" -> readOnlyText
                                 else -> String.format(errorText, kind, code)
                             }
                         } },
-                        onOpened = {
+                        onOpened = { main.post {
+                            graphicsFailed = false
                             if (local == null && name != null && model.resumeAccess?.api?.mediaScope == access.api.mediaScope) {
                                 Recents.add(context, access.api.mediaScope, location.root.id, location.full(name))
                             }
-                        },
+                        } },
                         onSaved = { path -> main.post {
                             notice = texts.saved
                             current = path.substringAfterLast('/')

@@ -3,6 +3,9 @@ package io.github.ra5on.titanos.files
 import io.github.ra5on.titanos.model.FileEntry
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import io.github.ra5on.titanos.net.PinnedOrigin
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 
 /** 1.09: T-Exel vom Startbildschirm zeigt Ordner und nur passende Dokumente. */
 class OfficeHomeTest {
@@ -24,6 +27,14 @@ class OfficeHomeTest {
         assertEquals(false, OfficeChoice.useCatalog("x.pdf", settings))
         assertEquals(true, OfficeChoice.useCatalog("x.pdf", settings.copy(pdfInOffice = true)))
         assertEquals(false, OfficeChoice.useCatalog("x.wav", settings))
+    }
+
+    @Test fun browserFallbackUsesOnlyTheInstalledProgramAtThePairedOrigin() {
+        val origin = PinnedOrigin("https://nas.example.invalid:8443/".toHttpUrl(), OkHttpClient(), "fixture", false)
+        val pdf = WebApp("t-pdf", installed = true, state = "ready", trusted = true, url = "/webapps/t-pdf/1.8.0/")
+        assertEquals("https://nas.example.invalid:8443/webapps/t-pdf/1.8.0/", browserProgram(origin, pdf).toString())
+        assertEquals(null, browserProgram(origin, pdf.copy(trusted = false)))
+        assertEquals(null, browserProgram(origin, pdf.copy(installed = false)))
     }
 
     @Test fun foldersFirstThenMatchingDocuments() {

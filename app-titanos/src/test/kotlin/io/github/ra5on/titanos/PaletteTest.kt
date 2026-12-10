@@ -7,6 +7,7 @@ import io.github.ra5on.titanos.home.programLabelRes
 import io.github.ra5on.titanos.settings.shell.SettingsIndex
 import io.github.ra5on.titanos.settings.shell.SettingsNav
 import io.github.ra5on.titanos.ui.i18n.Tr
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -49,6 +50,14 @@ class PaletteTest {
         assertTrue("$admin", "/storage" in admin && "/settings/network" in admin && "/nvr/diagnosis" in admin)
         // Jede Adresse nur einmal (Programm und Seite „Docker“ sind dasselbe).
         assertEquals(admin.groupBy { it }.filter { it.value.size > 1 }.keys.toString(), admin.size, admin.toSet().size)
+    }
+
+    @Test
+    fun paletteHidesStoppedServicesAndAdminOnlyMonitorForRegularAccounts() {
+        val pages = palettePages(true, web, index, tr, listOf("lxc" to "LXC"), emptyList()).map { it.href }
+        assertTrue("/lxc" in pages)
+        assertFalse("/docker" in pages || "/vms" in pages)
+        assertFalse("/tools/taskmanager" in all(admin = false).map { it.href })
     }
 
     @Test
