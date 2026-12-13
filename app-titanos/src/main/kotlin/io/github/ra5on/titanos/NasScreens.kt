@@ -138,7 +138,7 @@ internal fun NasListPage(graph: AppGraph, onBack: () -> Unit, onAdd: () -> Unit,
             }
         },
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        Column(Modifier.padding(bottom = 24.dp)) {
             Note(stringResource(R.string.nas_intro), Modifier.padding(top = 12.dp))
             for (p in graph.profiles) {
                 val chosen = p.id == graph.activeId
@@ -164,6 +164,7 @@ internal fun NasListPage(graph: AppGraph, onBack: () -> Unit, onAdd: () -> Unit,
                         notifyLabel,
                         icon = { RowIcon(TitanIcons.bell) },
                         divider = true,
+                        onClick = { NotifyRuntime.setNasOn(context, p.id, !notifyOn); tick++ },
                         right = { Toggle(notifyOn, { NotifyRuntime.setNasOn(context, p.id, it); tick++ }, on, off, label = notifyLabel) },
                     )
                     val photo = remember(tick, p.id) { SettingsStore(context, p.id).load() }

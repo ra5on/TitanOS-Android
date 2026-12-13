@@ -22,27 +22,31 @@ data class ServerAddress(val host: String, val port: Int = 443) {
         fun parse(raw: String): ServerAddress? {
             val s = raw.trim()
             if (s.isEmpty() || s.any { it in "/?#@ \\" || it.isISOControl() }) return null
-            if (s.startsWith("[")) {
-                val end = s.indexOf(']')
-                if (end < 2) return null
-                val host = s.substring(1, end)
-                val rest = s.substring(end + 1)
-                val port = when {
-                    rest.isEmpty() -> 443
-                    rest.startsWith(":") -> rest.substring(1).toIntOrNull() ?: return null
-                    else -> return null
+            val candidate = when {
+                s.startsWith("[") -> {
+                    val end = s.indexOf(']')
+                    if (end < 2) return null
+                    val host = s.substring(1, end)
+                    val rest = s.substring(end + 1)
+                    val port = when {
+                        rest.isEmpty() -> 443
+                        rest.startsWith(":") -> rest.substring(1).toIntOrNull() ?: return null
+                        else -> return null
+                    }
+                    if (port in 1..65535 && host.contains(':')) ServerAddress(host, port) else return null
                 }
-                return if (port in 1..65535 && host.contains(':')) ServerAddress(host, port) else null
+                s.count { it == ':' } > 1 -> {
+                    if (s.all { it.isLetterOrDigit() || it == ':' || it == '.' }) ServerAddress(s) else return null
+                }
+                s.count { it == ':' } == 1 -> {
+                    val host = s.substringBefore(':')
+                    val port = s.substringAfter(':').toIntOrNull() ?: return null
+                    if (host.isEmpty() || port !in 1..65535) return null
+                    ServerAddress(host, port)
+                }
+                else -> ServerAddress(s)
             }
-            val colons = s.count { it == ':' }
-            if (colons > 1) return if (s.all { it.isLetterOrDigit() || it == ':' || it == '.' }) ServerAddress(s) else null
-            if (colons == 1) {
-                val host = s.substringBefore(':')
-                val port = s.substringAfter(':').toIntOrNull() ?: return null
-                if (host.isEmpty() || port !in 1..65535) return null
-                return ServerAddress(host, port)
-            }
-            return ServerAddress(s)
+            return candidate.takeIf { runCatching { it.baseUrl() }.isSuccess }
         }
     }
 }

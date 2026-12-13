@@ -359,22 +359,30 @@ class FilesApi(private val nas: NasConnection) {
                 r.throwIfError()
                 val total = r.body.contentLength()
                 if (total > limit) throw TooLargeException(total)
-                val tmp = File(file.parentFile, file.name + ".part")
-                r.body.byteStream().use { input ->
-                    tmp.outputStream().use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        var done = 0L
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            done += n
-                            if (done > limit) throw TooLargeException(done)
-                            out.write(buf, 0, n)
-                            progress(done, total)
+                file.parentFile?.mkdirs()
+                val prefix = if (file.name.length >= 3) file.name else "${file.name}___"
+                val tmp = File.createTempFile(prefix, ".part", file.parentFile)
+                var renamed = false
+                try {
+                    r.body.byteStream().use { input ->
+                        tmp.outputStream().use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            var done = 0L
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                done += n
+                                if (done > limit) throw TooLargeException(done)
+                                out.write(buf, 0, n)
+                                progress(done, total)
+                            }
                         }
                     }
+                    if (!tmp.renameTo(file)) throw java.io.IOException("rename failed")
+                    renamed = true
+                } finally {
+                    if (!renamed) tmp.delete()
                 }
-                if (!tmp.renameTo(file)) throw java.io.IOException("rename failed")
             }
         }
 

@@ -119,14 +119,22 @@ class HomeModel(
     }
 
     suspend fun load() = kotlinx.coroutines.supervisorScope {
+        val system = async { api.system() }
+        val services = async { runCatching { api.services() }.getOrDefault(emptyMap()) }
+        val own = async { try { ownApps?.invoke() ?: PersonalCatalog() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { PersonalCatalog(incomplete = true) } }
+        val storage = async { runCatching { api.storage().volumes }.getOrNull() }
+        val kinds = widgetKinds
+        val docker = async { if ("docker" in kinds) runCatching { lists?.invoke("docker") }.getOrNull() else null }
+        val vms = async { if ("vms" in kinds) runCatching { lists?.invoke("vms") }.getOrNull() else null }
+        // Scheitert der Abruf, warten die übrigen Abfragen nicht noch bis zu ihrer Zeitgrenze.
+        fun cancelSiblings() {
+            services.cancel()
+            own.cancel()
+            storage.cancel()
+            docker.cancel()
+            vms.cancel()
+        }
         try {
-            val system = async { api.system() }
-            val services = async { runCatching { api.services() }.getOrDefault(emptyMap()) }
-            val own = async { try { ownApps?.invoke() ?: PersonalCatalog() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { PersonalCatalog(incomplete = true) } }
-            val storage = async { runCatching { api.storage().volumes }.getOrNull() }
-            val kinds = widgetKinds
-            val docker = async { if ("docker" in kinds) runCatching { lists?.invoke("docker") }.getOrNull() else null }
-            val vms = async { if ("vms" in kinds) runCatching { lists?.invoke("vms") }.getOrNull() else null }
             val s = system.await()
             val switches = services.await()
             val accountRole = role()
@@ -152,8 +160,10 @@ class HomeModel(
                 problem = null,
             )
         } catch (e: kotlinx.coroutines.CancellationException) {
+            cancelSiblings()
             throw e
         } catch (e: Exception) {
+            cancelSiblings()
             val cert = e.certificateChange()
             state = state.copy(
                 loading = false,

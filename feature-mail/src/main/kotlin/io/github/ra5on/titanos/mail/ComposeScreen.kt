@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -65,9 +66,12 @@ import io.github.ra5on.titanos.ui.theme.TitanType
 import io.github.ra5on.titanos.ui.theme.dangerInk
 import io.github.ra5on.titanos.ui.theme.warnInk
 import io.github.ra5on.titanos.ui.R as UiR
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -114,6 +118,9 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
     var to by remember { mutableStateOf(start.to.filter { it.isNotBlank() }) }
     var cc by remember { mutableStateOf(start.cc) }
     var bcc by remember { mutableStateOf(start.bcc) }
+    var typedTo by remember { mutableStateOf("") }
+    var typedCc by remember { mutableStateOf("") }
+    var typedBcc by remember { mutableStateOf("") }
     var showCopies by remember { mutableStateOf(start.cc.isNotEmpty() || start.bcc.isNotEmpty()) }
     var subject by remember { mutableStateOf(start.subject) }
     var text by remember { mutableStateOf(start.body) }
@@ -148,8 +155,30 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
     val headTo = stringResource(R.string.mail_head_to)
     val headCc = stringResource(R.string.mail_head_cc)
 
+    val opLock = remember { Mutex() }
+
     fun touch() {
         edits++
+    }
+
+    fun commitRecipients() {
+        var changed = false
+        splitRecipients(typedTo).takeIf { it.isNotEmpty() }?.let { parts ->
+            to = unique(to + parts)
+            typedTo = ""
+            changed = true
+        }
+        splitRecipients(typedCc).takeIf { it.isNotEmpty() }?.let { parts ->
+            cc = unique(cc + parts)
+            typedCc = ""
+            changed = true
+        }
+        splitRecipients(typedBcc).takeIf { it.isNotEmpty() }?.let { parts ->
+            bcc = unique(bcc + parts)
+            typedBcc = ""
+            changed = true
+        }
+        if (changed) touch()
     }
 
     // Wie startFrom(): Antworten, Allen antworten, Weiterleiten, Entwurf.
@@ -201,11 +230,12 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
     // Die Signatur des Postfachs, bis eine gewählt ist.
     val chosenSignature = signatures.firstOrNull { it.id == (signature ?: account?.signature) }
 
-    val recipients = to + cc + bcc
     val bytes = files.sumOf { it.bytes.size.toLong() } + carried?.parts.orEmpty().sumOf { it.size }
 
     fun meta(): SendMeta = SendMeta(
-        to = to.map { it.trim() }, cc = cc.map { it.trim() }, bcc = bcc.map { it.trim() },
+        to = unique(to + splitRecipients(typedTo)).map { it.trim() },
+        cc = unique(cc + splitRecipients(typedCc)).map { it.trim() },
+        bcc = unique(bcc + splitRecipients(typedBcc)).map { it.trim() },
         subject = subject, text = text, inReplyTo = inReplyTo, references = references,
         signature = signature ?: account?.signature.orEmpty(), draftUid = draftUid,
         attachFrom = carried?.takeIf { it.parts.isNotEmpty() }?.let {
@@ -216,29 +246,34 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
     )
 
     val draftSaved = stringResource(R.string.mail_compose_draftSaved, "%1\$s")
-    suspend fun saveDraft() {
-        if (accountId.isEmpty() || done) return
-        val at = edits
-        val sentFiles = files
-        val sentNas = nasFiles
-        try {
-            val res = model.api.draft(accountId, meta(), sentFiles, sentNas)
-            if (res.uid > 0) {
-                draftUid = res.uid
-                // Alles Angehängte liegt jetzt im Entwurf: die nächste Sicherung nimmt es von dort.
-                res.attachments?.let { list ->
-                    carried = Carried(null, null, list.filter { !it.inline }, draft = true)
-                    files = files - sentFiles.toSet()
-                    nasFiles = nasFiles - sentNas.toSet()
+    suspend fun saveDraft(commitPending: Boolean = false) {
+        if (commitPending) commitRecipients()
+        opLock.withLock {
+            if (accountId.isEmpty() || done) return
+            val at = edits
+            val sentFiles = files
+            val sentNas = nasFiles
+            try {
+                val res = model.api.draft(accountId, meta(), sentFiles, sentNas)
+                if (res.uid > 0) {
+                    draftUid = res.uid
+                    // Alles Angehängte liegt jetzt im Entwurf: die nächste Sicherung nimmt es von dort.
+                    res.attachments?.let { list ->
+                        carried = Carried(null, null, list.filter { !it.inline }, draft = true)
+                        files = files - sentFiles.toSet()
+                        nasFiles = nasFiles - sentNas.toSet()
+                    }
                 }
+                savedEdits = at
+                draftError = null
+                draftNote = draftSaved.format(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm", locale)))
+                model.folderOf(accountId, "drafts")?.let { model.refreshFolders(accountId) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                draftError = e
+                throw e
             }
-            savedEdits = at
-            draftError = null
-            draftNote = draftSaved.format(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm", locale)))
-            model.folderOf(accountId, "drafts")?.let { model.refreshFolders(accountId) }
-        } catch (e: Exception) {
-            draftError = e
-            throw e
         }
     }
     // Automatisch sichern, solange sich etwas ändert (0: aus).
@@ -255,6 +290,7 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
     val tooMany = stringResource(R.string.mail_compose_tooMany, MAX_RECIPIENTS.toString())
     val tooLarge = stringResource(R.string.mail_compose_tooLarge, sizeText(bytes), sizeText(MAX_BYTES))
     fun problemText(): String {
+        val recipients = to + cc + bcc
         if (account == null) return noAccount
         if (recipients.isEmpty()) return noRecipient
         val bad = recipients.filter { !validAddress(addrOf(it)) }
@@ -264,6 +300,7 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
         return ""
     }
     fun send(confirmed: Boolean = false) {
+        commitRecipients()
         problem = problemText()
         if (problem.isNotEmpty()) return
         if (!confirmed && subject.isBlank() && prefs.askEmptySubject) {
@@ -274,15 +311,20 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
         sendError = null
         scope.launch {
             try {
-                model.api.send(accountId, meta(), files, nasFiles)
-                done = true
-                src?.let { source ->
-                    model.applyFlags(accountId, start.folder, listOf(source.uid)) {
-                        if (start.mode == ComposeMode.Forward) it.copy(forwarded = true) else if (start.mode != ComposeMode.Draft) it.copy(answered = true) else it
+                opLock.withLock {
+                    if (done) return@withLock
+                    model.api.send(accountId, meta(), files, nasFiles)
+                    done = true
+                    src?.let { source ->
+                        model.applyFlags(accountId, start.folder, listOf(source.uid)) {
+                            if (start.mode == ComposeMode.Forward) it.copy(forwarded = true) else if (start.mode != ComposeMode.Draft) it.copy(answered = true) else it
+                        }
                     }
+                    model.refreshFolders(accountId)
+                    onDone()
                 }
-                model.refreshFolders(accountId)
-                onDone()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 sendError = e
             } finally {
@@ -292,14 +334,21 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
     }
     io.github.ra5on.titanos.ui.components.ProtectWindow(!done && edits != savedEdits, sending)
     fun leave() {
+        commitRecipients()
         // Zurück behält das Geschriebene als Entwurf.
-        if (done || edits == savedEdits || edits == 0) {
+        if (done || edits == 0 || (edits == savedEdits && draftError == null)) {
             onDone()
             return
         }
         scope.launch {
-            runCatching { saveDraft() }.onSuccess {
+            val saved = runCatching { saveDraft(commitPending = true) }.isSuccess
+            if (saved) {
+                // Während des Sicherns weiter geschrieben: bleiben, die nächste Sicherung nimmt es mit.
                 if (edits == savedEdits) { done = true; onDone() }
+            } else {
+                // Nicht gesichert: nicht still verwerfen, sondern Fehler zeigen und fragen.
+                sendError = draftError
+                confirmDiscard = true
             }
         }
     }
@@ -413,10 +462,10 @@ fun ComposeScreen(model: MailModel, titan: TitanApi?, start: ComposeStart, onDon
             Text(account?.let { "${it.label} <${it.email}>" } ?: noAccount, style = TitanType.body, color = c.text, modifier = Modifier.weight(1f))
             if (model.accounts.orEmpty().size > 1) Icon(TitanIcons.down, null, tint = c.muted, modifier = Modifier.size(20.dp))
         }
-        RecipientField(model, stringResource(R.string.mail_head_to), to, { to = it; touch() })
+        RecipientField(model, stringResource(R.string.mail_head_to), to, typedTo, { typedTo = it }, { to = it; touch() })
         if (showCopies) {
-            RecipientField(model, stringResource(R.string.mail_head_cc), cc, { cc = it; touch() })
-            RecipientField(model, stringResource(R.string.mail_head_bcc), bcc, { bcc = it; touch() })
+            RecipientField(model, stringResource(R.string.mail_head_cc), cc, typedCc, { typedCc = it }, { cc = it; touch() })
+            RecipientField(model, stringResource(R.string.mail_head_bcc), bcc, typedBcc, { typedBcc = it }, { bcc = it; touch() })
         } else {
             TitanButton(stringResource(R.string.mail_compose_showCopies), { showCopies = true }, Modifier.padding(top = 10.dp))
         }
@@ -507,16 +556,23 @@ private fun BodyField(value: String, onChange: (String) -> Unit, label: String) 
  * dann gelernte (lange drücken: vergessen).
  */
 @Composable
-private fun RecipientField(model: MailModel, label: String, list: List<String>, onChange: (List<String>) -> Unit) {
+private fun RecipientField(
+    model: MailModel,
+    label: String,
+    list: List<String>,
+    typed: String,
+    onTypedChange: (String) -> Unit,
+    onChange: (List<String>) -> Unit,
+) {
     val c = Titan.colors
     val scope = rememberCoroutineScope()
-    var typed by remember { mutableStateOf("") }
     var suggestions by remember { mutableStateOf<List<MailContact>>(emptyList()) }
     var forget by remember { mutableStateOf<MailContact?>(null) }
+    var hadFocus by remember { mutableStateOf(false) }
     fun commit(raw: String) {
         val parts = splitRecipients(raw)
         if (parts.isNotEmpty()) onChange(unique(list + parts))
-        typed = ""
+        onTypedChange("")
         suggestions = emptyList()
     }
     LaunchedEffect(typed) {
@@ -552,18 +608,19 @@ private fun RecipientField(model: MailModel, label: String, list: List<String>, 
         BasicTextField(
             value = typed,
             onValueChange = { v ->
-                if (v.endsWith(",") || v.endsWith(";") || v.endsWith("\n")) commit(v) else typed = v
+                if (v.endsWith(",") || v.endsWith(";") || v.endsWith("\n")) commit(v) else onTypedChange(v)
             },
             textStyle = TitanType.body.copy(color = c.text),
             cursorBrush = SolidColor(c.accent),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
             keyboardActions = KeyboardActions(onNext = { commit(typed) }),
             modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).semantics { contentDescription = label }.padding(vertical = 6.dp, horizontal = 4.dp)
-                .then(Modifier),
+                .onFocusChanged { state ->
+                    if (hadFocus && !state.isFocused && typed.isNotBlank()) commit(typed)
+                    hadFocus = state.isFocused
+                },
         )
     }
-    // Beim Verlassen des Feldes zählt, was getippt ist.
-    LaunchedEffect(list) { }
     if (suggestions.isNotEmpty()) {
         Text(stringResource(R.string.mail_compose_suggestions), style = TitanType.small, color = c.muted, modifier = Modifier.padding(top = 6.dp, start = 2.dp))
         Card(Modifier.padding(top = 4.dp)) {
@@ -602,14 +659,32 @@ private fun RecipientField(model: MailModel, label: String, list: List<String>, 
     }
 }
 
-/** Liest eine Datei vom Handy (Name, Art, Inhalt). */
+/** Liest eine Datei vom Handy (Name, Art, Inhalt), begrenzt auf [MAX_BYTES] + 1. */
 private fun readUpload(ctx: android.content.Context, uri: Uri): Upload? = runCatching {
     val r = ctx.contentResolver
     var name = "attachment"
-    r.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur ->
-        if (cur.moveToFirst()) cur.getString(0)?.let { name = it }
+    var declaredSize = -1L
+    r.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cur ->
+        if (cur.moveToFirst()) {
+            cur.getString(0)?.let { name = it }
+            if (!cur.isNull(1)) declaredSize = cur.getLong(1)
+        }
     }
+    if (declaredSize > MAX_BYTES) return null
     val type = r.getType(uri).orEmpty()
-    val bytes = r.openInputStream(uri)!!.use { it.readBytes() }
+    val limit = MAX_BYTES + 1
+    val bytes = r.openInputStream(uri)!!.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            total += n
+            if (total > limit) return null
+            out.write(buf, 0, n)
+        }
+        out.toByteArray()
+    }
     Upload(name, type, bytes)
 }.getOrNull()

@@ -45,9 +45,15 @@ class Uploader(private val api: TitanApi, private val chunkBytes: Int = 8 * 1024
                 }
             } catch (e: ApiException) {
                 when {
-                    e.status == 503 && e.code == "upload_memory_pressure" -> delay(3000)
+                    e.status == 503 && e.code == "upload_memory_pressure" -> {
+                        if (++attempts > 10) throw e
+                        delay(3000)
+                    }
                     e.status == 423 -> throw e
-                    e.status == 409 && e.code == "upload_mismatch" -> delay(500)
+                    e.status == 409 && e.code == "upload_mismatch" -> {
+                        if (++attempts > 10) throw e
+                        delay(500)
+                    }
                     else -> throw e
                 }
                 status = api.uploadStatus(status.id)

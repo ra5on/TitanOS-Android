@@ -268,6 +268,7 @@ class MailModel(
 
     fun forgetRows(account: String, folder: String, uids: Collection<Long>) {
         for (l in lists.values) l.drop(account, folder, uids)
+        persist { it.forgetMessages(account, folder, uids) }
     }
 
     // ---- Aktionen für eine oder mehrere Nachrichten ----
@@ -288,7 +289,11 @@ class MailModel(
                 }
             }
             if (flag == "seen") {
-                val changed = items.count { (it.account.ifEmpty { acc }) == acc && it.flags.seen != on }
+                val changed = items.count {
+                    (it.account.ifEmpty { list?.account.orEmpty() }) == acc &&
+                        (it.folder.ifEmpty { list?.folder.orEmpty() }) == folder &&
+                        it.flags.seen != on
+                }
                 adjust(acc, folder, unread = if (on) -changed else changed)
             }
             if (flag == "flagged") listsChanged()
@@ -344,35 +349,42 @@ class MailModel(
         if (!autoload) return
         var attempt = 0
         var gap = false
-        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
-            val opened = System.currentTimeMillis()
-            val down = scope.launch {
-                delay(SHOW_DOWN_AFTER)
-                if (live != Live.Connected) live = Live.Down
-            }
-            api.events().collect { e ->
-                when (e) {
-                    MailEvent.Open -> {
-                        down.cancel()
-                        live = Live.Connected
-                        if (gap) onEvent(MailEvent.Resync)
-                        gap = false
-                    }
-                    else -> {
-                        attempt = 0
-                        onEvent(e)
+        var down: Job? = null
+        try {
+            while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+                val opened = System.currentTimeMillis()
+                down?.cancel()
+                down = scope.launch {
+                    delay(SHOW_DOWN_AFTER)
+                    if (live != Live.Connected) live = Live.Down
+                }
+                api.events().collect { e ->
+                    when (e) {
+                        MailEvent.Open -> {
+                            down?.cancel()
+                            down = null
+                            live = Live.Connected
+                            if (gap) onEvent(MailEvent.Resync)
+                            gap = false
+                        }
+                        else -> {
+                            attempt = 0
+                            onEvent(e)
+                        }
                     }
                 }
+                down?.cancel()
+                if (System.currentTimeMillis() - opened > 10_000) attempt = 0
+                gap = true
+                if (live == Live.Connected) live = Live.Off
+                down = scope.launch {
+                    delay(SHOW_DOWN_AFTER)
+                    if (live != Live.Connected) live = Live.Down
+                }
+                delay(pauseFor(attempt++))
             }
-            down.cancel()
-            if (System.currentTimeMillis() - opened > 10_000) attempt = 0
-            gap = true
-            if (live == Live.Connected) live = Live.Off
-            scope.launch {
-                delay(SHOW_DOWN_AFTER)
-                if (live != Live.Connected) live = Live.Down
-            }
-            delay(pauseFor(attempt++))
+        } finally {
+            down?.cancel()
         }
     }
 
@@ -557,7 +569,6 @@ class MailList(private val model: MailModel, val account: String, val folder: St
         total = (total - (before - rows.size)).coerceAtLeast(0)
         if (rows.size != before) {
             keepSnap()
-            model.persist { it.forgetMessages(acc, f, uids) }
         }
     }
 }

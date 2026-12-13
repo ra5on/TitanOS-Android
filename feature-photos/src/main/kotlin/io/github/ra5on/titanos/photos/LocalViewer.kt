@@ -311,15 +311,18 @@ private fun LocalPage(
     }
     val name = item?.media?.name.orEmpty()
     // Bewegte Bilder und Formate ohne Kacheln: ImageDecoder (nur die sichtbare Seite).
+    val checkDecoded = mayBeAnimated(name) || needsFullDecode(name)
+    var decodeDone by remember(t.id) { mutableStateOf(!checkDecoded) }
     val decoded by produceState<Decoded?>(null, t.id, active) {
-        if (value == null && active && item != null && (mayBeAnimated(name) || needsFullDecode(name))) {
+        if (value == null && active && item != null && checkDecoded) {
             value = withContext(Dispatchers.IO) { decodeFull(context, item.uri, screen * 2, animated = mayBeAnimated(name)) }
                 ?.takeIf { it is Decoded.Animated || needsFullDecode(name) }
+            decodeDone = true
         }
     }
     // Das Original erst für die sichtbare Seite; Formate ohne Kacheln bleiben beim Vorschaubild oder [decoded].
-    val tiled by produceState<io.github.ra5on.titanos.files.TiledSource?>(null, t.id, active) {
-        if (value == null && active && !needsFullDecode(name)) {
+    val tiled by produceState<io.github.ra5on.titanos.files.TiledSource?>(null, t.id, active, decodeDone, decoded) {
+        if (value == null && active && !needsFullDecode(name) && decodeDone && decoded !is Decoded.Animated) {
             // Ohne Abbruch öffnen und, falls die Seite inzwischen weg ist, gleich wieder schließen (Datei und Decoder).
             val opened = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { item?.let { io.github.ra5on.titanos.files.TiledSource.open(context, it.uri) } }
             if (!kotlinx.coroutines.currentCoroutineContext().isActive) {
@@ -330,6 +333,7 @@ private fun LocalPage(
             if (value == null && bitmap == null) failed = true
         }
     }
+    androidx.compose.runtime.DisposableEffect(tiled) { onDispose { tiled?.close() } }
     // Bewegtbild: das kurze Video, falls die Aufnahme eines hat (nur die sichtbare Seite).
     val motion by produceState<java.io.File?>(null, t.id, active) {
         if (value == null && active && item != null && MotionPhoto.candidate(name)) {

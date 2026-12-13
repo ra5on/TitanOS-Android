@@ -141,8 +141,10 @@ object CertificateProbe {
         try {
             (ctx.socketFactory.createSocket() as SSLSocket).use { socket ->
                 if (':' !in address.host && !address.host.all { it.isDigit() || it == '.' }) {
-                    socket.sslParameters = socket.sslParameters.apply {
-                        serverNames = listOf(javax.net.ssl.SNIHostName(address.host.trimEnd('.')))
+                    runCatching { javax.net.ssl.SNIHostName(address.host.trimEnd('.')) }.getOrNull()?.let { sni ->
+                        socket.sslParameters = socket.sslParameters.apply {
+                            serverNames = listOf(sni)
+                        }
                     }
                 }
                 socket.soTimeout = timeoutMillis

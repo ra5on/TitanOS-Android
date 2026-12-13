@@ -57,6 +57,7 @@ internal fun ReplacePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
     var volumeName by remember(nav.volume) { mutableStateOf(nav.volume.orEmpty()) }
     var diskName by remember(nav.disk) { mutableStateOf(nav.disk.orEmpty()) }
     var step by remember { mutableStateOf("pick") }
+    var selectedMode by remember { mutableStateOf<String?>(null) }
     var chosenNew by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirming by remember { mutableStateOf(false) }
@@ -74,12 +75,24 @@ internal fun ReplacePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
         now = System.currentTimeMillis()
     }
 
-    // Ohne Angabe das Volume, das es am nötigsten hat.
-    if (volumeName.isEmpty() && volumes.isNotEmpty()) volumeName = (volumes.firstOrNull(::needsSwap) ?: volumes.first()).name
+    // Ohne Angabe das Volume, das es am nötigsten hat (nur im Schritt „pick“).
+    LaunchedEffect(step, volumes, status, volumeName) {
+        if (step != "pick") return@LaunchedEffect
+        if (volumeName.isEmpty() && volumes.isNotEmpty()) {
+            volumeName = (volumes.firstOrNull(::needsSwap) ?: volumes.first()).name
+        }
+        val curVol = volumes.firstOrNull { it.name == volumeName }
+        if (curVol != null && status != null) {
+            val curCands = swapCandidates(curVol, status.disks)
+            if (curCands.none { it.disk == diskName }) {
+                diskName = curCands.firstOrNull { it.mode != "impossible" }?.disk.orEmpty()
+            }
+        }
+    }
     val volume = volumes.firstOrNull { it.name == volumeName }
     val candidates = if (volume != null && status != null) swapCandidates(volume, status.disks) else emptyList()
-    if (volume != null && candidates.none { it.disk == diskName }) diskName = candidates.firstOrNull { it.mode != "impossible" }?.disk.orEmpty()
     val candidate = candidates.firstOrNull { it.disk == diskName }
+    val activeMode = if (step == "pick") candidate?.mode else (selectedMode ?: candidate?.mode)
     val oldDisk = status?.disks?.firstOrNull { it.name == diskName && diskName.isNotEmpty() }
     val smallest = if (volume != null && status != null) volume.members.mapNotNull { m -> status.disks.firstOrNull { it.name == m.disk }?.sizeBytes }.minOrNull() ?: 0 else 0
     val options = if (status != null) replacementDisks(status.disks, oldDisk, smallest) else emptyList()
@@ -90,13 +103,16 @@ internal fun ReplacePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
     // Mitgliedern), gilt „fertig“ als Nachweis; ein Zustand von vor dem Start zählt nie
     // (strenger als das Web: sonst böte die Seite zu früh an, die alte Platte zu entfernen).
     var sawJob by remember { mutableStateOf(false) }
-    if (step == "running" && volume != null && !sawJob &&
-        (syncing || volume.members.any { it.disk == chosenNew && chosenNew.isNotEmpty() })
-    ) {
-        sawJob = true
-    }
-    if (step == "running" && sawJob && volume != null && !syncing && volume.state == "ok") {
-        step = if (candidate?.mode == "live" || candidate?.mode == "addRemove") "cleanup" else "done"
+    LaunchedEffect(step, sawJob, syncing, volume, chosenNew, activeMode) {
+        if (step != "running" || volume == null) return@LaunchedEffect
+        var seen = sawJob
+        if (!seen && (syncing || volume.members.any { it.disk == chosenNew && chosenNew.isNotEmpty() })) {
+            sawJob = true
+            seen = true
+        }
+        if (seen && !syncing && volume.state == "ok") {
+            step = if (activeMode == "live" || activeMode == "addRemove") "cleanup" else "done"
+        }
     }
 
     suspend fun act(next: String?, action: suspend () -> Unit) {
@@ -110,8 +126,9 @@ internal fun ReplacePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
             throw e
         } catch (e: Exception) {
             error = e
+        } finally {
+            busy = false
         }
-        busy = false
     }
     fun identify(disk: String) = scope.launch {
         act(null) {
@@ -164,6 +181,7 @@ internal fun ReplacePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
                             candidate?.let { Text(t("swap.mode.${it.mode}"), style = TitanType.body, color = c.muted) }
                             ActionButton(t("swap.next"), {
                                 error = null
+                                selectedMode = candidate?.mode
                                 step = if (candidate?.mode == "rebuild" && candidate.present) "prepare" else "insert"
                                 if (step == "insert") known = status.disks.map { it.identity ?: it.name }
                             }, primary = true, enabled = candidate != null && candidate.mode != "impossible")
@@ -182,7 +200,7 @@ internal fun ReplacePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
                                         }
                                     }
                                 }, danger = true, enabled = !busy)
-                                ActionButton(t("swap.back"), { step = "pick" })
+                                ActionButton(t("swap.back"), { selectedMode = null; step = "pick" })
                             }
                         }
                     }
@@ -191,7 +209,7 @@ internal fun ReplacePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
                             ActionRow(
                                 diskName,
                                 icon = "search",
-                                desc = t(if (candidate?.mode == "rebuild") "swap.pullOld" else "swap.keepOld", "disk" to diskName, "model" to oldDisk.model.ifEmpty { "–" }, "serial" to oldDisk.serial.ifEmpty { "–" }),
+                                desc = t(if (activeMode == "rebuild") "swap.pullOld" else "swap.keepOld", "disk" to diskName, "model" to oldDisk.model.ifEmpty { "–" }, "serial" to oldDisk.serial.ifEmpty { "–" }),
                             ) {
                                 ActionButton(
                                     if (identifyUntil > now) t("swap.identifying", "seconds" to ((identifyUntil - now + 999) / 1000).toString()) else t("swap.identify"),
@@ -226,12 +244,12 @@ internal fun ReplacePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
                             ActionButton(t("swap.start"), { confirming = true }, primary = true, enabled = !busy && chosenNew.isNotEmpty() && (!needsPassword || password.isNotEmpty()))
                         }
                     }
-                    "running" -> SettingGroup(t(if (candidate?.mode == "live") "swap.copying" else "swap.rebuilding")) {
+                    "running" -> SettingGroup(t(if (activeMode == "live") "swap.copying" else "swap.rebuilding")) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             val s = volume?.sync
                             if (s != null) {
                                 JobProgress(
-                                    t(if (candidate?.mode == "live") "swap.copying" else "swap.rebuilding"),
+                                    t(if (activeMode == "live") "swap.copying" else "swap.rebuilding"),
                                     percent = s.percent,
                                     detail = t("swap.remaining", "time" to formatDuration(maxOf(0, s.remainingSeconds))),
                                 )
@@ -267,13 +285,13 @@ internal fun ReplacePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
             t("swap.confirm"),
             {
                 val target = options.firstOrNull { it.name == chosenNew }
-                val cand = candidate
+                val mode = activeMode
                 confirming = false
-                if (target != null && cand != null) {
+                if (target != null && mode != null) {
                     sawJob = false
                     scope.launch {
                         act("running") {
-                            if (cand.mode == "live") api.replace(volumeName, diskName, target.name, target.identity)
+                            if (mode == "live") api.replace(volumeName, diskName, target.name, target.identity)
                             else api.addDisk(volumeName, AddDiskBody(target.name, true, target.identity, null, if (needsPassword) password else null))
                             password = ""
                         }

@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,7 @@ fun ComputeProgramAt(start: String, graph: AppGraph, link: String?, onBack: () -
             onBack()
         }
     }
+    BackHandler(enabled = from != null && from != program, onBack = back)
     // Eine Adresse wie `/nvr/rights` oder `/docker/apps/<app>` öffnet die Stelle im Programm, mit dem es begann.
     val page = if (program == start) startPage(link, start) else null
     when (program) {

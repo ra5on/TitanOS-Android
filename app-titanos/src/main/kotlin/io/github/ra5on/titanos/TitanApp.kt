@@ -73,10 +73,13 @@ class TitanApp : Application(), Configuration.Provider {
         FilesRuntime.apiFor = { id -> graph.link(id.ifEmpty { NasRegistry.LEGACY_ID })?.api() }
         FilesRuntime.pairedApiFor = { id -> graph.link(id.ifEmpty { NasRegistry.LEGACY_ID })?.backupApi() }
         // Dateien, Fotos und Office: eigene Verbindung über dieselbe Kopplung und Sitzung (je Kopplung einmal).
+        val filesAccessLock = Any()
         var filesAccess: io.github.ra5on.titanos.files.FilesAccess? = null
         FilesRuntime.access = {
             graph.pairing?.let { p ->
-                filesAccess?.takeIf { it.pairing == p } ?: io.github.ra5on.titanos.files.FilesAccess(graph.shared, p, graph.sessions).also { filesAccess = it }
+                synchronized(filesAccessLock) {
+                    filesAccess?.takeIf { it.pairing == p } ?: io.github.ra5on.titanos.files.FilesAccess(graph.shared, p, graph.sessions).also { filesAccess = it }
+                }
             }
         }
         Outbox.prune(this, graph.transfers)
@@ -299,6 +302,8 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
             consoleOwner = owner
         }
         pairing = p?.pairing
+        // Das bisherige Dateimodell hört nicht mehr auf Uploads und Abbrüche (FilesRuntime hält jetzt eine Liste).
+        files?.dispose()
         if (p == null) {
             api = null
             files = null
@@ -326,12 +331,21 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
      * einen Zusatz aus seiner Kennung, damit jedes sein eigenes Konto hat. Die
      * alte Kopplung behält ihren Namen (sonst löschte Android ihre Kontakte und Termine).
      */
+    private val pimNamesPrefs by lazy { app.getSharedPreferences("pim-names", android.content.Context.MODE_PRIVATE) }
+
     fun pimName(p: NasProfile): String {
         val base = PimAccount.nameFor(p.pairing.user, p.pairing.hostname)
         if (p.id == NasRegistry.LEGACY_ID) return base
-        val earlier = registry.profiles.takeWhile { it.id != p.id } + listOfNotNull(registry.profile(NasRegistry.LEGACY_ID))
-        val taken = earlier.filter { it.id != p.id }.any { PimAccount.nameFor(it.pairing.user, it.pairing.hostname) == base }
-        return if (taken) "$base (${p.id.takeLast(4)})" else base
+        synchronized(pimNamesPrefs) {
+            val saved = pimNamesPrefs.getString(p.id, null)
+            if (saved != null && (saved == base || saved.startsWith("$base ("))) return saved
+            val earlier = registry.profiles.takeWhile { it.id != p.id } + listOfNotNull(registry.profile(NasRegistry.LEGACY_ID))
+            val takenByOther = earlier.filter { it.id != p.id }.any { PimAccount.nameFor(it.pairing.user, it.pairing.hostname) == base } ||
+                pimNamesPrefs.all.any { (k, v) -> k != p.id && v == base }
+            val assigned = if (takenByOther) "$base (${p.id.takeLast(4)})" else base
+            pimNamesPrefs.edit().putString(p.id, assigned).apply()
+            return assigned
+        }
     }
 
     /**
@@ -366,6 +380,9 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
         openVpn = false
         openAppSettings = false
         openHomeSettings = false
+        openPalette = false
+        paletteLink = null
+        paletteProgramIds = emptyList()
         nasEpoch++
         NotifyRuntime.activeChanged()
         WidgetRefresh.now(app)
@@ -504,15 +521,18 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
      * NAS bleiben. Am NAS beendet man das Gerät im Browser.
      */
     fun forget(id: String = activeId, byNas: Boolean = false) {
-        android.webkit.CookieManager.getInstance().removeSessionCookies(null)
+        runCatching { android.webkit.CookieManager.getInstance().removeSessionCookies(null) }
         val profile = registry.profile(id) ?: return
         val vpnHere = vpnOwner()?.id == id && runCatching { io.github.ra5on.titanos.vpn.VpnRuntime.store.profile() != null }.getOrDefault(false)
         // Den WireGuard-Zugang am NAS zuerst entfernen, solange die Sitzung noch gilt (kurz versucht).
         if (!byNas && vpnHere) {
             if (!forgettingVpn.add(id)) return
             scope.launch {
-                io.github.ra5on.titanos.vpn.VpnRuntime.forget(remote = true)
-                forgettingVpn.remove(id)
+                try {
+                    io.github.ra5on.titanos.vpn.VpnRuntime.forget(remote = true)
+                } finally {
+                    forgettingVpn.remove(id)
+                }
                 forget(id, byNas = false)
             }
             return
@@ -534,6 +554,8 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
         runCatching { (link?.key ?: KeystoreDeviceKey(profile.keyAlias)).delete() }
         link?.sessions?.forget()
         registry.remove(id)
+        synchronized(pimNamesPrefs) { pimNamesPrefs.edit().remove(id).apply() }
+        reportedHosts.remove(id)
         // Mitteilungen dieses NAS: Stand, Schalter, Kanäle; mit dem letzten NAS auch Auftrag und Dienst.
         NotifyRuntime.forget(app, id)
         WidgetStore.forget(app, id)
@@ -548,6 +570,7 @@ class AppGraph(private val app: Application, val registry: NasRegistry) {
             nasEpoch++
             Shortcuts.clear(app)
             io.github.ra5on.titanos.mail.MailCache.clearAll(app)
+            runCatching { android.webkit.CookieManager.getInstance().removeAllCookies(null) }
             // Die Darstellung des Kontos gehört zur Kopplung; mit der letzten geht sie (sonst holt AppearanceSync die des gewählten NAS).
             io.github.ra5on.titanos.ui.theme.TitanAppearance.clear(app)
         } else {

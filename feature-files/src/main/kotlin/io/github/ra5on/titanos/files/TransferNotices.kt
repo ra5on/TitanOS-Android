@@ -228,7 +228,7 @@ class TransferCancelReceiver : BroadcastReceiver() {
         if (intent.action != TransferNotices.ACTION_CANCEL_ALL) return
         val store = FilesRuntime.store ?: return
         for (t in store.items.toList().filter { it.active && it.direction != Direction.Share && !it.backup }) {
-            if (t.runner == TransferSource.App) FilesRuntime.cancelApp?.invoke(t.id)
+            if (t.runner == TransferSource.App) FilesRuntime.dispatchCancelApp(t.id)
             else TransferQueue.cancel(context, t.id, FilesRuntime.apiFor(t.nas))
         }
     }

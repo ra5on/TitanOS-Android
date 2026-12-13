@@ -1,10 +1,14 @@
 package io.github.ra5on.titanos.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -28,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.ra5on.titanos.ui.components.AppIcon
-import io.github.ra5on.titanos.ui.components.Card
 import io.github.ra5on.titanos.ui.components.ListRow
 import io.github.ra5on.titanos.ui.components.RowIcon
 import io.github.ra5on.titanos.ui.components.SectionHeader
@@ -42,6 +47,15 @@ import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanIcons
 import io.github.ra5on.titanos.ui.theme.TitanType
 import io.github.ra5on.titanos.ui.theme.dangerInk
+
+/** Eingelassene Karte in einem Blatt: ohne Glas-Linse, damit das Hintergrundbild nicht durch das Blatt durchschlägt. */
+@Composable
+private fun SheetCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = Titan.colors
+    val shape = RoundedCornerShape(20.dp)
+    val fill = if (c.bg == Color.Transparent) c.chip else c.bg
+    Column(modifier.fillMaxWidth().clip(shape).background(fill).border(1.dp, c.border, shape), content = content)
+}
 
 /** Neue Kennung für Ordner und Widgets (wie im Web: kurz, eindeutig genug je Konto). */
 internal fun newId(prefix: String): String = prefix + System.currentTimeMillis().toString(36) + (0..35).random().toString(36)
@@ -83,7 +97,7 @@ internal fun BoxScope.ItemSheet(
             Text(stringResource(R.string.home_size), style = TitanType.section, color = c.muted, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
             Segments(widget.size, listOf("s" to stringResource(R.string.home_half), "l" to stringResource(R.string.home_full)), { onChange(resizeWidget(draft, widget.id, it)) }, Modifier.padding(bottom = 12.dp))
         }
-        Card(background = c.bg) {
+        SheetCard {
             ListRow(stringResource(R.string.home_move_earlier), icon = { RowIcon(TitanIcons.back) }, onClick = { apply(moveBy(draft, key, -1, rows * PHONE_COLUMNS)) })
             ListRow(stringResource(R.string.home_move_later), icon = { RowIcon(TitanIcons.chev) }, divider = true, onClick = { apply(moveBy(draft, key, +1, rows * PHONE_COLUMNS)) })
             // Genaue Stelle (1.02): Seite, Zeile und Spalte wählen – derselbe Weg wie Ziehen, auch für TalkBack.
@@ -190,22 +204,30 @@ internal fun BoxScope.FolderSheet(
             Text(folder.name, style = TitanType.topTitle, color = c.text, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp).semantics { heading() })
         }
         val apps = folder.apps.mapNotNull { k -> byKey[k]?.let { k to it } }
-        for (row in apps.chunked(4)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((key, p) in row) {
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).then(if (!editing) Modifier.clickable(role = Role.Button) { onOpen(p) } else Modifier),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        ProgramIcon(p, 52.dp)
-                        io.github.ra5on.titanos.ui.HyphenText(programLabel(p), TitanType.appLabel, c.text, textAlign = TextAlign.Center)
-                        if (editing) {
-                            SmallButton(stringResource(R.string.home_folder_take_out), { onChange { outOfFolder(it, key, folder.id) } })
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val density = LocalDensity.current
+            val labels = apps.flatMap { (_, p) -> io.github.ra5on.titanos.ui.hyphenPieces(programLabel(p)) }
+            val widest = io.github.ra5on.titanos.ui.rememberWidestWord(labels, TitanType.appLabel)
+            val cols = if (editing) 2 else programColumns(with(density) { maxWidth.toPx() }, with(density) { 6.dp.toPx() }, widest.toFloat(), 4)
+            Column(Modifier.fillMaxWidth()) {
+                for (row in apps.chunked(cols)) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for ((key, p) in row) {
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).then(if (!editing) Modifier.clickable(role = Role.Button) { onOpen(p) } else Modifier),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                ProgramIcon(p, 52.dp)
+                                io.github.ra5on.titanos.ui.HyphenText(programLabel(p), TitanType.appLabel, c.text, textAlign = TextAlign.Center)
+                                if (editing) {
+                                    SmallButton(stringResource(R.string.home_folder_take_out), { onChange { outOfFolder(it, key, folder.id) } })
+                                }
+                            }
                         }
+                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         if (editing) {
@@ -250,7 +272,7 @@ internal fun BoxScope.AddSheet(
                         val title = stringResource(widgetTitleRes(kind))
                         val addLabel = stringResource(R.string.home_add_named, title)
                         Box(Modifier.weight(1f)) {
-                            Card(background = c.bg, modifier = Modifier.clickable(role = Role.Button, onClickLabel = addLabel) {
+                            SheetCard(modifier = Modifier.clickable(role = Role.Button, onClickLabel = addLabel) {
                                 onChange(addWidget(draft, kind, page.coerceAtMost(draft.pages.size), newId("w")))
                                 onDismiss()
                             }) {
@@ -272,7 +294,7 @@ internal fun BoxScope.AddSheet(
             if (off.isEmpty()) {
                 Text(stringResource(R.string.home_add_none), style = TitanType.body, color = c.muted, modifier = Modifier.padding(4.dp))
             } else {
-                Card(background = c.bg) {
+                SheetCard {
                     off.forEachIndexed { i, p ->
                         val label = programLabel(p)
                         ListRow(

@@ -7,8 +7,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.ResponseBody
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 /**
@@ -71,11 +74,13 @@ class ReleaseSource(
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun releases(): List<AppRelease> = withContext(Dispatchers.IO) {
+        if (!isAllowedUrl(base)) throw IOException("release URL must use HTTPS")
         val url = base.newBuilder().addPathSegment("releases").addQueryParameter("per_page", "20").build()
         val request = Request.Builder().url(url).header("Accept", "application/vnd.github+json").build()
         client.newCall(request).execute().use { r ->
             if (!r.isSuccessful) throw IOException("GitHub ${r.code}")
-            json.decodeFromString<List<GhRelease>>(r.body.string()).filter { !it.draft }.mapNotNull(::parse)
+            if (!isAllowedUrl(r.request.url)) throw IOException("redirected to insecure URL")
+            json.decodeFromString<List<GhRelease>>(readBoundedUtf8(r.body, MAX_RELEASES_BYTES)).filter { !it.draft }.mapNotNull(::parse)
         }
     }
 
@@ -85,6 +90,35 @@ class ReleaseSource(
 
     companion object {
         private val TAG = Regex("""^v(\d+)\.(\d+)\.0$""")
+        internal const val MAX_RELEASES_BYTES = 2L * 1024 * 1024
+        internal const val MAX_SUMS_BYTES = 2L * 1024 * 1024
+        internal const val MAX_APK_BYTES = 250L * 1024 * 1024
+
+        internal fun isAllowedUrl(url: HttpUrl): Boolean =
+            url.isHttps || url.host == "localhost" || url.host == "127.0.0.1" || url.host == "::1"
+
+        internal fun requireAllowedUrl(raw: String): HttpUrl {
+            val url = raw.toHttpUrlOrNull() ?: throw IOException("invalid download URL")
+            if (!isAllowedUrl(url)) throw IOException("download URL must use HTTPS")
+            return url
+        }
+
+        internal fun readBoundedUtf8(body: ResponseBody, maxBytes: Long): String {
+            if (body.contentLength() > maxBytes) throw IOException("response too large")
+            val out = ByteArrayOutputStream()
+            body.byteStream().use { input ->
+                val buf = ByteArray(16 * 1024)
+                var total = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > maxBytes) throw IOException("response too large")
+                    out.write(buf, 0, n)
+                }
+            }
+            return out.toString(Charsets.UTF_8.name())
+        }
 
         fun versionOf(tag: String): Pair<String, Int>? {
             val m = TAG.matchEntire(tag) ?: return null
@@ -110,14 +144,14 @@ class ReleaseSource(
             val apks = HashMap<AppKind, String>()
             val sizes = HashMap<AppKind, Long>()
             for (kind in AppKind.entries) {
-                r.assets.firstOrNull { it.name == "${kind.assetPrefix}$name.apk" }?.let {
+                r.assets.firstOrNull { it.name == "${kind.assetPrefix}$name.apk" && it.url.toHttpUrlOrNull()?.let(::isAllowedUrl) == true }?.let {
                     apks[kind] = it.url
                     sizes[kind] = it.size
                 }
             }
             return AppRelease(
                 r.tag, name, code, r.prerelease, plainNotes(r.body.orEmpty()), apks,
-                r.assets.firstOrNull { it.name == "SHA256SUMS" }?.url, sizes,
+                r.assets.firstOrNull { it.name == "SHA256SUMS" && it.url.toHttpUrlOrNull()?.let(::isAllowedUrl) == true }?.url, sizes,
             )
         }
 

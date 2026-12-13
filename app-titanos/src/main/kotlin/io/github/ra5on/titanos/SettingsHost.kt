@@ -130,10 +130,14 @@ internal fun AppLock(content: @Composable () -> Unit) {
     var unlocked by rememberSaveable { mutableStateOf(!Guard.enabled(context, GuardAction.AppOpen)) }
     // „Sperren“ im Hauptmenü des Arbeitsplatzes: sofort sperren, entsperren mit Fingerabdruck oder Geräte-PIN.
     var manual by rememberSaveable { mutableStateOf(false) }
+    var seen by remember { mutableStateOf(AppLockNow.requests) }
     LaunchedEffect(AppLockNow.requests) {
-        if (AppLockNow.requests > 0 && Guard.available(context)) {
-            manual = true
-            unlocked = false
+        if (AppLockNow.requests != seen) {
+            seen = AppLockNow.requests
+            if (Guard.available(context)) {
+                manual = true
+                unlocked = false
+            }
         }
     }
     LifecycleResumeEffect(Unit) {
@@ -148,7 +152,10 @@ internal fun AppLock(content: @Composable () -> Unit) {
     if (unlocked) {
         content()
     } else {
-        Box(Modifier.fillMaxSize().background(Titan.colors.bg), contentAlignment = Alignment.Center) {
+        val lockBg = if (Titan.colors.bg == androidx.compose.ui.graphics.Color.Transparent) {
+            TitanAppearance.colors(androidx.compose.foundation.isSystemInDarkTheme()).bg
+        } else Titan.colors.bg
+        Box(Modifier.fillMaxSize().background(lockBg), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp)) {
                 EmptyState(stringResource(R.string.app_locked_title), stringResource(R.string.app_locked_text))
                 TitanButton(stringResource(R.string.app_unlock), { Guard.require(context, GuardAction.AppOpen, force = manual) { unlocked = true; manual = false } }, kind = ButtonKind.Primary)

@@ -65,7 +65,6 @@ class WatchGraph(private val app: Context, val store: PairingStore) {
         store.clear()
         sessions.forget()
         status.clear()
-        settings.lastChat = null
         settings.askedPermissions = false
         runCatching { key.delete() }
         unpairedByNas = byNas
@@ -92,9 +91,4 @@ class WatchSettings(context: Context) {
     var askedPermissions: Boolean
         get() = prefs.getBoolean("askedPermissions", false)
         set(v) = prefs.edit().putBoolean("askedPermissions", v).apply()
-
-    /** Der Chat der Uhr: weitere Fragen innerhalb von 30 Minuten gehen in denselben. */
-    var lastChat: String?
-        get() = prefs.getString("chat", null)?.takeIf { System.currentTimeMillis() - prefs.getLong("chatAt", 0) < 30 * 60_000 }
-        set(v) = prefs.edit().putString("chat", v).putLong("chatAt", System.currentTimeMillis()).apply()
 }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -69,9 +70,10 @@ fun HyphenText(text: String, style: TextStyle, color: Color, modifier: Modifier 
     val clean = text.replace(SOFT_HYPHEN.toString(), "")
     BoxWithConstraints(modifier.clearAndSetSemantics { this.text = AnnotatedString(clean) }) {
         val width = constraints.maxWidth
+        val density = LocalDensity.current
         // 1.04 (PLAN §148 A2, „Ganze Wörter“): passt ein Wort nicht, erst bis zu zwei Stufen kleinere
         // Schrift (wie der NAS-Knopf); nur wenn es auch dann nicht passt, an der weichen Trennstelle.
-        val (shown, used) = remember(text, style, width) {
+        val (shown, used) = remember(text, style, width, density) {
             val words = clean.split(' ', '\n').filter { it.isNotEmpty() }
             fun fitsAll(st: TextStyle) = width == Int.MAX_VALUE || words.all { measurer.measure(it, st, softWrap = false).size.width <= width }
             val smaller = listOf(style, style.copy(fontSize = style.fontSize * 0.9f, lineHeight = style.lineHeight * 0.9f), style.copy(fontSize = style.fontSize * 0.82f, lineHeight = style.lineHeight * 0.82f))

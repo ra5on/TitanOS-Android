@@ -15,10 +15,13 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import io.github.ra5on.titanos.model.FileEntry
 import io.github.ra5on.titanos.net.ApiException
 import io.github.ra5on.titanos.net.TitanApi
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -77,6 +80,7 @@ class OfflineStore(private val base: File) {
         private set
     var syncing by mutableStateOf(false)
         internal set
+    internal val syncLock = Mutex()
 
     init {
         runCatching { json.decodeFromString(OfflineFile.serializer(), stateFile.readText()) }.getOrNull()?.let { f ->
@@ -98,8 +102,10 @@ class OfflineStore(private val base: File) {
     }
 
     /** Liegt diese Datei offline vor (abgelegt und markiert)? */
-    fun copyOf(root: String, path: String): File? = runCatching { local(root, path) }.getOrNull()
-        ?.takeIf { copies.containsKey(key(root, path)) && it.isFile && pins.any { p -> p.covers(root, path) } }
+    fun copyOf(root: String, path: String): File? = synchronized(this) {
+        runCatching { local(root, path) }.getOrNull()
+            ?.takeIf { copies.containsKey(key(root, path)) && it.isFile && pins.any { p -> p.covers(root, path) } }
+    }
 
     fun isPinned(root: String, path: String) = synchronized(this) { pins.any { it.root == root && it.path == path } }
 
@@ -184,11 +190,11 @@ class OfflineStore(private val base: File) {
  */
 class OfflineSync(private val store: OfflineStore, private val api: TitanApi) {
 
-    suspend fun run() {
+    suspend fun run() = store.syncLock.withLock {
         store.syncing = true
         try {
             var budget = store.limitBytes
-            val updated = store.pins.toList().map { pin ->
+            val updated = synchronized(store) { store.pins.toList() }.map { pin ->
                 try {
                     val remote = collect(pin)
                     var bytes = 0L
@@ -280,7 +286,10 @@ class OfflineSync(private val store: OfflineStore, private val api: TitanApi) {
 
         /** Gleich abgleichen (nach dem Markieren, beim Öffnen der App). */
         fun now(context: Context, store: OfflineStore) {
-            val request = OneTimeWorkRequestBuilder<OfflineSyncWorker>().setConstraints(constraints(store)).build()
+            val request = OneTimeWorkRequestBuilder<OfflineSyncWorker>()
+                .setInputData(workDataOf(OfflineSyncWorker.KEY_NAS to FilesRuntime.activeNas()))
+                .setConstraints(constraints(store))
+                .build()
             WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
         }
     }
@@ -288,11 +297,19 @@ class OfflineSync(private val store: OfflineStore, private val api: TitanApi) {
 
 class OfflineSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        val requestedNas = inputData.getString(KEY_NAS)
+        val nas = FilesRuntime.activeNas()
+        if (requestedNas != null && requestedNas != nas) return Result.success()
         val store = FilesRuntime.offline ?: return Result.retry()
-        if (store.pins.isEmpty()) return Result.success()
-        val api = FilesRuntime.api() ?: return Result.success()
+        val api = FilesRuntime.apiFor(nas) ?: return Result.success()
+        if (FilesRuntime.activeNas() != nas || FilesRuntime.offline !== store) return Result.retry()
+        if (synchronized(store) { store.pins.isEmpty() }) return Result.success()
         OfflineSync(store, api).run()
         return Result.success()
+    }
+
+    companion object {
+        const val KEY_NAS = "nas"
     }
 }
 

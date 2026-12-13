@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -85,6 +87,7 @@ fun BoxScope.Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() ->
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
+            .imePadding()
             .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 18.dp),
     ) {
         Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(c.muted.copy(alpha = .6f)))
@@ -92,7 +95,7 @@ fun BoxScope.Sheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() ->
     }
 }
 
-data class DialogAction(val label: String, val danger: Boolean = false, val onClick: () -> Unit)
+data class DialogAction(val label: String, val danger: Boolean = false, val enabled: Boolean = true, val onClick: () -> Unit)
 
 /**
  * Einfacher Bestätigungsdialog (.a-dialog). Wie im Web steht der gefährliche
@@ -116,7 +119,8 @@ fun BoxScope.ConfirmDialog(
     )
     val shape = RoundedCornerShape(22.dp)
     Column(
-        Modifier.align(Alignment.Center).padding(horizontal = 24.dp).fillMaxWidth().glassSurface(shape, c.surface.copy(alpha = maxOf(c.surface.alpha, .88f)))
+        Modifier.align(Alignment.Center).statusBarsPadding().navigationBarsPadding().imePadding()
+            .padding(horizontal = 24.dp).widthIn(max = 520.dp).fillMaxWidth().glassSurface(shape, c.surface.copy(alpha = maxOf(c.surface.alpha, .88f)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp),
@@ -130,7 +134,8 @@ fun BoxScope.ConfirmDialog(
                     a.label,
                     style = TitanType.button.copy(fontSize = TitanType.body.fontSize),
                     color = if (a.danger) c.dangerInk else c.accent,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = a.onClick)
+                    modifier = Modifier.alpha(if (a.enabled) 1f else 0.4f).clip(RoundedCornerShape(20.dp))
+                        .clickable(enabled = a.enabled, role = Role.Button, onClick = a.onClick)
                         .heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
@@ -156,6 +161,7 @@ fun Page(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(
                 Modifier.fillMaxSize().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .then(if (bottomBar == null) Modifier.navigationBarsPadding() else Modifier)
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 content = content,
             )
