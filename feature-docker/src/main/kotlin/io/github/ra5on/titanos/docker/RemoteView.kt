@@ -711,7 +711,44 @@ internal fun domCode(keyCode: Int): String? = when (keyCode) {
     KeyEvent.KEYCODE_COMMA -> "Comma"
     KeyEvent.KEYCODE_PERIOD -> "Period"
     KeyEvent.KEYCODE_SLASH -> "Slash"
+    KeyEvent.KEYCODE_CAPS_LOCK -> "CapsLock"
+    KeyEvent.KEYCODE_NUM_LOCK -> "NumLock"
+    KeyEvent.KEYCODE_SCROLL_LOCK -> "ScrollLock"
+    KeyEvent.KEYCODE_SYSRQ -> "PrintScreen"
+    KeyEvent.KEYCODE_BREAK -> "Pause"
+    KeyEvent.KEYCODE_MENU -> "ContextMenu"
+    in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> "Numpad" + (keyCode - KeyEvent.KEYCODE_NUMPAD_0)
+    KeyEvent.KEYCODE_NUMPAD_DIVIDE -> "NumpadDivide"
+    KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> "NumpadMultiply"
+    KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> "NumpadSubtract"
+    KeyEvent.KEYCODE_NUMPAD_ADD -> "NumpadAdd"
+    KeyEvent.KEYCODE_NUMPAD_DOT, KeyEvent.KEYCODE_NUMPAD_COMMA -> "NumpadDecimal"
+    KeyEvent.KEYCODE_NUMPAD_EQUALS -> "NumpadEqual"
     else -> null
+}
+
+/**
+ * Wie eine Taste der externen Tastatur (DeX, Bluetooth, USB) zum NAS geht.
+ * Der Agent erkennt AltGr nur wie unter Windows (Strg+Alt); Android meldet
+ * AltGr als rechte Alt-Taste. Zeichen mit AltGr (@, €, {, } auf deutscher
+ * Tastatur) gehen deshalb als Text, sonst würde @ zu Alt+Q.
+ */
+internal sealed interface HardKey {
+    data class Key(val code: String, val key: String) : HardKey
+    data class Text(val text: String) : HardKey
+    data object Swallow : HardKey
+    data object Pass : HardKey
+}
+
+internal fun hardKey(code: String?, char: String?, down: Boolean, altGr: Boolean, ctrl: Boolean, meta: Boolean): HardKey {
+    val printable = char != null && char.isNotBlank() && char.none { it.isISOControl() }
+    if (printable && altGr && !ctrl && !meta) return if (down) HardKey.Text(char!!) else HardKey.Swallow
+    if (code == null) {
+        // Zeichen ohne US-Taste (manche Sondertasten): als Text.
+        if (!printable) return HardKey.Pass
+        return if (down && !ctrl && !meta) HardKey.Text(char!!) else HardKey.Swallow
+    }
+    return HardKey.Key(code, char?.takeIf { printable } ?: code)
 }
 
 /**
@@ -999,15 +1036,15 @@ private fun RemoteScreen(session: RemoteSession, label: String, focus: FocusRequ
                     if (session.phase != "live") return@onPreviewKeyEvent false
                     val down = e.type == KeyEventType.KeyDown
                     if (!down && e.type != KeyEventType.KeyUp) return@onPreviewKeyEvent false
-                    val code = domCode(n.keyCode)
                     val ch = n.getUnicodeChar(n.metaState).takeIf { it > 0 }?.let { String(Character.toChars(it)) }
-                    if (code == null) {
-                        // Zeichen ohne US-Taste (ä, ö, ü, ß, €): als Text.
-                        if (ch == null) return@onPreviewKeyEvent false
-                        if (down && !n.isCtrlPressed && !n.isMetaPressed) session.text(ch)
-                        return@onPreviewKeyEvent true
+                    val altGr = (n.metaState and KeyEvent.META_ALT_RIGHT_ON) != 0
+                    when (val k = hardKey(domCode(n.keyCode), ch, down, altGr, n.isCtrlPressed, n.isMetaPressed)) {
+                        HardKey.Pass -> return@onPreviewKeyEvent false
+                        HardKey.Swallow -> {}
+                        is HardKey.Text -> session.text(k.text)
+                        // Mit AltGr kein Alt mitschicken (die rechte Alt-Taste selbst geht als AltRight durch).
+                        is HardKey.Key -> session.key(k.code, k.key, down, n.isShiftPressed, n.isCtrlPressed, n.isAltPressed && !(altGr && k.code != "AltRight"), n.isMetaPressed)
                     }
-                    session.key(code, ch ?: code, down, n.isShiftPressed, n.isCtrlPressed, n.isAltPressed, n.isMetaPressed)
                     true
                 },
         )

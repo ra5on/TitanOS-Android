@@ -74,4 +74,25 @@ class RemoteInputTest {
         assertEquals(listOf(ImeOut.Text("ä"), ImeOut.Enter), imeInput(IME_GUARD + "ä\n"))
         assertEquals(listOf(ImeOut.Backspace, ImeOut.Text("x")), imeInput("x"))
     }
+
+    @Test fun externalKeyboardAltGrCharactersGoAsTextNotAsAltShortcuts() {
+        // Deutsche Tastatur: AltGr+Q = @ (Android meldet AltGr als rechte Alt-Taste).
+        assertEquals(HardKey.Text("@"), hardKey("KeyQ", "@", down = true, altGr = true, ctrl = false, meta = false))
+        assertEquals(HardKey.Swallow, hardKey("KeyQ", "@", down = false, altGr = true, ctrl = false, meta = false))
+        // Normale Taste: Code und Zeichen wie im Web.
+        assertEquals(HardKey.Key("KeyA", "a"), hardKey("KeyA", "a", down = true, altGr = false, ctrl = false, meta = false))
+        // Strg+C ohne Zeichen: nur der Code.
+        assertEquals(HardKey.Key("KeyC", "KeyC"), hardKey("KeyC", null, down = true, altGr = false, ctrl = true, meta = false))
+        // Umlaut auf einer Taste ohne US-Code: als Text.
+        assertEquals(HardKey.Text("ü"), hardKey(null, "ü", down = true, altGr = false, ctrl = false, meta = false))
+        // Unbekannte Taste ohne Zeichen: an Android zurück.
+        assertEquals(HardKey.Pass, hardKey(null, null, down = true, altGr = false, ctrl = false, meta = false))
+    }
+
+    @Test fun numpadAndLockKeysHaveTheirDomCodes() {
+        assertEquals("Numpad7", domCode(android.view.KeyEvent.KEYCODE_NUMPAD_7))
+        assertEquals("NumpadAdd", domCode(android.view.KeyEvent.KEYCODE_NUMPAD_ADD))
+        assertEquals("CapsLock", domCode(android.view.KeyEvent.KEYCODE_CAPS_LOCK))
+        assertEquals("ContextMenu", domCode(android.view.KeyEvent.KEYCODE_MENU))
+    }
 }
