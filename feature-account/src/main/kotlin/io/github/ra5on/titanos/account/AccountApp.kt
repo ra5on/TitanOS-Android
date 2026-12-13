@@ -44,7 +44,10 @@ import io.github.ra5on.titanos.ui.theme.TitanType
 fun AccountApp(env: SettingsEnv, onClose: () -> Unit, start: String? = null) {
     val tr = rememberSettingsTr()
     val find = remember(start) {
-        start?.substringAfter("#find=", "")?.takeIf { it.isNotEmpty() }?.split('|')?.map { java.net.URLDecoder.decode(it, "UTF-8") }?.let { FindTarget(it) }
+        start?.substringAfter("#find=", "")?.takeIf { it.isNotEmpty() }?.split('|')
+            ?.mapNotNull { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { FindTarget(it) }
     }
     CompositionLocalProvider(LocalTr provides tr, LocalEnv provides env, LocalFindTarget provides find) {
         OverlayHost {

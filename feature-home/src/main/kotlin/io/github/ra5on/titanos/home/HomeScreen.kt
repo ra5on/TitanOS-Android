@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,7 +40,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -65,6 +70,7 @@ import io.github.ra5on.titanos.ui.rememberWidestWord
 import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanIcons
 import io.github.ra5on.titanos.ui.theme.TitanType
+import io.github.ra5on.titanos.ui.theme.glassSurface
 import io.github.ra5on.titanos.ui.theme.okInk
 import kotlinx.coroutines.launch
 
@@ -521,7 +527,7 @@ private fun PageDots(count: Int, current: Int, editing: Boolean, onPage: (Int) -
 internal fun StatusCard(state: HomeState, photos: String?, onPhotos: (() -> Unit)?, modifier: Modifier = Modifier) {
     val c = Titan.colors
     val shape = RoundedCornerShape(18.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.border, shape).padding(16.dp)) {
+    Column(modifier.fillMaxWidth().glassSurface(shape).padding(16.dp)) {
         val volumes = state.volumes
         val problems = state.volumesWithProblems
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -568,10 +574,10 @@ internal fun StatusCard(state: HomeState, photos: String?, onPhotos: (() -> Unit
             val side = storage == null || maxOf(titleWord, subWord) <= half
             val photosClick = if (onPhotos != null) Modifier.clickable(role = Role.Button, onClick = onPhotos) else Modifier
             if (side) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    storage?.let { (t, s, f) -> Tile(t, s, f, Modifier.weight(1f)) }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    storage?.let { (t, s, f) -> Tile(t, s, f, Modifier.weight(1f).fillMaxHeight()) }
                     // Stand der Foto-Sicherung in Worten („12 418 gesichert“, „4 Aufnahmen warten“).
-                    Tile(photosTitle, photosSub, null, Modifier.weight(1f).then(photosClick))
+                    Tile(photosTitle, photosSub, null, Modifier.weight(1f).fillMaxHeight().then(photosClick))
                 }
             } else {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -586,7 +592,8 @@ internal fun StatusCard(state: HomeState, photos: String?, onPhotos: (() -> Unit
 @Composable
 private fun Tile(title: String, sub: String, fraction: Float?, modifier: Modifier) {
     val c = Titan.colors
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(c.bg).padding(horizontal = 12.dp, vertical = 10.dp)) {
+    val fill = if (c.bg == Color.Transparent) c.chip else c.bg
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(fill).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Text(title, style = TitanType.body.copy(fontWeight = TitanType.rowTitle.fontWeight), color = c.text)
         Text(sub, style = TitanType.small, color = c.muted)
         if (fraction != null) Bar(fraction, Modifier.padding(top = 8.dp))
@@ -619,12 +626,14 @@ internal fun programColumns(width: Float, gap: Float, widestWord: Float, max: In
 
 /** Langes Drücken auf eine freie Stelle der Seite: Bearbeiten (im Bearbeiten nichts). */
 internal fun Modifier.longPressFree(enabled: Boolean, onLongPress: () -> Unit): Modifier =
-    if (!enabled) this else pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) }
+    if (!enabled) this else composed {
+        val current by rememberUpdatedState(onLongPress)
+        pointerInput(Unit) { detectTapGestures(onLongPress = { current() }) }
+    }
 
 /** Fläche eines Widgets: wie die Zustandskarte. */
 @Composable
 internal fun WidgetCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val c = Titan.colors
     val shape = RoundedCornerShape(18.dp)
-    Box(modifier.fillMaxWidth().widthIn(min = 0.dp).clip(shape).background(c.surface).border(1.dp, c.border, shape).padding(16.dp)) { content() }
+    Box(modifier.fillMaxWidth().widthIn(min = 0.dp).glassSurface(shape).padding(16.dp)) { content() }
 }

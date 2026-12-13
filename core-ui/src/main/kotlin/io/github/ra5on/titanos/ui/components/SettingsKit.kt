@@ -475,7 +475,11 @@ fun <T> Select(
             Text(current, style = TitanType.body, color = if (enabled) c.text else c.muted, modifier = Modifier.weight(1f, fill = false))
             Icon(TitanIcons.down, null, tint = c.muted, modifier = Modifier.size(18.dp))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.background(c.surface)) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = c.surface.copy(alpha = maxOf(c.surface.alpha, .94f)),
+        ) {
             for ((v, text) in options) {
                 DropdownMenuItem(
                     text = { Text(text, style = TitanType.body, color = c.text) },
@@ -561,7 +565,7 @@ fun Field(
         modifier = modifier.semantics { contentDescription = label },
         decorationBox = { inner ->
             Row(
-                Modifier.heightIn(min = minHeight).clip(shape).background(c.bg).border(1.dp, c.border, shape).padding(horizontal = 12.dp, vertical = 10.dp),
+                Modifier.heightIn(min = minHeight).clip(shape).background(if (c.bg == Color.Transparent) c.chip else c.bg).border(1.dp, c.border, shape).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -680,7 +684,7 @@ fun DangerZone(title: String, text: String, modifier: Modifier = Modifier, butto
         Text(title, style = TitanType.rowTitle.copy(fontSize = TitanType.body.fontSize), color = c.dangerInk, modifier = Modifier.semantics { heading() })
         Text(text, style = TitanType.rowSub, color = c.muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = buttons)
+            buttons()
         }
     }
 }

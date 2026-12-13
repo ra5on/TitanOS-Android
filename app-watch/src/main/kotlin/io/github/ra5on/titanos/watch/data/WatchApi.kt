@@ -76,6 +76,8 @@ internal data class CameraEvents(val events: List<CameraEvent> = emptyList())
 
 class WatchApi(private val nas: NasConnection) {
 
+    private fun seg(v: String): String = java.net.URLEncoder.encode(v, "UTF-8").replace("+", "%20")
+
     private fun url(base: HttpUrl, path: String, query: List<Pair<String, String>> = emptyList()): HttpUrl =
         base.newBuilder().encodedPath("/api/v1/$path").apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
 
@@ -104,16 +106,16 @@ class WatchApi(private val nas: NasConnection) {
     suspend fun haEntities(): List<HaEntity> = get<HaEntities>("homeassistant/entities").entities
     suspend fun haCall(domain: String, service: String, entity: String) = postNoContent("homeassistant/call", HaCall(domain, service, listOf(entity)))
     suspend fun containers(): List<Container> = get<DockerOverview>("docker").let { if (it.running) it.containers else emptyList() }
-    suspend fun containerAction(id: String, action: String) = postEmpty("docker/containers/$id/$action")
+    suspend fun containerAction(id: String, action: String) = postEmpty("docker/containers/${seg(id)}/${seg(action)}")
     suspend fun vms(): List<Vm> = get<VmOverview>("vms").vms
-    suspend fun vmAction(name: String, action: String) = postEmpty("vms/$name/$action")
+    suspend fun vmAction(name: String, action: String) = postEmpty("vms/${seg(name)}/${seg(action)}")
 
     // Kameras.
     suspend fun cameras(): List<Camera> = get<Cameras>("nvr/cameras").cameras.filter { it.enabled }.sortedBy { it.order }
-    suspend fun snapshot(camera: String): ByteArray = bytes("nvr/cameras/$camera/snapshot.jpg")
+    suspend fun snapshot(camera: String): ByteArray = bytes("nvr/cameras/${seg(camera)}/snapshot.jpg")
     suspend fun events(camera: String, limit: Int = 8): List<CameraEvent> =
         get<CameraEvents>("nvr/events", listOf("camera" to camera, "limit" to limit.toString())).events
-    suspend fun eventImage(id: String): ByteArray = bytes("nvr/events/$id/thumbnail.jpg")
+    suspend fun eventImage(id: String): ByteArray = bytes("nvr/events/${seg(id)}/thumbnail.jpg")
 }
 
 /** 403/404: das Konto darf es nicht oder es gibt den Bereich nicht – dann fehlt er auf der Uhr. */

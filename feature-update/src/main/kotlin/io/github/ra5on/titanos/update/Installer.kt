@@ -123,31 +123,43 @@ class Installer(
     }
 
     private fun sumFor(url: String, name: String): String {
-        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+        val parsed = ReleaseSource.requireAllowedUrl(url)
+        client.newCall(Request.Builder().url(parsed).build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("SHA256SUMS ${r.code}")
-            return ReleaseSource.sumIn(r.body.string(), name) ?: throw IOException("$name not in SHA256SUMS")
+            if (!ReleaseSource.isAllowedUrl(r.request.url)) throw IOException("redirected to insecure URL")
+            val body = ReleaseSource.readBoundedUtf8(r.body, ReleaseSource.MAX_SUMS_BYTES)
+            return ReleaseSource.sumIn(body, name) ?: throw IOException("$name not in SHA256SUMS")
         }
     }
 
     private fun download(url: String, to: File, kind: AppKind): String {
+        val parsed = ReleaseSource.requireAllowedUrl(url)
         val digest = MessageDigest.getInstance("SHA-256")
-        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("download ${r.code}")
-            val total = r.body.contentLength()
-            var done = 0L
-            r.body.byteStream().use { input ->
-                to.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        digest.update(buf, 0, n)
-                        done += n
-                        UpdateState.step = UpdateStep.Downloading(kind, done, total)
+        try {
+            client.newCall(Request.Builder().url(parsed).build()).execute().use { r ->
+                if (!r.isSuccessful) throw IOException("download ${r.code}")
+                if (!ReleaseSource.isAllowedUrl(r.request.url)) throw IOException("redirected to insecure URL")
+                val total = r.body.contentLength()
+                if (total > ReleaseSource.MAX_APK_BYTES) throw IOException("APK too large")
+                var done = 0L
+                r.body.byteStream().use { input ->
+                    to.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            done += n
+                            if (done > ReleaseSource.MAX_APK_BYTES) throw IOException("APK too large")
+                            out.write(buf, 0, n)
+                            digest.update(buf, 0, n)
+                            UpdateState.step = UpdateStep.Downloading(kind, done, total)
+                        }
                     }
                 }
             }
+        } catch (e: Throwable) {
+            to.delete()
+            throw e
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
@@ -171,12 +183,28 @@ class Installer(
             if (kind.packageName == context.packageName) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             setSize(apk.length())
         }
-        val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            session.openWrite("base.apk", 0, apk.length()).use { out -> apk.inputStream().use { it.copyTo(out) }; session.fsync(out) }
-            val intent = Intent(context, InstallReceiver::class.java).putExtra(InstallReceiver.KIND, kind.name)
-            val pending = PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-            session.commit(pending.intentSender)
+        var id = -1
+        try {
+            id = installer.createSession(params)
+            installer.openSession(id).use { session ->
+                try {
+                    session.openWrite("base.apk", 0, apk.length()).use { out ->
+                        apk.inputStream().use { it.copyTo(out) }
+                        session.fsync(out)
+                    }
+                    val intent = Intent(context, InstallReceiver::class.java).putExtra(InstallReceiver.KIND, kind.name)
+                    val pending = PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+                    session.commit(pending.intentSender)
+                } catch (e: Throwable) {
+                    runCatching { session.abandon() }
+                    throw e
+                }
+            }
+        } catch (e: Throwable) {
+            if (id >= 0) runCatching { installer.abandonSession(id) }
+            throw e
+        } finally {
+            apk.delete()
         }
     }
 

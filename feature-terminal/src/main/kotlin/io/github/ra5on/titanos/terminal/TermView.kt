@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntSize
 import androidx.core.content.res.ResourcesCompat
 import io.github.ra5on.titanos.ui.theme.Titan
 import kotlin.math.floor
@@ -134,17 +135,33 @@ fun TermView(
         runCatching { ResourcesCompat.getFont(context, io.github.ra5on.titanos.ui.R.font.ibm_plex_mono_500) }.getOrNull() ?: Typeface.MONOSPACE
     }
     val px = with(density) { fontSizeSp * fontScale * this.density }
+    val textMetrics = remember(px, typeface) {
+        val measure = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface
+            textSize = px
+        }
+        val m = measure.fontMetrics
+        Triple(measure.measureText("M"), m, (m.descent - m.ascent) * 1.12f)
+    }
+    val (cellW, metrics, cellH) = textMetrics
     val paint = remember(px, typeface) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.typeface = typeface
             textSize = px
         }
     }
-    val cellW = paint.measureText("M")
-    val metrics = paint.fontMetrics
-    val cellH = (metrics.descent - metrics.ascent) * 1.12f
+    val fill = remember { Paint() }
+    val cursorFill = remember { Paint() }
+    val cursorStroke = remember {
+        Paint().apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+        }
+    }
     val currentFont by rememberUpdatedState(fontSizeSp)
+    val currentOnFontSize by rememberUpdatedState(onFontSize)
     var pinch by remember { mutableFloatStateOf(1f) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val emu = session.emulator
 
     val reports by rememberUpdatedState(mouseReports)
@@ -170,10 +187,18 @@ fun TermView(
     }
 
     state.showKeyboard = {
-        state.focus.requestFocus()
+        runCatching { state.focus.requestFocus() }
         view.post {
             val imm = context.getSystemService(InputMethodManager::class.java)
             imm?.showSoftInput(view, 0)
+        }
+    }
+
+    LaunchedEffect(session, canvasSize, cellW, cellH) {
+        if (canvasSize.width > 0 && canvasSize.height > 0 && cellW > 0f && cellH > 0f) {
+            val cols = (canvasSize.width / cellW).toInt().coerceAtLeast(10)
+            val rows = (canvasSize.height / cellH).toInt().coerceAtLeast(3)
+            session.resize(cols, rows)
         }
     }
 
@@ -185,7 +210,7 @@ fun TermView(
         if (hardKeys) runCatching { state.focus.requestFocus() }
     }
 
-    val screenText = remember(version) {
+    val screenText = remember(session, version) {
         synchronized(emu) {
             (0 until emu.rows).map { emu.screenLine(it).text().trimEnd() }.lastOrNull { it.isNotBlank() }.orEmpty()
         }
@@ -195,13 +220,7 @@ fun TermView(
         modifier
             .fillMaxSize()
             .clipToBounds()
-            .onSizeChanged { size ->
-                if (cellW > 0 && cellH > 0) {
-                    val cols = (size.width / cellW).toInt().coerceAtLeast(10)
-                    val rows = (size.height / cellH).toInt().coerceAtLeast(3)
-                    session.resize(cols, rows)
-                }
-            }
+            .onSizeChanged { canvasSize = it }
             .semantics {
                 contentDescription = label
                 stateDescription = screenText
@@ -213,7 +232,7 @@ fun TermView(
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 sink.keyEvent(e.nativeKeyEvent)
             }
-            .pointerInput(cellW, cellH) {
+            .pointerInput(session, state, sink, cellW, cellH) {
                 // Maus und Touchpad: Tasten, Bewegung und Rad gehen an das Programm, wenn es sie will.
                 awaitPointerEventScope {
                     var pressed = -1
@@ -251,20 +270,20 @@ fun TermView(
                     }
                 }
             }
-            .pointerInput(cellW, cellH) {
+            .pointerInput(session, state, sink, cellW, cellH) {
                 detectTapGestures(onTap = { o ->
                     state.selection = null
                     if (mouseOn()) {
                         // Tippen ist ein Klick der linken Taste an dieser Stelle.
                         report(0, o.x, o.y, TermEmulator.MouseAction.Press)
                         report(0, o.x, o.y, TermEmulator.MouseAction.Release)
-                        state.focus.requestFocus()
+                        runCatching { state.focus.requestFocus() }
                     } else {
                         state.showKeyboard()
                     }
                 })
             }
-            .pointerInput(cellW, cellH) {
+            .pointerInput(session, state, sink, cellW, cellH) {
                 var acc = 0f
                 detectDragGestures(onDragStart = { acc = 0f }) { change, drag ->
                     if (state.selection != null) return@detectDragGestures
@@ -288,7 +307,7 @@ fun TermView(
                     }
                 }
             }
-            .pointerInput(cellW, cellH) {
+            .pointerInput(session, state, sink, cellW, cellH) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { o ->
                         val (l, c) = cellAt(o.x, o.y)
@@ -312,7 +331,7 @@ fun TermView(
                             if (zoom != 1f) {
                                 pinch *= zoom
                                 if (pinch > 1.15f || pinch < 0.87f) {
-                                    onFontSize((currentFont + if (pinch > 1f) 1f else -1f).coerceIn(MIN_FONT, MAX_FONT))
+                                    currentOnFontSize((currentFont + if (pinch > 1f) 1f else -1f).coerceIn(MIN_FONT, MAX_FONT))
                                     pinch = 1f
                                 }
                                 event.changes.forEach { it.consume() }
@@ -328,7 +347,6 @@ fun TermView(
         val cursorColor = colors.accent.toArgb()
         val selColor = colors.accent.copy(alpha = .35f).toArgb()
         val canvas = drawContext.canvas.nativeCanvas
-        val fill = Paint()
         fill.color = bgDefault
         canvas.drawRect(0f, 0f, size.width, size.height, fill)
         synchronized(emu) {
@@ -387,14 +405,13 @@ fun TermView(
             if (emu.cursorVisible && state.scroll == 0) {
                 val cx = emu.cursorX * cellW
                 val cy = emu.cursorY * cellH
-                fill.color = cursorColor
                 if (session.phase == Phase.Open) {
-                    fill.alpha = 150
-                    canvas.drawRect(cx, cy, cx + cellW, cy + cellH, fill)
+                    cursorFill.color = cursorColor
+                    cursorFill.alpha = 150
+                    canvas.drawRect(cx, cy, cx + cellW, cy + cellH, cursorFill)
                 } else {
-                    fill.style = Paint.Style.STROKE
-                    fill.strokeWidth = 2f
-                    canvas.drawRect(cx, cy, cx + cellW, cy + cellH, fill)
+                    cursorStroke.color = cursorColor
+                    canvas.drawRect(cx, cy, cx + cellW, cy + cellH, cursorStroke)
                 }
             }
         }

@@ -56,10 +56,16 @@ class StatusStore(context: Context) {
 
     suspend fun refresh(api: WatchApi, now: Long = System.currentTimeMillis()): WatchStatus = coroutineScope {
         val system = async { api.system() }
-        val storage = async { api.storage() }
+        val storage = async {
+            try {
+                api.storage().volumes
+            } catch (e: io.github.ra5on.titanos.net.ApiException) {
+                if (e.status == 403 || e.status == 404) emptyList() else throw e
+            }
+        }
         val since = seen
         val notes = async { runCatching { api.notifications(since) }.getOrNull() }
-        val volumes = storage.await().volumes
+        val volumes = storage.await()
         val n = notes.await()
         val fresh = when {
             n == null -> emptyList()

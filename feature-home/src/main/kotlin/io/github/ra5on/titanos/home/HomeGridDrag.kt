@@ -10,7 +10,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -39,6 +43,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -137,8 +143,157 @@ internal fun HomeEntry(
                 scaleY = grow
             },
     ) {
+        // Ziehen beginnt die Zeiger-Routine unten: im Bearbeiten sofort, sonst nach langem Drücken
+        // (das schaltet ins Bearbeiten, und dieselbe Berührung zieht weiter: kein Loslassen nötig).
+        fun startDrag(local: Offset): Boolean {
+            val r = grid.root
+            val me = grid.items[key]?.second
+            if (r != null && me != null && me.isAttached) {
+                grid.dragKey = key
+                grid.pos = r.localPositionOf(me, local)
+                grid.grab = local
+                grid.target = placeOf(grid.draft ?: return false, key)
+                haptic.tick()
+            }
+            return grid.dragKey == key
+        }
+        fun dragBy(change: androidx.compose.ui.input.pointer.PointerInputChange, amount: Offset) {
+            if (grid.dragKey != key) return
+            change.consume()
+            grid.pos += amount
+            val d = grid.draft ?: return
+            val root = grid.root
+            // Unten über dem Dock: Platzhalter im Dock statt im Raster.
+            val dock = grid.dock
+            val slot = if (dock != null && root != null && root.isAttached && !key.startsWith("widget:") && !key.startsWith("folder:")) dock.slotAt(root.localToWindow(grid.pos)) else null
+            if (slot != grid.dockSlot) {
+                grid.dockSlot = slot
+                dock?.hover(slot)
+                if (slot != null) haptic.tick()
+            }
+            if (slot == null) {
+                val at = pager.targetPage
+                val (w, _) = spanOf(key, d)
+                val cell = grid.cellAt(at, w)
+                val next = cell?.let { at to it }
+                if (next != null && next != grid.target) {
+                    grid.target = next
+                    haptic.tick()
+                    grid.hover = null
+                    grid.hoverJob?.cancel()
+                    // Über einem Symbol kurz halten (400 ms): Ordner statt Weiterrücken.
+                    val other = grid.keyAt(at, next.second)
+                    if (folderable && other != null && other != key && !other.startsWith("widget:")) {
+                        grid.hoverJob = scope.launch {
+                            delay(400)
+                            if (grid.target == next && grid.dragKey == key && grid.edgeJob?.isActive != true) {
+                                grid.hover = other
+                                haptic.tick()
+                            }
+                        }
+                    }
+                }
+            }
+            // Am Rand gehalten: nach kurzer Zeit die Seite davor bzw. danach (am Ende eine neue).
+            val width = grid.root?.size?.width ?: 0
+            val dir = when {
+                grid.pos.x < edgePx -> -1
+                width > 0 && grid.pos.x > width - edgePx -> 1
+                else -> 0
+            }
+            if (dir == 0) {
+                grid.edgeJob?.cancel()
+                grid.edgeJob = null
+            } else if (grid.edgeJob?.isActive != true) {
+                // Am Rand gilt Blättern, kein Ordner mit dem Symbol am Rand.
+                grid.hoverJob?.cancel()
+                grid.hover = null
+                grid.edgeJob = scope.launch {
+                    delay(650)
+                    val target = pager.targetPage + dir
+                    if (target < 0) return@launch
+                    if (target >= pageCount) grid.draft?.let { grid.change(addPage(it)) }
+                    // Das Blättern selbst läuft für sich: Loslassen bricht es nicht mitten auf der Seite ab.
+                    scope.launch {
+                        delay(30)
+                        pager.animateScrollToPage(target)
+                        // Der Rahmen steht gleich auf der neuen Seite, auch ohne dass sich der Finger bewegt.
+                        val w = grid.draft?.let { spanOf(key, it).first } ?: 1
+                        if (grid.dragKey == key) {
+                            grid.hoverJob?.cancel()
+                            grid.hover = null
+                            grid.cellAt(target, w)?.let { grid.target = target to it }
+                        }
+                    }
+                    delay(450)
+                    grid.edgeJob = null
+                }
+            }
+        }
+        fun endDrag() {
+            val d = grid.draft
+            val dragged = grid.dragKey
+            if (d != null && dragged == key) {
+                val slot = grid.dockSlot
+                val hoverKey = grid.hover
+                val target = grid.target
+                when {
+                    slot != null -> grid.dock?.drop(key, slot)
+                    hoverKey != null -> grid.change(combine(d, key, hoverKey, grid.folderName, "f" + System.currentTimeMillis().toString(36)))
+                    target != null -> {
+                        val (w, _) = spanOf(key, d)
+                        val to = grid.root?.let { r -> grid.geometry[target.first]?.cellCenter(r, target.second, w) }
+                        if (wiggle && to != null) grid.landing = Landing(key, grid.pos, to)
+                        grid.change(placeAt(d, key, target.first, target.second))
+                    }
+                }
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            }
+            clearDrag()
+            // Die Seite ganz zeigen, falls gerade geblättert wurde.
+            if (!pager.isScrollInProgress && pager.currentPageOffsetFraction != 0f) scope.launch { pager.animateScrollToPage(pager.targetPage) }
+        }
+        val editingNow by androidx.compose.runtime.rememberUpdatedState(editing)
+        val longPressNow by androidx.compose.runtime.rememberUpdatedState(onLongPress)
+        val startNow by androidx.compose.runtime.rememberUpdatedState(::startDrag)
+        val dragNow by androidx.compose.runtime.rememberUpdatedState(::dragBy)
+        val endNow by androidx.compose.runtime.rememberUpdatedState(::endDrag)
+        val clearNow by androidx.compose.runtime.rememberUpdatedState(::clearDrag)
+        // Einmal je Eintrag: der Wechsel ins Bearbeiten darf die laufende Berührung nicht neu starten.
+        val dragModifier = remember(key, page) { Modifier.pointerInput(key, page) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val wasEditing = editingNow
+                val first = if (wasEditing) {
+                    awaitTouchSlopOrCancellation(down.id) { c, _ -> c.consume() }
+                } else {
+                    awaitLongPressOrCancellation(down.id)?.also {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        longPressNow()
+                    }
+                } ?: return@awaitEachGesture
+                // Nach dem langen Drücken steht der Entwurf erst nach dem nächsten Bild bereit:
+                // bis dahin nur mitzählen, dann an der aktuellen Stelle anfangen.
+                var started = startNow(first.position)
+                val finished = drag(first.id) { change ->
+                    val amount = change.positionChange()
+                    change.consume()
+                    if (!started) {
+                        if (grid.draft != null) started = startNow(change.position)
+                        if (started) dragNow(change, Offset.Zero)
+                        return@drag
+                    }
+                    dragNow(change, amount)
+                }
+                if (started && finished) endNow() else clearNow()
+            }
+        } }
         val interaction = if (!editing) {
-            Modifier.combinedClickable(onClickLabel = null, onLongClickLabel = editLabel, onLongClick = onLongPress, onClick = onOpen)
+            // Langes Drücken (auch TalkBack) beginnt das Bearbeiten; die Berührung selbst übernimmt dragModifier.
+            Modifier
+                .combinedClickable(onClickLabel = null, onClick = onOpen)
+                .semantics { onLongClick(editLabel) { onLongPress(); true } }
+                .then(dragModifier)
         } else {
             Modifier
                 .combinedClickable(onClickLabel = moveLabel, onClick = { onSheet(key) })
@@ -150,118 +305,7 @@ internal fun HomeEntry(
                         CustomAccessibilityAction(removeLabel) { remove(); true },
                     )
                 }
-                .pointerInput(key, page) {
-                    detectDragGestures(
-                        onDragStart = { local ->
-                            val r = grid.root
-                            val me = grid.items[key]?.second
-                            if (r != null && me != null && me.isAttached) {
-                                grid.dragKey = key
-                                grid.pos = r.localPositionOf(me, local)
-                                grid.grab = local
-                                grid.target = placeOf(grid.draft ?: return@detectDragGestures, key)
-                                haptic.tick()
-                            }
-                        },
-                        onDrag = { change, amount ->
-                            if (grid.dragKey != key) return@detectDragGestures
-                            change.consume()
-                            grid.pos += amount
-                            val d = grid.draft ?: return@detectDragGestures
-                            val root = grid.root
-                            // Unten über dem Dock: Platzhalter im Dock statt im Raster.
-                            val dock = grid.dock
-                            val slot = if (dock != null && root != null && root.isAttached && !key.startsWith("widget:") && !key.startsWith("folder:")) dock.slotAt(root.localToWindow(grid.pos)) else null
-                            if (slot != grid.dockSlot) {
-                                grid.dockSlot = slot
-                                dock?.hover(slot)
-                                if (slot != null) haptic.tick()
-                            }
-                            if (slot == null) {
-                                val at = pager.targetPage
-                                val (w, _) = spanOf(key, d)
-                                val cell = grid.cellAt(at, w)
-                                val next = cell?.let { at to it }
-                                if (next != null && next != grid.target) {
-                                    grid.target = next
-                                    haptic.tick()
-                                    grid.hover = null
-                                    grid.hoverJob?.cancel()
-                                    // Über einem Symbol kurz halten (400 ms): Ordner statt Weiterrücken.
-                                    val other = grid.keyAt(at, next.second)
-                                    if (folderable && other != null && other != key && !other.startsWith("widget:")) {
-                                        grid.hoverJob = scope.launch {
-                                            delay(400)
-                                            if (grid.target == next && grid.dragKey == key && grid.edgeJob?.isActive != true) {
-                                                grid.hover = other
-                                                haptic.tick()
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            // Am Rand gehalten: nach kurzer Zeit die Seite davor bzw. danach (am Ende eine neue).
-                            val width = grid.root?.size?.width ?: 0
-                            val dir = when {
-                                grid.pos.x < edgePx -> -1
-                                width > 0 && grid.pos.x > width - edgePx -> 1
-                                else -> 0
-                            }
-                            if (dir == 0) {
-                                grid.edgeJob?.cancel()
-                                grid.edgeJob = null
-                            } else if (grid.edgeJob?.isActive != true) {
-                                // Am Rand gilt Blättern, kein Ordner mit dem Symbol am Rand.
-                                grid.hoverJob?.cancel()
-                                grid.hover = null
-                                grid.edgeJob = scope.launch {
-                                    delay(650)
-                                    val target = pager.targetPage + dir
-                                    if (target < 0) return@launch
-                                    if (target >= pageCount) grid.draft?.let { grid.change(addPage(it)) }
-                                    // Das Blättern selbst läuft für sich: Loslassen bricht es nicht mitten auf der Seite ab.
-                                    scope.launch {
-                                        delay(30)
-                                        pager.animateScrollToPage(target)
-                                        // Der Rahmen steht gleich auf der neuen Seite, auch ohne dass sich der Finger bewegt.
-                                        val w = grid.draft?.let { spanOf(key, it).first } ?: 1
-                                        if (grid.dragKey == key) {
-                                            grid.hoverJob?.cancel()
-                                            grid.hover = null
-                                            grid.cellAt(target, w)?.let { grid.target = target to it }
-                                        }
-                                    }
-                                    delay(450)
-                                    grid.edgeJob = null
-                                }
-                            }
-                        },
-                        onDragEnd = {
-                            val d = grid.draft
-                            val dragged = grid.dragKey
-                            if (d != null && dragged == key) {
-                                val slot = grid.dockSlot
-                                val hoverKey = grid.hover
-                                val target = grid.target
-                                when {
-                                    slot != null -> grid.dock?.drop(key, slot)
-                                    hoverKey != null -> grid.change(combine(d, key, hoverKey, grid.folderName, "f" + System.currentTimeMillis().toString(36)))
-                                    target != null -> {
-                                        val (w, _) = spanOf(key, d)
-                                        val to = grid.root?.let { r -> grid.geometry[target.first]?.cellCenter(r, target.second, w) }
-                                        if (wiggle && to != null) grid.landing = Landing(key, grid.pos, to)
-                                        grid.change(placeAt(d, key, target.first, target.second))
-                                    }
-                                }
-                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            }
-                            clearDrag()
-                            // Die Seite ganz zeigen, falls gerade geblättert wurde.
-                            if (!pager.isScrollInProgress && pager.currentPageOffsetFraction != 0f) scope.launch { pager.animateScrollToPage(pager.targetPage) }
-                        },
-                        onDragCancel = { clearDrag() },
-                    )
-                }
+                .then(dragModifier)
         }
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).dashed(editing && !wiggle, c.muted)

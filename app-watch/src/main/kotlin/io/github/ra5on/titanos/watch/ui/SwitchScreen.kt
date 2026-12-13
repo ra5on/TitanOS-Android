@@ -35,6 +35,8 @@ sealed interface Section<out T> {
 
 private suspend fun <T> section(load: suspend () -> List<T>): Section<T> = try {
     Section.Ready(load())
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
 } catch (e: Exception) {
     // Nicht erlaubt, nicht eingerichtet (Home Assistant: 409 ha_off) oder gerade nicht bereit:
     // der Bereich fehlt auf der Uhr. Nur ohne Antwort des NAS steht „nicht erreichbar“ da.
@@ -63,7 +65,7 @@ fun SwitchRoute() {
     val g = context.graph
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf(SwitchData(Section.Loading, Section.Loading, Section.Loading)) }
-    var busy by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf<Set<String>>(emptySet()) }
     var problem by remember { mutableStateOf<Int?>(null) }
     var ask by remember { mutableStateOf<StopAsk?>(null) }
     suspend fun reload() {
@@ -72,16 +74,22 @@ fun SwitchRoute() {
     LaunchedEffect(Unit) { reload() }
     fun run(key: String, action: suspend (WatchApi) -> Unit) {
         val api = g.api() ?: return
-        busy = key
+        if (key in busy) return
+        busy = busy + key
         scope.launch {
-            problem = try {
-                action(api)
-                null
-            } catch (e: Exception) {
-                if (e.isHidden()) R.string.w_switch_err_rights else R.string.w_switch_err
+            try {
+                problem = try {
+                    action(api)
+                    null
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (e.isHidden()) R.string.w_switch_err_rights else R.string.w_switch_err
+                }
+                reload()
+            } finally {
+                busy = busy - key
             }
-            reload()
-            busy = null
         }
     }
     SwitchScreen(
@@ -121,6 +129,16 @@ fun SwitchScreen(
     onEntity: (HaEntity, Boolean) -> Unit,
     onContainer: (Container) -> Unit,
     onVm: (Vm) -> Unit,
+) = SwitchScreen(data, setOfNotNull(busy), problem, onEntity, onContainer, onVm)
+
+@Composable
+fun SwitchScreen(
+    data: SwitchData,
+    busy: Set<String>,
+    problem: Int?,
+    onEntity: (HaEntity, Boolean) -> Unit,
+    onContainer: (Container) -> Unit,
+    onVm: (Vm) -> Unit,
 ) {
     Page {
         item { Header(stringResource(R.string.w_switch)) }
@@ -132,14 +150,14 @@ fun SwitchScreen(
         }
         section(data.ha, R.string.w_switch_devices) { e ->
             if (e.domain in runnable) {
-                item { RowButton(e.name, sub = stringResource(R.string.w_run), onClick = { onEntity(e, true) }, icon = TitanIcons.play, enabled = busy != e.id) }
+                item { RowButton(e.name, sub = stringResource(R.string.w_run), onClick = { onEntity(e, true) }, icon = TitanIcons.play, enabled = e.id !in busy) }
             } else {
                 val on = e.state == "on"
                 item {
                     SwitchButton(
                         checked = on,
                         onCheckedChange = { onEntity(e, it) },
-                        enabled = busy != e.id && e.state != "unavailable",
+                        enabled = e.id !in busy && e.state != "unavailable",
                         modifier = Modifier.fillMaxWidth(),
                         label = { WText(e.name, style = MaterialTheme.typography.labelMedium) },
                         secondaryLabel = {
@@ -159,7 +177,7 @@ fun SwitchScreen(
                     sub = stringResource(if (isRunning(c.state)) R.string.w_running_tap_stop else R.string.w_stopped_tap_start),
                     onClick = { onContainer(c) },
                     icon = if (isRunning(c.state)) TitanIcons.stop else TitanIcons.play,
-                    enabled = busy != c.id,
+                    enabled = c.id !in busy,
                 )
             }
         }
@@ -170,7 +188,7 @@ fun SwitchScreen(
                     sub = stringResource(if (isRunning(v.state)) R.string.w_running_tap_stop else R.string.w_stopped_tap_start),
                     onClick = { onVm(v) },
                     icon = if (isRunning(v.state)) TitanIcons.stop else TitanIcons.play,
-                    enabled = busy != v.name,
+                    enabled = v.name !in busy,
                 )
             }
         }

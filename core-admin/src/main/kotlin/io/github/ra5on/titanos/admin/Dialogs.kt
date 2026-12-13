@@ -28,6 +28,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -84,7 +85,7 @@ fun Confirm(
         title = title,
         text = text,
         actions = listOf(
-            DialogAction(confirm, danger = danger) { if (enabled) onConfirm() },
+            DialogAction(confirm, danger = danger, enabled = enabled) { if (enabled) onConfirm() },
             DialogAction(stringResource(UiR.string.ui_cancel), onClick = onDismiss),
         ),
         onDismiss = onDismiss,
@@ -131,7 +132,8 @@ fun AdminDialog(
                             a.label,
                             style = TitanType.button.copy(fontSize = TitanType.body.fontSize),
                             color = if (a.danger) c.dangerInk else c.accent,
-                            modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = a.onClick)
+                            modifier = Modifier.alpha(if (a.enabled) 1f else 0.4f).clip(RoundedCornerShape(20.dp))
+                                .clickable(enabled = a.enabled, role = Role.Button, onClick = a.onClick)
                                 .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 11.dp),
                         )
                     }
@@ -170,7 +172,7 @@ fun AdminSheet(
                     .fillMaxWidth().clip(shape).background(c.bg).border(1.dp, c.border, shape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
                     .semantics { paneTitle = title }
-                    .then(if (phone) Modifier.navigationBarsPadding() else Modifier),
+                    .navigationBarsPadding(),
             ) {
                 Row(
                     Modifier.fillMaxWidth().background(c.header).heightIn(min = 56.dp).padding(start = 18.dp, end = 6.dp),

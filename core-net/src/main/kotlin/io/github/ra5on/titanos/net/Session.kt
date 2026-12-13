@@ -10,10 +10,15 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import java.io.IOException
+import java.security.GeneralSecurityException
+import java.security.ProviderException
 
 /** Eine Sitzung des NAS, gesendet als `Cookie: <name>=<token>`. */
 data class SessionCookie(val name: String, val token: String) {
     val header: String get() = "$name=$token"
+
+    override fun toString(): String = "SessionCookie(name=$name, token=***)"
 }
 
 /**
@@ -61,7 +66,13 @@ class SessionManager(
                 Request.Builder().url(base.resolve("/api/v1/app/challenge")!!)
                     .post(jsonBody(ChallengeRequest(p.user, p.device))).build(),
             ).decode<ChallengeResponse>().nonce
-            val signature = key.signBase64(SignatureTexts.session(p.user, p.device, nonce))
+            val signature = try {
+                key.signBase64(SignatureTexts.session(p.user, p.device, nonce))
+            } catch (e: GeneralSecurityException) {
+                throw IOException("device key unavailable", e)
+            } catch (e: ProviderException) {
+                throw IOException("device key unavailable", e)
+            }
             val s = client.run(
                 Request.Builder().url(base.resolve("/api/v1/app/session")!!)
                     .post(jsonBody(SessionRequest(p.user, p.device, nonce, signature))).build(),

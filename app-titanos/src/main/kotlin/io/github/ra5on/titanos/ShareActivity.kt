@@ -78,19 +78,21 @@ class ShareActivity : ComponentActivity() {
         vm.loadRoots()
         setContent {
             TitanTheme {
-                val started = vm.started
-                LaunchedEffect(started) {
-                    if (started != null) {
-                        Toast.makeText(this@ShareActivity, resources.getQuantityString(FilesR.plurals.share_started, started, started), Toast.LENGTH_SHORT).show()
-                        finish()
+                AppLock {
+                    val started = vm.started
+                    LaunchedEffect(started) {
+                        if (started != null) {
+                            Toast.makeText(this@ShareActivity, resources.getQuantityString(FilesR.plurals.share_started, started, started), Toast.LENGTH_SHORT).show()
+                            finish()
+                        }
                     }
+                    ShareTargetScreen(
+                        model,
+                        onCancel = { finish() },
+                        onUpload = { vm.upload() },
+                        onOpen = { t -> vm.open(t) },
+                    )
                 }
-                ShareTargetScreen(
-                    model,
-                    onCancel = { finish() },
-                    onUpload = { vm.upload() },
-                    onOpen = { t -> vm.open(t) },
-                )
             }
         }
     }

@@ -47,6 +47,8 @@ fun CamerasRoute(onCamera: (String) -> Unit) {
         val api = g.api() ?: return@LaunchedEffect
         try {
             cameras = api.cameras()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (e.isHidden()) cameras = emptyList() else problem = R.string.w_err_reach
         }
@@ -83,6 +85,8 @@ fun CameraRoute(id: String) {
             name = api.cameras().firstOrNull { it.id == id }?.name.orEmpty()
             image = decodeSmall(api.snapshot(id))
             problem = null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             problem = if (e.isHidden()) R.string.w_camera_err_rights else R.string.w_camera_err
         }

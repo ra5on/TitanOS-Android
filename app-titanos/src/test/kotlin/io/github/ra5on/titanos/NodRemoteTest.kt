@@ -63,11 +63,11 @@ class NodRemoteTest {
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8)
                 while (session.frame == 0 && System.nanoTime() < deadline) Thread.sleep(10)
                 assertEquals(1, session.frame)
-                assertEquals(Color.BLUE, session.bitmap?.getPixel(0, 0))
+                assertEquals(Color.BLUE, session.present()?.getPixel(0, 0))
                 val paths = List(5) { nas.takeRequest(1, TimeUnit.SECONDS)?.url?.encodedPath }
                 assertEquals("/api/v1/apps/mine", paths[2])
                 assertEquals("/api/v1/viewer/$name/stream", paths.last())
-            } finally { session.close() }
+            } finally { session.dispose() }
         }
     }
 }

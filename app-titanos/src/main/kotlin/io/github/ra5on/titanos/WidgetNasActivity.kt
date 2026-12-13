@@ -73,7 +73,7 @@ internal fun WidgetNasPage(list: List<WidgetNas>, chosen: String?, onBack: () ->
     Page(topBar = {
         Box(Modifier.statusBarsPadding()) { TopBar(stringResource(R.string.widget_nas_title), onBack = onBack, backLabel = stringResource(UiR.string.ui_back)) }
     }) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(vertical = 12.dp)) {
             Card {
                 ListRow(
                     stringResource(R.string.widget_nas_follow),

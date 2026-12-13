@@ -93,7 +93,9 @@ internal class TermConnection(view: View, private val sink: () -> TermInputSink)
         val old = composing
         var common = 0
         while (common < old.length && common < next.length && old[common] == next[common]) common++
-        repeat(old.length - common) { sink().key(TermKey.Backspace) }
+        if (common > 0 && Character.isHighSurrogate(old[common - 1])) common--
+        val backspaces = if (common < old.length) old.codePointCount(common, old.length) else 0
+        repeat(backspaces) { sink().key(TermKey.Backspace) }
         val add = next.substring(common)
         if (add.isNotEmpty()) sink().typed(add)
     }

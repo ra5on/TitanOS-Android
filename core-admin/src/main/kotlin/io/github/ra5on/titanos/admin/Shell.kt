@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -103,7 +104,10 @@ fun AdminShell(
     val stack = history.split('\n').filter { it.isNotEmpty() }
     val select: (String) -> Unit = { id ->
         val action = groups.flatMap { it.entries }.firstOrNull { it.id == id }?.action == true
-        if (id != current && !action && !ownHistory) history = (history.split('\n').filter { it.isNotEmpty() } + current).joinToString("\n")
+        if (id != current && !action && !ownHistory) {
+            val next = (history.split('\n').filter { it.isNotEmpty() && it != id && it != current } + current).takeLast(20)
+            history = next.joinToString("\n")
+        }
         onSelect(id)
     }
     val pop: () -> Unit = {
@@ -122,6 +126,11 @@ fun AdminShell(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val keys = Modifier.focusRequester(focus).focusable().onPreviewKeyEvent { e -> onKey?.invoke(e) == true }
+    val body = remember {
+        movableContentOf<@Composable BoxScope.() -> Unit> { slot ->
+            Box(Modifier.fillMaxSize(), content = slot)
+        }
+    }
     if (width.sidebar) {
         Row(Modifier.fillMaxSize().background(c.bg).then(keys)) {
             Sidebar(glyph, gradient, program, groups, current, select, onExit)
@@ -143,7 +152,7 @@ fun AdminShell(
                     actions()
                 }
                 Divider()
-                Box(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(), content = content)
+                Box(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()) { body(content) }
             }
         }
     } else {
@@ -162,7 +171,7 @@ fun AdminShell(
                     }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(), content = content)
+            Box(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()) { body(content) }
         }
         if (menu) {
             AdminSheet(program, onDismiss = { menu = false }) {
@@ -250,17 +259,19 @@ fun ListDetail(
     // the parent tree so the first, asynchronous storage result redraws the list.
     val density = androidx.compose.ui.platform.LocalDensity.current
     var widthPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val listSlot = remember { movableContentOf<@Composable BoxScope.() -> Unit> { c -> Box(Modifier.fillMaxSize(), content = c) } }
+    val detailSlot = remember { movableContentOf<@Composable BoxScope.() -> Unit> { c -> Box(Modifier.fillMaxSize(), content = c) } }
     Box(modifier.fillMaxSize().onSizeChanged { widthPx = it.width }) {
         if (widthPx == 0) return@Box
         val maxWidth = with(density) { widthPx.toDp() }
         if (maxWidth < 720.dp) {
-            Box(Modifier.fillMaxSize()) { if (detail != null) detail() else list() }
+            Box(Modifier.fillMaxSize()) { if (detail != null) detailSlot(detail) else listSlot(list) }
         } else {
             val pane = (maxWidth * 0.42f).coerceIn(300.dp, listWidth.coerceAtLeast(300.dp))
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.width(pane).fillMaxHeight(), content = list)
+                Box(Modifier.width(pane).fillMaxHeight()) { listSlot(list) }
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Titan.colors.border))
-                Box(Modifier.weight(1f).fillMaxHeight()) { if (detail != null) detail() else empty() }
+                Box(Modifier.weight(1f).fillMaxHeight()) { if (detail != null) detailSlot(detail) else empty() }
             }
         }
     }

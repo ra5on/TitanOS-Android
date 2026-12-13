@@ -157,7 +157,7 @@ class PairingModel(
         confirm = confirm.copy(
             hostname = null,
             user = null,
-            addresses = addresses.map { AddressCheck(it.server, ServerAddress.parse(it.server)!!.kind, CheckStatus.Checking) },
+            addresses = addresses.map { AddressCheck(it.server, ServerAddress.parse(it.server)?.kind ?: AddressKind.OTHER, CheckStatus.Checking) },
             fingerprint = lanPin?.let { p -> Spki.decode(p.spki)?.let { Spki.displayLines(it).joinToString(" ") } },
             phase = PairPhase.Ready,
             error = null,
@@ -170,9 +170,11 @@ class PairingModel(
         viewModelScope.launch {
             val results = pinned.map { p ->
                 async {
-                    val e = Endpoint.pinned(shared, p) ?: return@async p to null
                     p to try {
-                        client.check(e)
+                        val e = Endpoint.pinned(shared, p)
+                        if (e != null) client.check(e) else null
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         null
                     }
@@ -182,7 +184,7 @@ class PairingModel(
             confirm = confirm.copy(
                 hostname = name ?: confirm.hostname,
                 addresses = results.map { (p, s) ->
-                    AddressCheck(p.server, ServerAddress.parse(p.server)!!.kind, if (s != null) CheckStatus.Reachable else CheckStatus.Unreachable)
+                    AddressCheck(p.server, ServerAddress.parse(p.server)?.kind ?: AddressKind.OTHER, if (s != null) CheckStatus.Reachable else CheckStatus.Unreachable)
                 },
             )
         }
@@ -245,7 +247,7 @@ class PairingModel(
     }
 
     private fun endpointsInOrder(): List<Endpoint> =
-        pinned.mapNotNull { Endpoint.pinned(shared, it) }.sortedBy { if (it.kind == AddressKind.LAN) 0 else 1 }
+        pinned.mapNotNull { runCatching { Endpoint.pinned(shared, it) }.getOrNull() }.sortedBy { if (it.kind == AddressKind.LAN) 0 else 1 }
 
     private fun errorOf(e: Throwable): PairError {
         val changed = e.certificateChange() != null

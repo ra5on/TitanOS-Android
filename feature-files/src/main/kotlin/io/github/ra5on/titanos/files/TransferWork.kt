@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import androidx.work.BackoffPolicy
@@ -27,6 +28,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 
 /**
@@ -37,6 +39,9 @@ object FilesRuntime {
     @Volatile var api: () -> TitanApi? = { null }
     @Volatile var store: TransferStore? = null
     @Volatile var offline: OfflineStore? = null
+    private val uploadedListeners = CopyOnWriteArrayList<(root: String, dir: String) -> Unit>()
+    private val cancelAppListeners = CopyOnWriteArrayList<(Long) -> Unit>()
+
     /** Nach einem fertigen Upload: die offene Ordneransicht lädt neu. */
     @Volatile var onUploaded: ((root: String, dir: String) -> Unit)? = null
     /** Kopplung und Sitzung für die weiteren Dateirouten und die eingebetteten Office-Programme. */
@@ -49,6 +54,32 @@ object FilesRuntime {
     @Volatile var pairedApiFor: (String) -> TitanApi? = { apiFor(it) }
     /** Bricht eine Übertragung ab, die im Speicher der App läuft (ZIP); setzt das Modell der Dateien. */
     @Volatile var cancelApp: ((Long) -> Unit)? = null
+
+    fun addOnUploaded(listener: (root: String, dir: String) -> Unit) {
+        uploadedListeners.addIfAbsent(listener)
+    }
+
+    fun removeOnUploaded(listener: (root: String, dir: String) -> Unit) {
+        uploadedListeners.remove(listener)
+    }
+
+    fun notifyUploaded(root: String, dir: String) {
+        onUploaded?.invoke(root, dir)
+        uploadedListeners.forEach { it(root, dir) }
+    }
+
+    fun addCancelApp(listener: (Long) -> Unit) {
+        cancelAppListeners.addIfAbsent(listener)
+    }
+
+    fun removeCancelApp(listener: (Long) -> Unit) {
+        cancelAppListeners.remove(listener)
+    }
+
+    fun dispatchCancelApp(id: Long) {
+        cancelApp?.invoke(id)
+        cancelAppListeners.forEach { it(id) }
+    }
 }
 
 /** Uploads und „In Downloads speichern“ als WorkManager-Aufträge. */
@@ -199,7 +230,7 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
             store.update(id) { it.copy(state = TransferState.Done, done = it.total, finishedAtMs = System.currentTimeMillis()) }
             if (t.ownCopy) t.source?.let { runCatching { File(Uri.parse(it).path!!).delete() } }
             TransferQueue.releaseSource(applicationContext, store, t)
-            FilesRuntime.onUploaded?.invoke(t.root, t.dir)
+            FilesRuntime.notifyUploaded(t.root, t.dir)
             Result.success()
         } catch (e: CancellationException) {
             // Von WorkManager gestoppt (Netz weg, Akku) oder vom Nutzer abgebrochen.
@@ -275,7 +306,7 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
             if (source.scheme == "file") FileInputStream(Outbox.own(applicationContext, source) ?: throw IOException("not in outbox"))
             else applicationContext.contentResolver.openInputStream(source) ?: throw IOException("cannot read")
         }
-        val total = if (t.total > 0) t.total else open().use { it.skip(Long.MAX_VALUE) }
+        val total = if (t.total > 0) t.total else measureSource(source, open)
         store.update(t.id) { it.copy(total = total) }
         var status: UploadStatus? = t.uploadId?.let { known ->
             try {
@@ -300,6 +331,29 @@ class TransferWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 
     private class UnconfirmedUpload : IOException()
+
+    private fun measureSource(source: Uri, open: () -> InputStream): Long {
+        if (source.scheme == "file") {
+            val f = Outbox.own(applicationContext, source) ?: throw IOException("not in outbox")
+            val stat = runCatching { ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY).use { it.statSize } }.getOrDefault(-1L)
+            if (stat >= 0L) return stat
+            return f.length()
+        }
+        if (source.scheme == "content") {
+            val stat = runCatching { applicationContext.contentResolver.openFileDescriptor(source, "r")?.use { it.statSize } ?: -1L }.getOrDefault(-1L)
+            if (stat >= 0L) return stat
+        }
+        return open().use { input ->
+            val buf = ByteArray(64 * 1024)
+            var count = 0L
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                count += n
+            }
+            count
+        }
+    }
 
     private suspend fun download(store: TransferStore, api: TitanApi, t: Transfer) {
         val resolver = applicationContext.contentResolver

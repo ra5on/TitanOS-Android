@@ -1,5 +1,10 @@
 package io.github.ra5on.titanos.account
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.PersistableBundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -19,9 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import io.github.ra5on.titanos.net.ApiException
 import io.github.ra5on.titanos.settings.common.RunnerState
@@ -209,10 +212,10 @@ private fun androidx.compose.foundation.layout.BoxScope.TwoFactorConfirm(
 /** Die Wiederherstellungscodes: nur jetzt, zum Kopieren oder als Textdatei (die App macht sie selbst, nichts geht über das NAS). */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.RecoveryDialog(name: String, codes: List<String>, close: () -> Unit) {
-    val clip = LocalClipboardManager.current
     val context = LocalContext.current
     var note by remember { mutableStateOf<String?>(null) }
     val copied = t("account.recoveryCopied")
+    val copyLabel = t("account.recoveryTitle")
     val text = codes.joinToString("\n") + "\n"
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
@@ -236,11 +239,22 @@ private fun androidx.compose.foundation.layout.BoxScope.RecoveryDialog(name: Str
             for (code in codes) MonoText(code, big = true)
         }
         Buttons {
-            SmallButton(t("account.recoveryCopy"), { clip.setText(AnnotatedString(codes.joinToString("\n"))); note = copied })
+            SmallButton(t("account.recoveryCopy"), { copySensitive(context, copyLabel, codes.joinToString("\n")); note = copied })
             SmallButton(t("account.recoveryDownload"), { save.launch("titanos-$name-recovery-codes.txt") })
         }
         note?.let { Text(it, style = io.github.ra5on.titanos.ui.theme.TitanType.rowSub, color = c.muted) }
     }
+}
+
+/** Kopiert Geheimnisse (Wiederherstellungscodes, App-Passwörter) als sensibel, damit Tastatur/Vorschau sie nicht zeigen. */
+internal fun copySensitive(context: Context, label: String, text: String) {
+    val cm = context.getSystemService(ClipboardManager::class.java) ?: return
+    val clip = ClipData.newPlainText(label, text).apply {
+        description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    }
+    cm.setPrimaryClip(clip)
 }
 
 /** Ein falscher oder schon benutzter Code kann nicht noch einmal geschickt werden (Web: Feld leeren). */

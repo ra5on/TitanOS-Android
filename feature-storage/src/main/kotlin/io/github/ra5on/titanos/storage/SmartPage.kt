@@ -75,8 +75,9 @@ internal fun SmartPage(env: AdminEnv, model: StorageModel, nav: StorageNav, sel:
             throw e
         } catch (e: Exception) {
             error = if (e is ApiException && e.code != "internal") context.storageError(e, emptySet()) else failed
+        } finally {
+            loading = false
         }
-        loading = false
     }
     LaunchedEffect(Unit) { load(false) }
     LaunchedEffect(nav.disk) { nav.disk?.let { sel.disk = it; nav.disk = null } }

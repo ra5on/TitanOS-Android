@@ -82,13 +82,17 @@ class FilesModel(
     private val scope: CoroutineScope,
     val offline: OfflineStore,
 ) {
+    private val onUploaded: (String, String) -> Unit = { root, dir ->
+        val f = folder
+        if (f != null && f.location.root.id == root && f.location.path == dir) scope.launch { reload() }
+    }
+
+    private val onCancelApp: (Long) -> Unit = { id -> cancel(id) }
+
     init {
         // Ein fertiger Upload im Hintergrund lädt die offene Ordneransicht neu.
-        FilesRuntime.onUploaded = { root, dir ->
-            val f = folder
-            if (f != null && f.location.root.id == root && f.location.path == dir) scope.launch { reload() }
-        }
-        FilesRuntime.cancelApp = { id -> cancel(id) }
+        FilesRuntime.addOnUploaded(onUploaded)
+        FilesRuntime.addCancelApp(onCancelApp)
     }
 
     /** Fertig geladen: Meldung „In Downloads gespeichert“ (Entwurf 21), Ring kurz mit grünem Punkt. Endet mit [scope]. */
@@ -109,6 +113,8 @@ class FilesModel(
     /** Hört nicht mehr auf Übertragungen (weiteres Fenster am Arbeitsplatz geschlossen). */
     fun dispose() {
         transfers.unlisten(onTransfer)
+        FilesRuntime.removeOnUploaded(onUploaded)
+        FilesRuntime.removeCancelApp(onCancelApp)
     }
 
     /** Übertragungen › Lauf der Foto-Sicherung: der Reiter Fotos (setzt die App). */

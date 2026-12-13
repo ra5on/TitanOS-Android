@@ -216,7 +216,16 @@ internal fun WorkspaceProgram(graph: AppGraph, win: Win, close: () -> Unit, sele
         id == "appcenter" -> ComputeProgramAt("docker", graph, start ?: "/docker/catalog", close)
         id in ADMIN_PROGRAMS -> AdminProgramAt(id, graph, start, close)
         id in COMPUTE_PROGRAMS -> ComputeProgramAt(id, graph, start, close)
-        id == "vpn" -> io.github.ra5on.titanos.vpn.VpnPage(onBack = close)
+        id == "vpn" -> {
+            val several = graph.profiles.size > 1
+            val owner = graph.vpnOwner()
+            val access = remember { runCatching { io.github.ra5on.titanos.vpn.VpnRuntime.store.profile() != null }.getOrDefault(false) }
+            io.github.ra5on.titanos.vpn.VpnPage(
+                onBack = close,
+                ownerNas = if (several && access && owner != null && owner.id != graph.activeId) owner.name else "",
+                forNas = if (several) (owner ?: graph.activeProfile)?.name.orEmpty() else "",
+            )
+        }
         id == "about" -> {
             var nasVersion by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(Unit) { nasVersion = runCatching { graph.api?.system()?.version }.getOrNull()?.takeIf { it.isNotBlank() } }

@@ -12,7 +12,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,9 +46,14 @@ import io.github.ra5on.titanos.ui.i18n.t
 import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanType
 import io.github.ra5on.titanos.ui.web.WebIcons
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
+
+private val pairCancelScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /** Was ein Browser von sich sagt, auf das gekürzt, was man wiedererkennt (`browser()` im Web). */
 internal fun browserName(tr: Tr, agent: String): String {
@@ -198,7 +202,6 @@ internal fun AndroidAppsRow(ctx: AccountCtx) {
 @Composable
 private fun BoxScope.PairDialog(ctx: AccountCtx, close: () -> Unit, appName: (String) -> String, changed: () -> Unit) {
     val tr = LocalTr.current
-    val scope = rememberCoroutineScope()
     val run = rememberRunner()
     var pairing by remember { mutableStateOf<JsonObject?>(null) }
     var status by remember { mutableStateOf<JsonObject?>(null) }
@@ -244,7 +247,7 @@ private fun BoxScope.PairDialog(ctx: AccountCtx, close: () -> Unit, appName: (St
         val id = pairing.str("id")
         val open = stateName == "waiting" || stateName == "claimed"
         close()
-        if (open && id.isNotEmpty()) scope.launch { runCatching { ctx.calls.pairCancel(id) } }
+        if (open && id.isNotEmpty()) pairCancelScope.launch { runCatching { ctx.calls.pairCancel(id) } }
     }
     val actions = when (stateName) {
         "claimed" -> listOf(

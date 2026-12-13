@@ -20,6 +20,8 @@ import io.github.ra5on.titanos.ui.theme.TitanTheme
  * dieselben wie im Hauptfenster.
  */
 class FilesWindowActivity : ComponentActivity() {
+    private var model: FilesModel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -31,6 +33,7 @@ class FilesWindowActivity : ComponentActivity() {
             return
         }
         val model = FilesModel(applicationContext, api, store, lifecycleScope, offline)
+        this.model = model
         val root = intent.getStringExtra(FilesWindow.EXTRA_ROOT)
         val path = intent.getStringExtra(FilesWindow.EXTRA_PATH).orEmpty()
         val name = intent.getStringExtra(FilesWindow.EXTRA_NAME)
@@ -66,5 +69,11 @@ class FilesWindowActivity : ComponentActivity() {
                 if (started) FilesTab(model) {}
             }
         }
+    }
+
+    override fun onDestroy() {
+        model?.dispose()
+        model = null
+        super.onDestroy()
     }
 }

@@ -42,7 +42,7 @@ fun PhotosTab(model: PhotosModel, bottomBar: @Composable () -> Unit, files: io.g
     var menu by remember { mutableStateOf(false) }
     // Fotoansicht am Handy (Entwurf 13): welche Aufnahme offen ist.
     var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
-    DisposableEffect(Unit) {
+    DisposableEffect(model) {
         model.start()
         onDispose { model.stop() }
     }
@@ -152,37 +152,41 @@ private fun TargetRoute(model: PhotosModel, kind: Kind, done: () -> Unit) {
     val s = model.settings
     val video = kind == Kind.Video
     val hasOwn = if (video) s.videoOwnTarget && s.videoRoot.isNotEmpty() else s.root.isNotEmpty()
-    var root by rememberSaveable { mutableStateOf(if (video) s.videoRoot.ifEmpty { s.root } else s.root) }
-    var rootName by rememberSaveable { mutableStateOf(if (video) s.videoRootName.ifEmpty { s.rootName } else s.rootName) }
+    val stateKey = model.nas to kind
+    var root by rememberSaveable(model.nas, kind) { mutableStateOf(if (video) s.videoRoot.ifEmpty { s.root } else s.root) }
+    var rootName by rememberSaveable(model.nas, kind) { mutableStateOf(if (video) s.videoRootName.ifEmpty { s.rootName } else s.rootName) }
     val base = PhotosRuntime.deviceName().replace('/', ' ').trim()
     val fallbackName = if (video) "$base Videos" else base
-    var browse by rememberSaveable { mutableStateOf<String?>(null) }
-    var mode by rememberSaveable { mutableStateOf(PlaceMode.New) }
-    var newName by rememberSaveable { mutableStateOf(fallbackName) }
+    var browse by rememberSaveable(model.nas, kind) { mutableStateOf<String?>(null) }
+    var mode by rememberSaveable(model.nas, kind) { mutableStateOf(PlaceMode.New) }
+    var newName by rememberSaveable(model.nas, kind) { mutableStateOf(fallbackName) }
     val pick = TargetPick(browse.orEmpty(), mode, newName)
-    var folders by remember { mutableStateOf<List<String>?>(null) }
-    var foldersFailed by remember { mutableStateOf(false) }
-    var invalid by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { model.loadRoots() }
+    var folders by remember(stateKey) { mutableStateOf<List<String>?>(null) }
+    var foldersFailed by remember(stateKey) { mutableStateOf(false) }
+    var invalid by remember(stateKey) { mutableStateOf(false) }
+    var userPicked by remember(stateKey) { mutableStateOf(false) }
+    LaunchedEffect(stateKey) { model.loadRoots() }
     // Einmal beim Öffnen: das gespeicherte Ziel suchen (gibt es den Ordner schon?).
-    LaunchedEffect(Unit) {
-        if (browse != null) return@LaunchedEffect
+    LaunchedEffect(stateKey) {
+        if (browse != null || userPicked) return@LaunchedEffect
+        val initialRoot = root
         val saved = if (hasOwn) (if (video) s.videoDir else s.dir) else null
-        val start = if (root.isEmpty()) TargetPick("", PlaceMode.New, fallbackName)
+        val start = if (initialRoot.isEmpty()) TargetPick("", PlaceMode.New, fallbackName)
         else initialPick(saved, fallbackName) { p ->
             try {
-                model.subfolders(root, p) != null
+                model.subfolders(initialRoot, p) != null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
                 null
             }
         }
+        if (userPicked || root != initialRoot || browse != null) return@LaunchedEffect
         mode = start.mode
         newName = start.newName
         browse = start.browse
     }
-    LaunchedEffect(root, browse) {
+    LaunchedEffect(stateKey, root, browse) {
         val at = browse ?: return@LaunchedEffect
         folders = null
         foldersFailed = false
@@ -201,11 +205,13 @@ private fun TargetRoute(model: PhotosModel, kind: Kind, done: () -> Unit) {
     TargetScreen(
         model.roots, model.rootsFailed, root, pick, folders, foldersFailed, invalid,
         onRoot = {
-            if (it.id != root) browse = ""
+            userPicked = true
+            if (it.id != root || browse == null) browse = ""
             root = it.id
             rootName = it.name
         },
         onPick = { p ->
+            userPicked = true
             browse = p.browse
             mode = p.mode
             newName = p.newName

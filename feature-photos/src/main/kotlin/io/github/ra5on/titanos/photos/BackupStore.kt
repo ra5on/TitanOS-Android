@@ -17,11 +17,11 @@ data class Saved(val size: Long, val modified: Long, val sha256: String, val tar
 
 /** Zwischengespeicherte Prüfsumme je Aufnahme und Stand. */
 @Serializable
-data class Hashed(val size: Long, val modified: Long, val sha256: String)
+data class Hashed(val size: Long, val modified: Long, val sha256: String, val streamSize: Long = -1L)
 
 /** Ein angefangener Upload, damit der nächste Lauf dort weitermacht. */
 @Serializable
-data class Started(val id: String, val dir: String, val name: String, val size: Long, val sha256: String)
+data class Started(val id: String, val dir: String, val name: String, val size: Long, val sha256: String, val root: String = "")
 
 /**
  * Was der letzte Lauf hochgeladen hat, der etwas hochgeladen hat (vom NAS

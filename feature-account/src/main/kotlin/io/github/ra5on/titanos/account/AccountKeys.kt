@@ -17,9 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.ra5on.titanos.settings.common.Fmt
@@ -259,13 +258,13 @@ internal fun WebDavRow(ctx: AccountCtx) {
 
 @Composable
 private fun BoxScope.WebDavShown(server: String, shown: JsonObject, close: () -> Unit) {
-    val clip = LocalClipboardManager.current
+    val context = LocalContext.current
     AccountDialog(
         t("webdav.createdTitle"),
         onDismiss = close,
         text = t("webdav.createdHint"),
         actions = listOf(
-            DialogAction(t("webdav.copy")) { clip.setText(AnnotatedString(shown.str("password"))) },
+            DialogAction(t("webdav.copy")) { copySensitive(context, "WebDAV", shown.str("password")) },
             DialogAction(t("wg.done")) { close() },
         ),
     ) {
@@ -356,7 +355,7 @@ private fun syncText(d: JsonObject): String {
 internal fun DavDevicesRow(ctx: AccountCtx) {
     val tr = LocalTr.current
     val ov = LocalOverlays.current
-    val clip = LocalClipboardManager.current
+    val context = LocalContext.current
     val state = rememberLoad { ctx.calls.davDevices() }
     val run = rememberRunner()
     var name by remember { mutableStateOf("") }
@@ -403,7 +402,7 @@ internal fun DavDevicesRow(ctx: AccountCtx) {
                     Buttons {
                         SmallButton(
                             stringResource(if (copied) R.string.acc_dav_copied else R.string.acc_dav_copy),
-                            { clip.setText(AnnotatedString(s.str("password"))); copied = true },
+                            { copySensitive(context, s.str("name"), s.str("password")); copied = true },
                             icon = WebIcons[if (copied) "check" else "copy"],
                         )
                     }

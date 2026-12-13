@@ -7,6 +7,7 @@ import io.github.ra5on.titanos.net.Pairing
 import io.github.ra5on.titanos.net.SessionInterceptor
 import io.github.ra5on.titanos.net.SessionManager
 import io.github.ra5on.titanos.net.TitanJson
+import io.github.ra5on.titanos.net.VpnRoute
 import io.github.ra5on.titanos.net.throwIfError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +28,7 @@ import okio.ByteString.Companion.toByteString
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Verbindung des Bereichs Rechnen (Docker, VMs, LXC, NVR, Terminal) zum
@@ -41,16 +43,20 @@ class ComputeAccess(
     endpoints: List<Endpoint>,
     sessions: SessionManager?,
     val cacheKey: String = java.util.UUID.randomUUID().toString(),
+    /** Darf eine Antwort im Heimnetz dem VPN als „zu Hause“ gelten? Nur beim NAS des VPN ([VpnRoute.owns]). */
+    reportsHome: () -> Boolean = { true },
 ) {
-    val connection = NasConnection(endpoints, sessions, cacheKey)
+    val connection = NasConnection(endpoints, sessions, cacheKey, reportsHome)
 
-    private val sockets: List<Pair<HttpUrl, OkHttpClient>> =
+    private data class SocketEndpoint(val kind: AddressKind, val base: HttpUrl, val client: OkHttpClient)
+
+    private val sockets: List<SocketEndpoint> =
         endpoints.sortedBy { if (it.kind == AddressKind.LAN) 0 else 1 }.map { e ->
             val base = e.client.newBuilder()
                 .readTimeout(0, TimeUnit.MILLISECONDS)
                 .pingInterval(25, TimeUnit.SECONDS)
             if (sessions != null) base.addInterceptor(SessionInterceptor(sessions, e.client, e.base))
-            e.base to base.build()
+            SocketEndpoint(e.kind, e.base, base.build())
         }
 
     /** Basisadresse, an der zuletzt ein Socket aufging; für Bilder und Medien egal. */
@@ -113,17 +119,43 @@ class ComputeAccess(
     }
 
     /**
+     * Erzeugt einen WebSocket ohne ihn schon zu öffnen; der Aufrufer kann die
+     * Referenz speichern, bevor [NasSocket.start] Ereignisse auslöst.
+     */
+    fun createSocket(path: String, events: SocketEvents): NasSocket = NasSocket(this, path, events)
+
+    /**
      * Öffnet einen WebSocket wie das Web (`apiSocket(path)`). Scheitert der
      * Aufbau an einer Adresse, bevor er offen war, kommt die nächste dran.
      * Eine einmal offene Verbindung wird nie von selbst neu aufgebaut: das
      * NAS beendet Konsolen nach der Leerlaufzeit oder mit der Anmeldung.
      */
-    fun socket(path: String, events: SocketEvents): NasSocket = NasSocket(this, path, events).also { it.connect() }
+    fun socket(path: String, events: SocketEvents): NasSocket = createSocket(path, events).also { it.start() }
 
-    internal fun socketClient(index: Int): Pair<HttpUrl, OkHttpClient>? = sockets.getOrNull((preferred + index) % maxOf(1, sockets.size))?.takeIf { index < sockets.size }
+    /**
+     * Reihenfolge der Adressen wie [NasConnection.candidates]: mit laufendem
+     * Tunnel zuerst das NAS darin, ohne Tunnel ohne VPN-Adressen.
+     */
+    internal fun socketOrder(): List<Int> {
+        val up = VpnRoute.isUp()
+        val vpn = sockets.indices.filter { sockets[it].kind == AddressKind.VPN }
+        val base = if (vpn.isEmpty()) {
+            sockets.indices.toList()
+        } else {
+            val rest = sockets.indices.filter { sockets[it].kind != AddressKind.VPN }
+            if (up) vpn + rest else rest
+        }
+        if (base.isEmpty()) return emptyList()
+        val tunnelFirst = sockets[base[0]].kind == AddressKind.VPN
+        val start = if (tunnelFirst) 0 else base.indexOf(preferred).coerceAtLeast(0)
+        return List(base.size) { i -> base[(start + i) % base.size] }
+    }
 
-    internal fun socketOpened(index: Int) {
-        if (sockets.isNotEmpty()) preferred = (preferred + index) % sockets.size
+    internal fun socketClient(endpointIndex: Int): Pair<HttpUrl, OkHttpClient>? =
+        sockets.getOrNull(endpointIndex)?.let { it.base to it.client }
+
+    internal fun socketOpened(endpointIndex: Int) {
+        if (endpointIndex in sockets.indices) preferred = endpointIndex
     }
 
     companion object {
@@ -135,7 +167,12 @@ class ComputeAccess(
         fun jsonOf(text: String): RequestBody = text.toRequestBody(JSON)
 
         fun forPairing(shared: OkHttpClient, pairing: Pairing, sessions: SessionManager): ComputeAccess =
-            ComputeAccess(Endpoint.forPairing(shared, pairing), sessions, pairing.mediaScope(sessions.profileId))
+            ComputeAccess(
+                Endpoint.forPairing(shared, pairing),
+                sessions,
+                cacheKey = pairing.mediaScope(sessions.profileId),
+                reportsHome = { VpnRoute.owns(pairing) },
+            )
 
         /** Ein Pfadabschnitt wie encodeURIComponent im Web. */
         fun seg(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
@@ -170,6 +207,11 @@ class NasSocket internal constructor(
     private val path: String,
     private val events: SocketEvents,
 ) {
+    private val lock = Any()
+    private val started = AtomicBoolean(false)
+    private val closed = AtomicBoolean(false)
+    private var attempt = 0
+
     @Volatile
     private var socket: WebSocket? = null
 
@@ -177,37 +219,58 @@ class NasSocket internal constructor(
     private var opened = false
 
     @Volatile
-    private var closed = false
-
-    @Volatile
     var refusedStatus: Int = 0
         private set
 
-    val isOpen: Boolean get() = opened && !closed
+    val isOpen: Boolean get() = opened && !closed.get()
 
-    internal fun connect(index: Int = 0) {
-        val (base, client) = access.socketClient(index) ?: run {
+    /** Startet den Verbindungsaufbau genau einmal. */
+    fun start() {
+        if (!started.compareAndSet(false, true)) return
+        if (closed.get()) return
+        val order = access.socketOrder()
+        if (order.isEmpty()) {
             finish(1006, "no address")
             return
         }
+        connect(order, 0)
+    }
+
+    private fun connect(order: List<Int>, step: Int) {
+        if (closed.get()) return
+        val endpointIndex = order.getOrNull(step) ?: run {
+            finish(1006, "no address")
+            return
+        }
+        val (base, client) = access.socketClient(endpointIndex) ?: run {
+            finish(1006, "no address")
+            return
+        }
+        val myAttempt = synchronized(lock) {
+            if (closed.get()) return
+            ++attempt
+        }
         val request = Request.Builder().url(access.url(base, path)).build()
-        socket = client.newWebSocket(request, object : WebSocketListener() {
+        val ws = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (closed) {
-                    webSocket.cancel()
-                    return
+                synchronized(lock) {
+                    if (closed.get() || attempt != myAttempt) {
+                        webSocket.cancel()
+                        return
+                    }
+                    socket = webSocket
                 }
                 opened = true
-                access.socketOpened(index)
+                access.socketOpened(endpointIndex)
                 events.onOpen()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                if (!closed) events.onText(text)
+                if (!closed.get()) events.onText(text)
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                if (!closed) events.onBinary(bytes)
+                if (!closed.get()) events.onBinary(bytes)
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -220,10 +283,10 @@ class NasSocket internal constructor(
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                if (!opened && !closed && response == null && t is IOException) {
+                if (!opened && !closed.get() && response == null && t is IOException) {
                     // Adresse nicht erreichbar: die nächste versuchen.
-                    if (access.socketClient(index + 1) != null) {
-                        connect(index + 1)
+                    if (step + 1 < order.size) {
+                        connect(order, step + 1)
                         return
                     }
                 }
@@ -232,24 +295,33 @@ class NasSocket internal constructor(
                 finish(1006, t.message.orEmpty())
             }
         })
+        var cancelNow = false
+        synchronized(lock) {
+            if (closed.get()) {
+                cancelNow = true
+            } else if (attempt == myAttempt) {
+                socket = ws
+            }
+        }
+        if (cancelNow) ws.cancel()
     }
 
     private fun finish(code: Int, reason: String) {
-        if (closed) return
-        closed = true
+        if (!closed.compareAndSet(false, true)) return
+        synchronized(lock) { socket = null }
         events.onClosed(opened, code, reason)
     }
 
-    fun send(bytes: ByteArray): Boolean = !closed && socket?.send(bytes.toByteString()) == true
+    fun send(bytes: ByteArray): Boolean = !closed.get() && socket?.send(bytes.toByteString()) == true
 
-    fun send(bytes: ByteString): Boolean = !closed && socket?.send(bytes) == true
+    fun send(bytes: ByteString): Boolean = !closed.get() && socket?.send(bytes) == true
 
-    fun sendText(text: String): Boolean = !closed && socket?.send(text) == true
+    fun sendText(text: String): Boolean = !closed.get() && socket?.send(text) == true
 
     /** Beendet die Verbindung von hier aus; danach kommt kein Ereignis mehr. */
     fun close() {
-        if (closed) return
-        closed = true
-        socket?.close(1000, null)
+        if (!closed.compareAndSet(false, true)) return
+        val ws = synchronized(lock) { socket.also { socket = null } }
+        if (opened) ws?.close(1000, null) else ws?.cancel()
     }
 }

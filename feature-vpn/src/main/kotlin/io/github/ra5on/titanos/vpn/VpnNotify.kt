@@ -123,10 +123,10 @@ class VpnActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         VpnRuntime.init(context)
         when (intent.action) {
-            DISCONNECT -> VpnRuntime.userSet(false)
+            DISCONNECT -> VpnRuntime.userSetFromBroadcast(goAsync(), false)
             CONNECT -> {
                 VpnNotify.cancelWaiting(context)
-                VpnRuntime.userSet(true)
+                VpnRuntime.userSetFromBroadcast(goAsync(), true)
             }
         }
     }

@@ -52,7 +52,9 @@ class ConsoleSession(val id: Int, val request: ConsoleRequest, val started: Long
     var lastInput by mutableLongStateOf(System.currentTimeMillis())
         private set
 
+    @Volatile
     private var socket: NasSocket? = null
+    @Volatile
     private var received = false
     private val main = Handler(Looper.getMainLooper())
 
@@ -76,9 +78,11 @@ class ConsoleSession(val id: Int, val request: ConsoleRequest, val started: Long
         reason = null
         received = false
         val app = context.applicationContext
-        socket = access.socket(path, object : SocketEvents {
+        lateinit var s: NasSocket
+        s = access.createSocket(path, object : SocketEvents {
             override fun onOpen() {
                 main.post {
+                    if (socket !== s) return@post
                     phase = Phase.Open
                     val grey = "\u001b[90m"
                     val end = "\u001b[0m"
@@ -98,6 +102,7 @@ class ConsoleSession(val id: Int, val request: ConsoleRequest, val started: Long
             }
 
             override fun onBinary(bytes: ByteString) {
+                if (socket !== s) return
                 received = true
                 val data = bytes.toByteArray()
                 synchronized(emulator) { emulator.feed(data) }
@@ -105,13 +110,15 @@ class ConsoleSession(val id: Int, val request: ConsoleRequest, val started: Long
             }
 
             override fun onText(text: String) {
+                if (socket !== s) return
                 synchronized(emulator) { emulator.feed(text) }
                 main.post { version++ }
             }
 
             override fun onClosed(opened: Boolean, code: Int, reason: String) {
-                val status = socket?.refusedStatus ?: 0
+                val status = s.refusedStatus
                 main.post {
+                    if (socket !== s) return@post
                     socket = null
                     if (!opened) {
                         scope.launch { explainRefusal(access, app, status) }
@@ -123,6 +130,8 @@ class ConsoleSession(val id: Int, val request: ConsoleRequest, val started: Long
                 }
             }
         })
+        socket = s
+        s.start()
     }
 
     private suspend fun explainRefusal(access: ComputeAccess, context: Context, status: Int) {
@@ -138,6 +147,7 @@ class ConsoleSession(val id: Int, val request: ConsoleRequest, val started: Long
         } catch (e: Exception) {
             context.getString(R.string.term_offline)
         }
+        if (socket != null) return
         phase = Phase.Ended
         reason = if (status == 403 && text == context.getString(R.string.term_refused)) context.getString(R.string.term_admin_only) else text
     }

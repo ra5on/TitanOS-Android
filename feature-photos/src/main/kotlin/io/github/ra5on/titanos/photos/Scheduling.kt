@@ -28,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -50,6 +51,9 @@ object PhotoScheduler {
 
     /** Ein Upload-Auftrag je NAS und Art; die alte Kopplung behält `photos-upload-photo`. */
     internal fun uploadName(kind: Kind, nas: String) = "photos-upload-" + kind.name.lowercase() + NasNames.suffix(nas)
+
+    /** Nachlauf über WLAN, wenn über mobile Daten etwas zurückgestellt wurde. */
+    internal fun wifiName(kind: Kind, nas: String) = "photos-wifi-" + kind.name.lowercase() + NasNames.suffix(nas)
 
     /** Feste Kennung des Auftrags „Jetzt sichern“, weit weg von den Kennungen, die WorkManager vergibt (ab 0). */
     const val NOW_JOB_ID = 0x7116_0001
@@ -113,8 +117,10 @@ object PhotoScheduler {
             val need = needFor(s.condOf(kind), s.limits)
             if (need == null || !s.enabled || paused) {
                 wm.cancelUniqueWork(uploadName(kind, nas))
+                wm.cancelUniqueWork(wifiName(kind, nas))
                 continue
             }
+            if (!s.condOf(kind).wifi) wm.cancelUniqueWork(wifiName(kind, nas))
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(networkType(need.network))
                 .setRequiresCharging(need.charging)
@@ -145,13 +151,18 @@ object PhotoScheduler {
      */
     fun enqueueWifiFollowUp(context: Context, nas: String, kind: Kind) {
         val s = SettingsStore(context, nas).load()
+        if (!s.enabled || PhotosRuntime.paused(context) || !s.condOf(kind).wifi) return
+        val delay = untilWindow(s.limits, java.time.LocalDateTime.now())
         WorkManager.getInstance(context).enqueueUniqueWork(
-            "photos-wifi-" + kind.name.lowercase() + NasNames.suffix(nas), ExistingWorkPolicy.KEEP,
+            wifiName(kind, nas), ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<UploadWorker>()
                 .setConstraints(
                     Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED)
-                        .setRequiresCharging(s.condOf(kind).charging).build(),
+                        .setRequiresCharging(s.condOf(kind).charging)
+                        .setRequiresBatteryNotLow(s.limits.minBattery > 0)
+                        .build(),
                 )
+                .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
                 .setInputData(workDataOf(UploadWorker.KIND to kind.name, UploadWorker.NAS to nas))
                 .build(),
         )
@@ -220,7 +231,10 @@ object PhotoScheduler {
         PhotosRuntime.setPaused(context, true)
         val wm = WorkManager.getInstance(context)
         wm.cancelUniqueWork(NOW_WORK)
-        for (id in PhotosRuntime.nasIds()) Kind.entries.forEach { wm.cancelUniqueWork(uploadName(it, id)) }
+        for (id in PhotosRuntime.nasIds()) Kind.entries.forEach {
+            wm.cancelUniqueWork(uploadName(it, id))
+            wm.cancelUniqueWork(wifiName(it, id))
+        }
         context.getSystemService(JobScheduler::class.java)?.cancel(NOW_JOB_ID)
     }
 
@@ -233,7 +247,10 @@ object PhotoScheduler {
     /** Alles eines NAS abbestellen (seine Kopplung aufgehoben). */
     fun cancelAll(context: Context, nas: String) {
         val wm = WorkManager.getInstance(context)
-        Kind.entries.forEach { wm.cancelUniqueWork(uploadName(it, nas)) }
+        Kind.entries.forEach {
+            wm.cancelUniqueWork(uploadName(it, nas))
+            wm.cancelUniqueWork(wifiName(it, nas))
+        }
         val others = PhotosRuntime.nasIds().filter { it != nas }
         if (others.none { SettingsStore(context, it).load().enabled }) {
             listOf(SCAN, CHECK, NOW_WORK).forEach(wm::cancelUniqueWork)
@@ -346,6 +363,11 @@ class BackupNowService : JobService() {
     override fun onStopJob(params: JobParameters): Boolean {
         job?.cancel()
         return true
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
     }
 
     companion object {

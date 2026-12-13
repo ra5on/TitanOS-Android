@@ -99,8 +99,9 @@ internal fun ManagePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
             throw e
         } catch (e: Exception) {
             error = e
+        } finally {
+            busy = false
         }
-        busy = false
     }
     suspend fun loadGrowth() {
         try {
@@ -368,8 +369,9 @@ internal fun ManagePage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
                                 throw e
                             } catch (e: Exception) {
                                 jobsError = e
+                            } finally {
+                                jobBusy = ""
                             }
-                            jobBusy = ""
                         }
                     }
                 }
@@ -474,7 +476,7 @@ private fun UsageBreakdown(entries: List<UsageEntry>) {
     Text(label, style = TitanType.small, color = c.muted)
     Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).semantics { contentDescription = label }) {
         groups.forEachIndexed { i, g ->
-            Box(Modifier.weight(g.value.toFloat() / total).height(14.dp).background(c.accent.copy(alpha = 1f - i * 0.12f)))
+            Box(Modifier.weight(g.value.toFloat() / total).height(14.dp).background(c.accent.copy(alpha = (1f - i * 0.12f).coerceIn(0.15f, 1f))))
         }
     }
     for (g in groups) {
@@ -574,8 +576,9 @@ private fun FolderRestoreSheet(api: StorageApi, volume: String, snapshot: String
             throw e
         } catch (e: Exception) {
             error = e
+        } finally {
+            checking = false
         }
-        checking = false
     }
     val needsConsent = needsReplaceConsent(preview)
     AdminSheet(t("snapshotRestore.title"), onDismiss = { if (!starting) onClose() }, footer = {
@@ -593,8 +596,9 @@ private fun FolderRestoreSheet(api: StorageApi, volume: String, snapshot: String
                         throw e
                     } catch (e: Exception) {
                         error = e
+                    } finally {
+                        starting = false
                     }
-                    starting = false
                 }
             }, primary = !needsConsent, danger = needsConsent, enabled = preview != null && !checking && !starting && (!needsConsent || consent))
         }

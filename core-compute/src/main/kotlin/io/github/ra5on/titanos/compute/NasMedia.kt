@@ -116,28 +116,36 @@ class NasHttpDataSource(private val access: ComputeAccess) : BaseDataSource(true
             }
             b.build()
         }
-        r.throwIfError()
         response = r
-        val input = r.body.byteStream()
-        if (r.code == 200 && dataSpec.position > 0) {
-            var skip = dataSpec.position
-            while (skip > 0) {
-                val n = input.skip(skip)
-                if (n <= 0) throw IOException("cannot seek")
-                skip -= n
+        try {
+            r.throwIfError()
+            val input = r.body.byteStream()
+            stream = input
+            if (r.code == 200 && dataSpec.position > 0) {
+                var skip = dataSpec.position
+                while (skip > 0) {
+                    val n = input.skip(skip)
+                    if (n <= 0) throw IOException("cannot seek")
+                    skip -= n
+                }
             }
+            val body = r.body.contentLength()
+            left = when {
+                dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
+                body < 0 -> C.LENGTH_UNSET.toLong()
+                r.code == 200 -> body - dataSpec.position
+                else -> body
+            }
+            started = true
+            transferStarted(dataSpec)
+            return left
+        } catch (t: Throwable) {
+            runCatching { stream?.close() }
+            runCatching { r.close() }
+            stream = null
+            response = null
+            throw t
         }
-        stream = input
-        val body = r.body.contentLength()
-        left = when {
-            dataSpec.length != C.LENGTH_UNSET.toLong() -> dataSpec.length
-            body < 0 -> C.LENGTH_UNSET.toLong()
-            r.code == 200 -> body - dataSpec.position
-            else -> body
-        }
-        started = true
-        transferStarted(dataSpec)
-        return left
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {

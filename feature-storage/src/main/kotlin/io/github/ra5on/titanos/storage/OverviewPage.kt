@@ -126,14 +126,17 @@ internal class OverviewState {
         busy = true
         error = null
         try {
-            action()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = e
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e
+            }
+            model.load()
+        } finally {
+            busy = false
         }
-        model.load()
-        busy = false
     }
 
     suspend fun rescan(model: StorageModel) = run(model) { model.status = model.api.rescan() }
@@ -280,8 +283,9 @@ private fun OverviewList(env: AdminEnv, model: StorageModel, state: OverviewStat
                                 throw e
                             } catch (e: Exception) {
                                 state.hintError = e
+                            } finally {
+                                state.hintBusy = false
                             }
-                            state.hintBusy = false
                         }
                     }, enabled = !state.hintBusy)
                 }

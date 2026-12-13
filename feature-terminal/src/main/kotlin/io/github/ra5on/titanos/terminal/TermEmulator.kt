@@ -241,13 +241,25 @@ class TermEmulator(cols: Int, rows: Int, private val scrollbackMax: Int = 5000, 
         val ch = c.toChar()
         when {
             ch in '0'..'9' -> number = (if (number < 0) 0 else number).let { (it * 10 + (c - '0'.code)).coerceAtMost(65535) }
-            ch == ';' -> { current.add(number); params.add(current.toIntArray()); current.clear(); number = -1 }
-            ch == ':' -> { current.add(number); number = -1 }
+            ch == ';' -> {
+                if (params.size < MAX_CSI_PARAMS) {
+                    if (current.size < MAX_CSI_SUBPARAMS) current.add(number)
+                    params.add(current.toIntArray())
+                }
+                current.clear()
+                number = -1
+            }
+            ch == ':' -> {
+                if (current.size < MAX_CSI_SUBPARAMS) current.add(number)
+                number = -1
+            }
             ch in "?>=<" && params.isEmpty() && current.isEmpty() && number < 0 -> priv = ch
             ch in ' '..'/' -> inter = ch
             ch in '@'..'~' -> {
-                current.add(number)
-                params.add(current.toIntArray())
+                if (params.size < MAX_CSI_PARAMS) {
+                    if (current.size < MAX_CSI_SUBPARAMS) current.add(number)
+                    params.add(current.toIntArray())
+                }
                 current.clear()
                 state = State.Ground
                 csi(ch)
@@ -762,6 +774,8 @@ class TermEmulator(cols: Int, rows: Int, private val scrollbackMax: Int = 5000, 
     }
 
     companion object {
+        private const val MAX_CSI_PARAMS = 64
+        private const val MAX_CSI_SUBPARAMS = 16
         const val WIDE_TAIL = -1
         const val DEFAULT_COLOR = 0x2000000
         const val RGB_FLAG = 0x1000000
