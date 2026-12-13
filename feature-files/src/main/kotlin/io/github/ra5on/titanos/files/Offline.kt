@@ -204,7 +204,6 @@ class OfflineSync(private val store: OfflineStore, private val api: TitanApi) {
                         val fresh = had != null && had.size == e.size && had.modified == e.modified && store.local(pin.root, path).isFile
                         if (!fresh) {
                             if (budget - e.size < 0) {
-                                store.drop(pin.root, path)
                                 missing++
                                 continue
                             }

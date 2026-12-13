@@ -313,12 +313,6 @@ object VpnRuntime {
     }
 
     private fun problem(p: VpnProblem, why: Why) {
-        statsJob?.cancel()
-        alwaysOnStart = false
-        if (runCatching { backend.getState(tunnel) == Tunnel.State.UP }.getOrDefault(false)) {
-            runCatching { setBackend(Tunnel.State.DOWN, null) }
-            VpnNotify.cancel(app)
-        }
         _state.update { it.copy(status = TunnelStatus.Off, problem = p, why = why, sinceMs = null) }
         VpnTileService.refresh(app)
     }

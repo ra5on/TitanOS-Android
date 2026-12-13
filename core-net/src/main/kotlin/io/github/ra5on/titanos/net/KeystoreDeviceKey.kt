@@ -36,15 +36,14 @@ class KeystoreDeviceKey(private val alias: String = DEFAULT_ALIAS) : DeviceKey {
     override fun publicKeyDer(): ByteArray = ensure().certificate.publicKey.encoded
 
     override fun sign(data: ByteArray): ByteArray {
-        val entry = synchronized(lock()) {
-            try {
-                keyStore().getEntry(alias, null) as? KeyStore.PrivateKeyEntry
-            } catch (e: GeneralSecurityException) {
-                throw IOException("device key unavailable", e)
-            } catch (e: ProviderException) {
-                throw IOException("device key unavailable", e)
-            }
-        } ?: throw IOException("device key missing")
+        // Fehlt der Schlüssel, entsteht er wie bisher neu: das NAS kennt ihn nicht, und die App kommt zur neuen Kopplung.
+        val entry = try {
+            ensure()
+        } catch (e: GeneralSecurityException) {
+            throw IOException("device key unavailable", e)
+        } catch (e: ProviderException) {
+            throw IOException("device key unavailable", e)
+        }
         val key: PrivateKey = entry.privateKey
         return try {
             Signature.getInstance("SHA256withECDSA").run {

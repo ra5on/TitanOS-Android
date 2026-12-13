@@ -527,7 +527,7 @@ private fun NavTab(label: String, icon: ImageVector, on: Boolean, base: androidx
 fun StateBadge(ok: Boolean, size: Dp = 46.dp) {
     val c = Titan.colors
     Box(Modifier.size(size).clip(CircleShape).background(if (ok) c.statusOk else c.statusWarn), contentAlignment = Alignment.Center) {
-        Icon(if (ok) TitanIcons.check else TitanIcons.warn, null, tint = if (ok) Color(0xFF0B1622) else io.github.ra5on.titanos.ui.generated.StatusColors.onWarn, modifier = Modifier.size(size * 0.56f))
+        Icon(if (ok) TitanIcons.check else TitanIcons.warn, null, tint = if (ok) Color.White else io.github.ra5on.titanos.ui.generated.StatusColors.onWarn, modifier = Modifier.size(size * 0.56f))
     }
 }
 
