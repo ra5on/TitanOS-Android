@@ -236,8 +236,9 @@ private fun QuotaGroup(model: StorageModel, volume: Volume, busy: Boolean) {
                         throw e
                     } catch (e: Exception) {
                         error = e
+                    } finally {
+                        working = false
                     }
-                    working = false
                 }
             }, enabled = !busy && !working)
         }
@@ -271,9 +272,10 @@ private fun SyncSpeedGroup(model: StorageModel, volume: Volume, busy: Boolean) {
                                 throw e
                             } catch (e: Exception) {
                                 error = e
+                            } finally {
+                                chosen = null
+                                saving = false
                             }
-                            chosen = null
-                            saving = false
                         }
                     }
                 },

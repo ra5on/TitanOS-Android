@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -177,15 +178,17 @@ fun ProgramShell(
     val ui = remember { ComputeUi(scope, context) }
     val width = currentWidth()
     val back = stringResource(UiR.string.ui_back)
+    val contentNow by rememberUpdatedState(content)
+    val body = remember { movableContentOf { Box(Modifier.fillMaxSize()) { contentNow() } } }
     CompositionLocalProvider(LocalComputeUi provides ui) {
         Box(Modifier.fillMaxSize().background(Titan.colors.bg).statusBarsPadding()) {
-            if (ownHeader) content() else if (width.sidebar && sections.size > 1) {
+            if (ownHeader) body() else if (width.sidebar && sections.size > 1) {
                 Row(Modifier.fillMaxSize()) {
                     SideBar(title, glyph, gradient, sections, selected, onSelect, onBack, back)
                     Box(Modifier.fillMaxHeight().width(1.dp).background(Titan.colors.border))
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         TopBar(pageTitle ?: sections.firstOrNull { it.key == selected }?.label ?: title, actions = actions)
-                        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                        Box(Modifier.weight(1f).fillMaxWidth()) { body() }
                         Box(Modifier.fillMaxWidth().navigationBarsPadding())
                     }
                 }
@@ -198,7 +201,7 @@ fun ProgramShell(
                         icon = { AppIcon(glyph, gradient, 30.dp) },
                         actions = actions,
                     )
-                    Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                    Box(Modifier.weight(1f).fillMaxWidth()) { body() }
                     if (sections.size > 1) {
                         BottomNav(sections.map { NavItem(it.key, it.label, it.icon) }, selected, onSelect)
                         Box(Modifier.background(Titan.colors.header).fillMaxWidth().navigationBarsPadding())

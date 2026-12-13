@@ -37,6 +37,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -143,24 +144,32 @@ private class ControlPublisher(
     private val produce: suspend (emit: (Control) -> Unit) -> Unit,
 ) : Flow.Publisher<Control> {
     override fun subscribe(subscriber: Flow.Subscriber<in Control>) {
+        val lock = Any()
+        var cancelled = false
         var job: Job? = null
         subscriber.onSubscribe(object : Flow.Subscription {
             override fun request(n: Long) {
-                if (job != null || n <= 0) return
-                job = scope.launch {
-                    try {
-                        produce { subscriber.onNext(it) }
-                        subscriber.onComplete()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        subscriber.onError(e)
+                if (n <= 0) return
+                synchronized(lock) {
+                    if (cancelled || job != null) return
+                    job = scope.launch {
+                        try {
+                            produce { subscriber.onNext(it) }
+                            subscriber.onComplete()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            subscriber.onError(e)
+                        }
                     }
                 }
             }
 
             override fun cancel() {
-                job?.cancel()
+                synchronized(lock) {
+                    cancelled = true
+                    job?.cancel()
+                }
             }
         })
     }
@@ -278,7 +287,7 @@ class TitanControlsService : ControlsProviderService() {
                     ControlId.HA -> nasOf(p)?.let { HaControls(it).set(cid.id, haDomain, on) }
                 }
             }
-            changed.value = changed.value + 1
+            changed.update { it + 1 }
         }
     }
 

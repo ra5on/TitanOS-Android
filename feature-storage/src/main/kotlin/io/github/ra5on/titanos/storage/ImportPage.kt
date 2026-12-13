@@ -62,9 +62,10 @@ internal fun ImportPage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
             throw e
         } catch (e: Exception) {
             error = e
+        } finally {
+            loaded = true
+            busy = false
         }
-        loaded = true
-        busy = false
     }
     LaunchedEffect(Unit) { load() }
     fun closeAll() {
@@ -90,8 +91,9 @@ internal fun ImportPage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
             } catch (e: Exception) {
                 error = e
                 if (cand.encrypted != true) password = ""
+            } finally {
+                busy = false
             }
-            busy = false
         }
     }
     val validName = VOLUME_NAME.matches(name)
@@ -153,8 +155,9 @@ internal fun ImportPage(env: AdminEnv, model: StorageModel, nav: StorageNav) {
                             throw e
                         } catch (e: Exception) {
                             error = e
+                        } finally {
+                            busy = false
                         }
-                        busy = false
                     }
                 }, danger = true, enabled = !busy && validName)
             }

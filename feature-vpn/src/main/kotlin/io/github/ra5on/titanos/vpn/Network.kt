@@ -91,7 +91,7 @@ object NetworkWatch {
 class NetworkReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         VpnRuntime.init(context)
-        VpnRuntime.evaluate("network")
+        VpnRuntime.evaluateFromBroadcast(goAsync(), "network")
     }
 }
 
@@ -100,6 +100,6 @@ class VpnBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         VpnRuntime.init(context)
-        VpnRuntime.evaluate("boot")
+        VpnRuntime.evaluateFromBroadcast(goAsync(), "boot")
     }
 }

@@ -277,6 +277,7 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                         },
                     )
                 }
+                val swClient = remember(h) { arrayOfNulls<OfficeClient>(1) }
                 AndroidView(
                     factory = { ctx ->
                         if ((ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)
@@ -308,7 +309,8 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                             // Der Client des Service Workers gilt prozessweit: nur der Application-Kontext, keine Activity festhalten.
                             val client = OfficeClient(ctx.applicationContext, h, accessRule) { failed = texts.certificate; stopLoading() }
                             // Ein Service Worker käme sonst am WebViewClient vorbei; /sw.js ist ohnehin gesperrt.
-                            client.routeServiceWorkers()
+                            swClient[0] = client
+                            OfficeServiceWorkers.attach(client)
                             webViewClient = client
                             webChromeClient = object : android.webkit.WebChromeClient() {
                                 override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
@@ -327,7 +329,8 @@ fun OfficeScreen(model: FilesModel, app: WebApp, location: Location, name: Strin
                 )
                 DisposableEffect(h) { onDispose {
                     accessRule.close()
-                    android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(null)
+                    swClient[0]?.let { OfficeServiceWorkers.detach(it) }
+                    swClient[0] = null
                     web?.stopLoading()
                     web?.destroy()
                     web = null
@@ -511,6 +514,27 @@ internal class OfficeRule(private val root: String, private val original: String
     }
 }
 
+private object OfficeServiceWorkers {
+    private val active = ArrayList<OfficeClient>()
+
+    @Synchronized
+    fun attach(client: OfficeClient) {
+        active.add(client)
+        client.routeServiceWorkers()
+    }
+
+    @Synchronized
+    fun detach(client: OfficeClient) {
+        active.remove(client)
+        val remaining = active.lastOrNull()
+        if (remaining != null) {
+            remaining.routeServiceWorkers()
+        } else {
+            runCatching { android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(null) }
+        }
+    }
+}
+
 private const val PUT_PATH = "/api/v1/files/content"
 
 /** Die Schnittstelle der Rahmenseite; nichts davon gibt die Sitzung heraus. */
@@ -609,10 +633,18 @@ private fun readPicked(context: Context, uri: Uri): Pair<String, ByteArray>? {
 
 /** Eine Ausgabe (etwa ein PDF-Export) in Downloads auf dem Handy. */
 private fun keepOnPhone(context: Context, name: String, bytes: ByteArray) {
+    val resolver = context.contentResolver
     val values = ContentValues().apply {
         put(MediaStore.Downloads.DISPLAY_NAME, name)
         put(MediaStore.Downloads.MIME_TYPE, TransferWorker.mimeOf(name))
+        put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
-    val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("no Downloads")
-    context.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("no Downloads")
+    try {
+        resolver.openOutputStream(uri)!!.use { it.write(bytes) }
+        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+    } catch (e: Throwable) {
+        runCatching { resolver.delete(uri, null, null) }
+        throw e
+    }
 }

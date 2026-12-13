@@ -478,6 +478,8 @@ sealed interface PdfDoc {
 
     class Open(private val fd: ParcelFileDescriptor, private val renderer: PdfRenderer) : PdfDoc {
         private val lock = Mutex()
+        @Volatile private var closed = false
+        private var released = false
         val pages: Int = renderer.pageCount
         private val ratios = FloatArray(pages) { i -> renderer.openPage(i).use { it.width.toFloat() / it.height.coerceAtLeast(1) } }
 
@@ -485,6 +487,7 @@ sealed interface PdfDoc {
 
         suspend fun render(i: Int, widthPx: Int): Bitmap? = withContext(Dispatchers.IO) {
             lock.withLock {
+                if (closed) return@withContext null
                 runCatching {
                     renderer.openPage(i).use { p ->
                         val w = widthPx.coerceAtMost(3000)
@@ -499,8 +502,15 @@ sealed interface PdfDoc {
         }
 
         fun close() {
-            runCatching { renderer.close() }
-            runCatching { fd.close() }
+            closed = true
+            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                lock.withLock {
+                    if (released) return@withLock
+                    released = true
+                    runCatching { renderer.close() }
+                    runCatching { fd.close() }
+                }
+            }
         }
     }
 

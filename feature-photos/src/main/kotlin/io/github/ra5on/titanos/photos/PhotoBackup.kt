@@ -101,7 +101,15 @@ class PhotoBackup(
                 }
             }
             for (k in waitsForWifi) if (settings.condOf(k).wifi) PhotoScheduler.enqueueWifiFollowUp(context, nas, k)
-            store.update { it.copy(generations = gens, versions = versions, problem = null, lastRun = System.currentTimeMillis()) }
+            val advanceGen = kinds.containsAll(settings.kindsOn()) && waitsForWifi.isEmpty()
+            store.update {
+                it.copy(
+                    generations = if (advanceGen) gens else it.generations,
+                    versions = if (advanceGen) versions else it.versions,
+                    problem = null,
+                    lastRun = System.currentTimeMillis(),
+                )
+            }
             if (!stopped()) recheck(items.mapTo(HashSet()) { it.id })
             Outcome.Done
         } catch (e: CancellationException) {
@@ -118,7 +126,7 @@ class PhotoBackup(
                 // Auch unter Übertragungen (Filter „Fotos“, Entwurf 23), mit dem Zielordner.
                 runCatching { recordRun(last) }
             }
-            store.flush()
+            runCatching { store.flush() }
             PhotosRuntime.report(Progress())
             PhotosRuntime.changed()
         }
@@ -180,9 +188,13 @@ class PhotoBackup(
 
     private fun sumOf(item: MediaItem): Pair<String, Long> {
         val m = item.media
-        store.snapshot().hashes[m.id]?.let { if (it.size == m.size && it.modified == m.modified) return it.sha256 to it.size }
+        store.snapshot().hashes[m.id]?.let {
+            if (it.size == m.size && it.modified == m.modified) {
+                return it.sha256 to (if (it.streamSize >= 0L) it.streamSize else it.size)
+            }
+        }
         val (sha, size) = scanner.hash(item)
-        store.update { it.copy(hashes = it.hashes + (m.id to Hashed(m.size, m.modified, sha))) }
+        store.update { it.copy(hashes = it.hashes + (m.id to Hashed(m.size, m.modified, sha, streamSize = size))) }
         return sha to size
     }
 
@@ -218,7 +230,7 @@ class PhotoBackup(
                 made += "$root|$p"
             }
         }
-        val start = resume(item, dir, sha, size) ?: try {
+        val start = resume(item, root, dir, name, sha, size) ?: try {
             titan.uploadStart(root, dir, name, size, conflict = settings.sameName.wire)
         } catch (e: ApiException) {
             if (e.status == 409 && e.code == "file_exists" && settings.sameName == SameName.Skip) {
@@ -227,7 +239,7 @@ class PhotoBackup(
             }
             throw e
         }.also { s ->
-            store.update { it.copy(uploads = it.uploads + (item.id to Started(s.id, dir, name, size, sha))) }
+            store.update { it.copy(uploads = it.uploads + (item.id to Started(s.id, dir, name, size, sha, root))) }
         }
         val metered = !deviceState(context).unmetered
         val sent = Uploader(titan).send(start, { scanner.open(item) })
@@ -249,9 +261,9 @@ class PhotoBackup(
     }
 
     /** Der Upload eines früheren Laufs, wenn das NAS ihn noch kennt. */
-    private suspend fun resume(item: MediaItem, dir: String, sha: String, size: Long): UploadStatus? {
+    private suspend fun resume(item: MediaItem, root: String, dir: String, name: String, sha: String, size: Long): UploadStatus? {
         val started = store.snapshot().uploads[item.id] ?: return null
-        if (started.dir != dir || started.size != size || started.sha256 != sha) {
+        if (started.root != root || started.dir != dir || started.name != name || started.size != size || started.sha256 != sha) {
             runCatching { titan.uploadAbort(started.id) }
             store.update { it.copy(uploads = it.uploads - item.id) }
             return null

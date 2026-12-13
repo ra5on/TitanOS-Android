@@ -99,7 +99,7 @@ fun MailApp(
     val stack = remember(start) { mutableStateListOf<MailRoute>().apply { addAll(routesFor(start)) } }
     LaunchedEffect(model) {
         // Geöffnete oder geteilte Anhänge vom letzten Mal weg (nur im Hauptfenster).
-        if (newWindow == null || start == MailStart.Boxes) runCatching { File(context.cacheDir, "mail").listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 3_600_000 }?.forEach { it.delete() } }
+        if (newWindow == null || start == MailStart.Boxes) runCatching { File(context.cacheDir, "mail").listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 3_600_000 }?.forEach { it.deleteRecursively() } }
         model.start()
     }
     // Live nur, solange Mail zu sehen ist (wie die Seite, die im Hintergrund schließt).
@@ -114,7 +114,10 @@ fun MailApp(
         model.start()
     }
     LaunchedEffect(model, model.access) {
-        if (model.access == true) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.watch() }
+        if (model.access == true) {
+            retries = 0
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.watch() }
+        }
     }
     val open = newWindow ?: { s: MailStart -> MailRuntime.openWindow(context, s) }
     MailHost(model, titan, stack, onClose, open)
@@ -314,7 +317,10 @@ private fun ReadPane(
         onBack = onBack ?: {},
         showBack = onBack != null,
         onCompose = { mode, msg -> compose(ComposeStart(mode, top.account, top.folder, msg)) },
-        onMailto = { addr -> compose(ComposeStart(account = top.account, to = listOf(addr))) },
+        onMailto = { href ->
+            val parsed = MailStart.fromMailto(if (href.startsWith("mailto:", true)) href else "mailto:$href")
+            compose(ComposeStart(account = top.account, to = parsed.to, cc = parsed.cc, bcc = parsed.bcc, subject = parsed.subject, body = parsed.body))
+        },
         onRemoved = {
             // Nach dem Entfernen: die nächste Nachricht der Liste oder zurück (Einstellung).
             stack.remove(top)

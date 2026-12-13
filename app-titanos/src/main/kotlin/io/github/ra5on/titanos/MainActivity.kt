@@ -57,41 +57,42 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun take(intent: Intent?) {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val graph = (application as TitanApp).graph
         // Widget, Kachel, Gerätesteuerung oder Mitteilung eines bestimmten NAS: dorthin wechseln, bevor sich etwas öffnet.
-        val nas = intent?.getStringExtra(io.github.ra5on.titanos.net.NasRegistry.EXTRA_NAS)
+        val nas = intent.getStringExtra(io.github.ra5on.titanos.net.NasRegistry.EXTRA_NAS)
             ?: io.github.ra5on.titanos.notify.NotifyRuntime.nasOf(intent)
         if (nas != null) {
-            intent?.removeExtra(io.github.ra5on.titanos.net.NasRegistry.EXTRA_NAS)
-            graph.switchTo(nas)
+            intent.removeExtra(io.github.ra5on.titanos.net.NasRegistry.EXTRA_NAS)
+            if (graph.registry.profile(nas) != null) graph.switchTo(nas)
         }
         // Kurzbefehl oder Gerätesteuerung: ein Programm der Startseite.
-        intent?.getStringExtra(Shortcuts.EXTRA_PROGRAM)?.let {
+        intent.getStringExtra(Shortcuts.EXTRA_PROGRAM)?.let {
             intent.removeExtra(Shortcuts.EXTRA_PROGRAM)
             graph.openShortcut = it
         }
-        if (intent?.getBooleanExtra(io.github.ra5on.titanos.update.UpdateWorker.EXTRA_OPEN_ABOUT, false) == true) {
-            (application as TitanApp).graph.openAbout = true
+        if (intent.getBooleanExtra(io.github.ra5on.titanos.update.UpdateWorker.EXTRA_OPEN_ABOUT, false)) {
+            intent.removeExtra(io.github.ra5on.titanos.update.UpdateWorker.EXTRA_OPEN_ABOUT)
+            graph.openAbout = true
         }
         // Mitteilung einer Übertragung (laufend, fertig, gescheitert): Dateien › Übertragungen.
-        if (intent?.getBooleanExtra(io.github.ra5on.titanos.files.TransferNotices.EXTRA_OPEN_TRANSFERS, false) == true) {
+        if (intent.getBooleanExtra(io.github.ra5on.titanos.files.TransferNotices.EXTRA_OPEN_TRANSFERS, false)) {
             intent.removeExtra(io.github.ra5on.titanos.files.TransferNotices.EXTRA_OPEN_TRANSFERS)
             graph.openTransfers = true
         }
-        if (intent?.getBooleanExtra(io.github.ra5on.titanos.widgets.PhotosWidget.EXTRA_OPEN_PHOTOS, false) == true) {
-            (application as TitanApp).graph.openPhotos = true
+        if (intent.getBooleanExtra(io.github.ra5on.titanos.widgets.PhotosWidget.EXTRA_OPEN_PHOTOS, false)) {
+            intent.removeExtra(io.github.ra5on.titanos.widgets.PhotosWidget.EXTRA_OPEN_PHOTOS)
+            graph.openPhotos = true
         }
         // Mitteilung oder Kachel des VPN: die Seite „VPN“.
-        if (intent?.getBooleanExtra(io.github.ra5on.titanos.vpn.VpnNotify.EXTRA_OPEN_VPN, false) == true) {
-            (application as TitanApp).graph.openVpn = true
+        if (intent.getBooleanExtra(io.github.ra5on.titanos.vpn.VpnNotify.EXTRA_OPEN_VPN, false)) {
+            intent.removeExtra(io.github.ra5on.titanos.vpn.VpnNotify.EXTRA_OPEN_VPN)
+            graph.openVpn = true
         }
         // Tippen auf eine Mitteilung: die Liste der Mitteilungen.
         io.github.ra5on.titanos.notify.NotifyRuntime.take(intent, this)
-        if (intent?.action != Intent.ACTION_VIEW) return
+        if (intent.action != Intent.ACTION_VIEW) return
         val data = intent.dataString ?: return
-        // Ein Kopplungscode gilt nur einmal: kommt derselbe Link wieder (Android startet die Aufgabe nach
-        // einem Update oder aus dem Verlauf mit ihrem ersten Intent neu), nicht noch einmal koppeln.
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val link = PairLink.parse(data) ?: return
         val used = getSharedPreferences("pair-links", MODE_PRIVATE)
         if (used.getBoolean(link.code, false)) return

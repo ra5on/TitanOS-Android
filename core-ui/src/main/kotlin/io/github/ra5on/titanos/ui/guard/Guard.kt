@@ -90,7 +90,7 @@ object Guard {
     fun require(context: Context, action: GuardAction, onDenied: () -> Unit = {}, force: Boolean = false, block: () -> Unit) {
         if (!force && !enabled(context, action)) return block()
         val grace = graceSeconds(context) * 1000L
-        if (!force && grace > 0 && lastOk != 0L && SystemClock.elapsedRealtime() - lastOk < grace) return block()
+        if (!force && action != GuardAction.AppOpen && grace > 0 && lastOk != 0L && SystemClock.elapsedRealtime() - lastOk < grace) return block()
         val done: (Boolean) -> Unit = { ok ->
             if (ok) {
                 lastOk = SystemClock.elapsedRealtime()

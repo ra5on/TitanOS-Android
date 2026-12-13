@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import io.github.ra5on.titanos.ui.theme.Titan
 import io.github.ra5on.titanos.ui.theme.TitanIcons
 import io.github.ra5on.titanos.ui.theme.TitanType
+import io.github.ra5on.titanos.ui.theme.glassSurface
 import io.github.ra5on.titanos.ui.theme.okInk
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -345,7 +346,7 @@ fun BoxScope.Snackbar(
                     drag += amount
                 }
             }
-            .clip(shape).background(c.header)
+            .glassSurface(shape, c.surface.copy(alpha = maxOf(c.surface.alpha, .88f)))
             .heightIn(min = 56.dp)
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),

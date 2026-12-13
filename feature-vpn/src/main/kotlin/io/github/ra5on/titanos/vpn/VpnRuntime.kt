@@ -1,5 +1,6 @@
 package io.github.ra5on.titanos.vpn
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
@@ -28,8 +29,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /** Was die App dem VPN gibt (TitanApp). */
 interface VpnHost {
@@ -77,12 +80,14 @@ object VpnRuntime {
     var host: VpnHost? = null
     private val serial = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + serial)
+    private val broadcastScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(VpnLive())
     val state: StateFlow<VpnLive> = _state.asStateFlow()
-    private var pendingEval: Job? = null
+    private val pendingEval = AtomicReference<Job?>(null)
     private var statsJob: Job? = null
     private var lastLearn = 0L
     private var lastNet = ""
+    @Volatile
     private var alwaysOnStart = false
 
     /** Seiten, die gerade die Datenmenge zeigen: dann alle 2 s statt jede Minute. */
@@ -149,11 +154,31 @@ object VpnRuntime {
 
     /** Entscheidet neu, gebündelt (Netzwechsel kommen in Schüben). */
     fun evaluate(@Suppress("UNUSED_PARAMETER") reason: String) {
-        if (!::app.isInitialized) return
-        pendingEval?.cancel()
-        pendingEval = scope.launch {
+        evaluateJob(reason)
+    }
+
+    internal fun evaluateJob(@Suppress("UNUSED_PARAMETER") reason: String): Job? {
+        if (!::app.isInitialized) return null
+        val job = scope.launch {
             delay(800)
             evaluateNow()
+        }
+        pendingEval.getAndSet(job)?.cancel()
+        return job
+    }
+
+    internal fun evaluateFromBroadcast(pending: BroadcastReceiver.PendingResult?, reason: String) {
+        val job = evaluateJob(reason)
+        if (job == null) {
+            pending?.finish()
+            return
+        }
+        broadcastScope.launch {
+            try {
+                withTimeoutOrNull(8_000) { job.join() }
+            } finally {
+                pending?.finish()
+            }
         }
     }
 
@@ -184,13 +209,32 @@ object VpnRuntime {
 
     /** Kachel, Knopf und Mitteilung: im Modus Automatisch gilt das bis zum nächsten Netzwechsel. */
     fun userSet(on: Boolean) {
-        if (!::app.isInitialized) return
-        scope.launch {
+        userSetJob(on)
+    }
+
+    private fun userSetJob(on: Boolean): Job? {
+        if (!::app.isInitialized) return null
+        return scope.launch {
             val running = _state.value.status == TunnelStatus.On
             val settings = store.settings()
             if (settings.mode == VpnMode.Auto) store.saveOverride(on, NetworkWatch.snapshot(app, running).key)
             if (on && !running) connectNow(if (settings.mode == VpnMode.Auto) Why.ManualUntilChange else Why.Manual)
             if (!on && running) disconnectNow(if (settings.mode == VpnMode.Auto) Why.ManualUntilChange else Why.Manual)
+        }
+    }
+
+    internal fun userSetFromBroadcast(pending: BroadcastReceiver.PendingResult?, on: Boolean) {
+        val job = userSetJob(on)
+        if (job == null) {
+            pending?.finish()
+            return
+        }
+        broadcastScope.launch {
+            try {
+                withTimeoutOrNull(8_000) { job.join() }
+            } finally {
+                pending?.finish()
+            }
         }
     }
 
@@ -269,6 +313,12 @@ object VpnRuntime {
     }
 
     private fun problem(p: VpnProblem, why: Why) {
+        statsJob?.cancel()
+        alwaysOnStart = false
+        if (runCatching { backend.getState(tunnel) == Tunnel.State.UP }.getOrDefault(false)) {
+            runCatching { setBackend(Tunnel.State.DOWN, null) }
+            VpnNotify.cancel(app)
+        }
         _state.update { it.copy(status = TunnelStatus.Off, problem = p, why = why, sinceMs = null) }
         VpnTileService.refresh(app)
     }

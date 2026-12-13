@@ -36,6 +36,8 @@ fun NotificationsRoute() {
             g.status.seen = all.latest
             runCatching { g.status.refresh(api) }
             StatusTileService.requestUpdate(context)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             problem = R.string.w_err_reach
         }

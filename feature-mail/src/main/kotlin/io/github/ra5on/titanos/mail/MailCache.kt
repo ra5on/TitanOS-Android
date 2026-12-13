@@ -22,6 +22,7 @@ data class ListSnap(val rows: List<MessageRow> = emptyList(), val total: Int = 0
  */
 class MailCache internal constructor(private val dir: File) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val writeLock = Any()
 
     fun accounts(): List<MailAccount>? = read("accounts.json", ListSerializer(MailAccount.serializer()))
     fun saveAccounts(list: List<MailAccount>) = write("accounts.json", ListSerializer(MailAccount.serializer()), list)
@@ -53,12 +54,20 @@ class MailCache internal constructor(private val dir: File) {
     }.getOrNull()
 
     private fun <T> write(name: String, s: KSerializer<T>, value: T) {
-        runCatching {
-            val f = File(dir, name)
-            f.parentFile?.mkdirs()
-            val tmp = File(f.parentFile, "${f.name}.tmp")
-            tmp.writeText(json.encodeToString(s, value))
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+        synchronized(writeLock) {
+            runCatching {
+                val f = File(dir, name)
+                f.parentFile?.mkdirs()
+                val prefix = if (f.name.length >= 3) f.name else "${f.name}___"
+                val tmp = File.createTempFile(prefix, ".tmp", f.parentFile)
+                var renamed = false
+                try {
+                    tmp.writeText(json.encodeToString(s, value))
+                    renamed = tmp.renameTo(f) || (f.delete() && tmp.renameTo(f))
+                } finally {
+                    if (!renamed) tmp.delete()
+                }
+            }
         }
     }
 
@@ -78,11 +87,13 @@ class MailCache internal constructor(private val dir: File) {
         /** Beim Entkoppeln: den Stand dieses Kontos löschen ([owner] wie [NasConnection.owner]). */
         fun forget(context: Context, owner: String) {
             runCatching { File(context.noBackupFilesDir, "$ROOT/${hash(owner)}").deleteRecursively() }
+            runCatching { File(context.cacheDir, "mail").deleteRecursively() }
         }
 
         /** Mit der letzten Kopplung: alles. */
         fun clearAll(context: Context) {
             runCatching { File(context.noBackupFilesDir, ROOT).deleteRecursively() }
+            runCatching { File(context.cacheDir, "mail").deleteRecursively() }
         }
     }
 }

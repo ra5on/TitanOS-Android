@@ -39,6 +39,8 @@ import io.github.ra5on.titanos.ui.theme.TitanType
  * andere App Schreiben erlaubt; sonst landet das Ergebnis in Downloads.
  */
 class OfficeOpenActivity : ComponentActivity() {
+    private var model: FilesModel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -54,6 +56,7 @@ class OfficeOpenActivity : ComponentActivity() {
         // Zurückschreiben nur, wenn die andere App das Schreiben für diese Datei wirklich erlaubt hat (nicht schon wegen ACTION_EDIT).
         val writable = uri != null && checkCallingOrSelfUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
         val model = if (api != null && store != null && offline != null) FilesModel(applicationContext, api, store, lifecycleScope, offline) else null
+        this.model = model
         setContent {
             TitanTheme {
                 var app by remember { mutableStateOf<WebApp?>(null) }
@@ -84,5 +87,11 @@ class OfficeOpenActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        model?.dispose()
+        model = null
+        super.onDestroy()
     }
 }

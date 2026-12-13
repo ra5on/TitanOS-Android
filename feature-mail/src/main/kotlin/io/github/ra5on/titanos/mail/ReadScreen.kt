@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -315,8 +316,11 @@ fun ReadScreen(
                     actions = listOf(
                         DialogAction(stringResource(R.string.mailx_link_go)) {
                             link = null
-                            if (l.href.startsWith("mailto:", true)) onMailto(l.href.substringAfter(':').substringBefore('?'))
-                            else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, l.href.toUri())) }
+                            val uri = runCatching { l.href.toUri() }.getOrNull()
+                            when (uri?.scheme?.lowercase(Locale.ROOT)) {
+                                "mailto" -> onMailto(l.href)
+                                "http", "https" -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                            }
                         },
                         DialogAction(stringResource(UiR.string.ui_cancel)) { link = null },
                     ),
@@ -478,6 +482,7 @@ fun MailBody(html: String, images: Boolean, onLink: (String) -> Unit) {
     val c = Titan.colors
     val shape = RoundedCornerShape(12.dp)
     val doc = fitMailHtml(html)
+    val currentOnLink by rememberUpdatedState(onLink)
     if (LocalInspectionMode.current) {
         Box(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(1.dp, c.border, shape).padding(12.dp)) {
             Text(html.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim(), color = Color.Black, style = TitanType.body)
@@ -499,7 +504,7 @@ fun MailBody(html: String, images: Boolean, onLink: (String) -> Unit) {
                 setBackgroundColor(android.graphics.Color.WHITE)
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                        onLink(request.url.toString())
+                        currentOnLink(request.url.toString())
                         return true
                     }
 
@@ -518,18 +523,25 @@ fun MailBody(html: String, images: Boolean, onLink: (String) -> Unit) {
                 w.loadDataWithBaseURL(null, doc, "text/html", "utf-8", null)
             }
         },
+        onRelease = {
+            it.stopLoading()
+            it.loadUrl("about:blank")
+            it.destroy()
+        },
     )
 }
 
-private fun cacheFile(ctx: Context, a: Attachment): File {
-    val dir = File(ctx.cacheDir, "mail").apply { mkdirs() }
-    val name = a.name.ifBlank { "attachment" }.replace(Regex("[/\\\\\u0000]"), "_")
+private fun cacheFile(ctx: Context, account: String, folder: String, uid: Long, a: Attachment): File {
+    val key = MailCache.hash("$account\u0000$folder\u0000$uid\u0000${a.part}")
+    val dir = File(File(ctx.cacheDir, "mail"), key).apply { mkdirs() }
+    val raw = a.name.ifBlank { "attachment" }.replace(Regex("[/\\\\\u0000]"), "_").trim()
+    val name = if (raw.isEmpty() || raw == "." || raw == "..") "attachment" else raw
     return File(dir, name)
 }
 
 /** Holt einen Anhang in den Cache; die Adresse gibt der MailFileProvider (content://). */
 private suspend fun fetchPart(ctx: Context, model: MailModel, account: String, folder: String, uid: Long, a: Attachment): Uri {
-    val file = cacheFile(ctx, a)
+    val file = cacheFile(ctx, account, folder, uid, a)
     withContext(Dispatchers.IO) { file.outputStream().use { model.api.part(account, folder, uid, a.part, it) } }
     return androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".mail", file)
 }

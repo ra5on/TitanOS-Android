@@ -133,9 +133,12 @@ class VpnSecrets(private val file: File, private val box: SecretBox) {
     fun save(keys: VpnKeys) {
         val plain = TitanJson.encodeToString(SealedKeys.serializer(), SealedKeys(keys.privateKey, keys.presharedKey)).toByteArray()
         val tmp = File(file.parentFile, file.name + ".tmp")
-        file.parentFile?.mkdirs()
-        tmp.writeBytes(box.seal(plain))
-        plain.fill(0)
+        try {
+            file.parentFile?.mkdirs()
+            tmp.writeBytes(box.seal(plain))
+        } finally {
+            plain.fill(0)
+        }
         if (!tmp.renameTo(file)) {
             tmp.delete()
             error("keys not stored")
@@ -146,8 +149,11 @@ class VpnSecrets(private val file: File, private val box: SecretBox) {
         if (!file.exists()) return null
         return try {
             val plain = box.open(file.readBytes())
-            val k = TitanJson.decodeFromString(SealedKeys.serializer(), String(plain))
-            plain.fill(0)
+            val k = try {
+                TitanJson.decodeFromString(SealedKeys.serializer(), String(plain))
+            } finally {
+                plain.fill(0)
+            }
             VpnKeys(k.privateKey, k.presharedKey)
         } catch (_: Exception) {
             null

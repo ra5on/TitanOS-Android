@@ -33,9 +33,9 @@ fun WatchRoot(graph: WatchGraph, start: String = Routes.HOME) {
             SwipeDismissableNavHost(navController = nav, startDestination = Routes.HOME) {
                 composable(Routes.HOME) { HomeRoute(onOpen = { nav.navigate(it) }) }
                 composable(Routes.SWITCH) { SwitchRoute() }
-                composable(Routes.CAMERAS) { CamerasRoute(onCamera = { nav.navigate("${Routes.CAMERA}/$it") }) }
+                composable(Routes.CAMERAS) { CamerasRoute(onCamera = { nav.navigate("${Routes.CAMERA}/${android.net.Uri.encode(it)}") }) }
                 composable("${Routes.CAMERA}/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) {
-                    CameraRoute(it.arguments?.getString("id").orEmpty())
+                    CameraRoute(android.net.Uri.decode(it.arguments?.getString("id").orEmpty()))
                 }
                 composable(Routes.NOTIFICATIONS) { NotificationsRoute() }
                 composable(Routes.SETTINGS) { SettingsRoute(onDisclaimer = { nav.navigate(Routes.DISCLAIMER) }) }

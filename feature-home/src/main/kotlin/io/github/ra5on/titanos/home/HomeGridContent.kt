@@ -181,7 +181,7 @@ internal fun PageContent(
             Modifier.fillMaxSize()
                 .then(if (editing) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .then(if (editing && maxWidth > 600.dp) Modifier.padding(horizontal = (maxWidth - 520.dp) / 2) else Modifier)
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = if (editing) 10.dp else 6.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (columns == 1) 6.dp else 18.dp),
         ) {
             if (flowColumns >= PHONE_COLUMNS) {
@@ -337,6 +337,13 @@ private fun FlowGridView(cells: List<FlowCell>, columns: Int, rows: Int, gap: Dp
         val heights = IntArray(used) { minRow }
         val items = measurables.mapIndexed { i, m -> m.measure(Constraints.fixedWidth(colW * cells[i].w + gapPx * (cells[i].w - 1))) }
         cells.forEachIndexed { i, c -> if (c.h == 1) heights[c.row] = maxOf(heights[c.row], items[i].height) }
+        // Mehrzeilige Kacheln: ist eine höher als ihre Zeilen zusammen, wächst ihre letzte Zeile.
+        cells.forEachIndexed { i, c ->
+            if (c.h > 1) {
+                val span = (c.row until c.row + c.h).sumOf { heights[it] } + rowGap * (c.h - 1)
+                if (items[i].height > span) heights[c.row + c.h - 1] += items[i].height - span
+            }
+        }
         val tops = IntArray(used)
         for (r in 1 until used) tops[r] = tops[r - 1] + heights[r - 1] + rowGap
         val total = tops[used - 1] + heights[used - 1]

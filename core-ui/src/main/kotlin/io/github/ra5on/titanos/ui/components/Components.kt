@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -229,6 +230,12 @@ fun Toggle(checked: Boolean, onChange: ((Boolean) -> Unit)?, stateOn: String, st
     val shape = RoundedCornerShape(14.dp)
     val clickable = onChange != null && enabled
     val name = label ?: if (clickable) LocalToggleLabel.current else null
+    val still = reduceMotion()
+    val thumbX by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (checked) 21.dp else 3.dp,
+        animationSpec = if (still) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(160),
+        label = "toggle-thumb",
+    )
     Box(
         Modifier.size(46.dp, 28.dp).clip(shape)
             .background(if (checked) c.accent else c.track)
@@ -240,7 +247,7 @@ fun Toggle(checked: Boolean, onChange: ((Boolean) -> Unit)?, stateOn: String, st
             },
     ) {
         Box(
-            Modifier.offset(x = if (checked) 21.dp else 3.dp, y = 3.dp).size(20.dp).clip(CircleShape)
+            Modifier.offset(x = thumbX, y = 3.dp).size(20.dp).clip(CircleShape)
                 .background(if (checked) c.onAccent else c.muted),
         )
     }
@@ -333,6 +340,7 @@ fun TextInput(
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     leading: ImageVector? = null,
     placeholder: String? = null,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val c = Titan.colors
     val shape = RoundedCornerShape(12.dp)
@@ -343,6 +351,7 @@ fun TextInput(
         textStyle = style.copy(color = c.text),
         cursorBrush = SolidColor(c.accent),
         keyboardOptions = keyboard,
+        keyboardActions = keyboardActions,
         modifier = modifier.fillMaxWidth()
             // Tab führt mit der Tastatur zum nächsten Bedienelement, statt ein Tabzeichen einzufügen.
             .onPreviewKeyEvent { e ->
@@ -518,7 +527,7 @@ private fun NavTab(label: String, icon: ImageVector, on: Boolean, base: androidx
 fun StateBadge(ok: Boolean, size: Dp = 46.dp) {
     val c = Titan.colors
     Box(Modifier.size(size).clip(CircleShape).background(if (ok) c.statusOk else c.statusWarn), contentAlignment = Alignment.Center) {
-        Icon(if (ok) TitanIcons.check else TitanIcons.warn, null, tint = if (ok) Color.White else io.github.ra5on.titanos.ui.generated.StatusColors.onWarn, modifier = Modifier.size(size * 0.56f))
+        Icon(if (ok) TitanIcons.check else TitanIcons.warn, null, tint = if (ok) Color(0xFF0B1622) else io.github.ra5on.titanos.ui.generated.StatusColors.onWarn, modifier = Modifier.size(size * 0.56f))
     }
 }
 
