@@ -812,7 +812,7 @@ fun RemoteViewPage(access: ComputeAccess, app: String, onClose: () -> Unit) {
     val toolbar: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(TitanIcons.back, stringResource(io.github.ra5on.titanos.ui.R.string.ui_back), onClose)
-            Text(app, style = TitanType.rowTitle, color = Titan.colors.text, maxLines = 1, modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp))
+            Text(app, style = TitanType.rowTitle, color = Titan.colors.text, modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp))
             StateMark(t("viewer.state.${if (session.phase == "live" || session.phase == "ended") session.phase else "connecting"}"), when (session.phase) { "live" -> StateKind.Ok; "ended" -> StateKind.Off; else -> StateKind.Busy })
             Box(Modifier.weight(1f))
             IconButton(TitanIcons.keyboard, t("viewer.keyboard"), { showKeys = !showKeys; showClip = false })
@@ -827,7 +827,7 @@ fun RemoteViewPage(access: ComputeAccess, app: String, onClose: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 var clip by remember { mutableStateOf("") }
                 if (session.clipboard.isNotEmpty()) {
-                    Text(t("viewer.clipboardRemote") + ": " + session.clipboard, style = TitanType.small, color = Titan.colors.text, maxLines = 4)
+                    Text(t("viewer.clipboardRemote") + ": " + session.clipboard, style = TitanType.small, color = Titan.colors.text)
                     SmallButton(t("viewer.copy"), TitanIcons.file, {
                         context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText(app, session.clipboard))
                         ui.toast(ui.text("viewer.copied"))
